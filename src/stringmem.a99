@@ -9,50 +9,57 @@
 *   STRINGMEM_COLLECT_GARBAGE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- STRINGMEM_ALLOCATE
-* Used for: call index >0A
 * Called from 3 places
+* Reserve PAD_LENGTH bytes. PAD_STRING_PTR = address, 0 if the length is 0.
+* Call it from bank 3 with a plain BL. R0, R1, R2, R6, R12 and R13 change.
+* R6 is not 0 afterwards if memory was cleaned up: strings may have moved.
 STRINGMEM_ALLOCATE
-       DECT R10                                      ;647A make room on the return stack
-       MOV  R11,*R10                                 ;647C save the return address
-       CLR  R6                                       ;647E R6 = 0
+       CLR  R6                                       ; memory was not cleaned up yet
        CLR  @PAD_STRING_PTR                          ;6480 PAD_STRING_PTR = 0
 STRINGMEM_ALLOCATE_LOOP
-       MOV  @PAD_LENGTH,R0                           ;6484 copy PAD_LENGTH to R0
-       JEQ  STRINGMEM_ALLOCATE_RETURN                ;6488 if equal (or zero), go to STRINGMEM_ALLOCATE_RETURN
-       INC  R0                                       ;648A add 1 to R0
-       ANDI R0,>FFFE                                 ;648C keep only bits >FFFE of R0
-       MOV  @PAD_STRING_NEXT,R1                      ;6490 copy PAD_STRING_NEXT to R1
-       S    R0,R1                                    ;6494 subtract R0 from R1
-       MOV  @CARTVARS_MEMORY_LOW,R2                  ;6496 copy CARTVARS_MEMORY_LOW to R2
-       AI   R2,>003A                                 ;649A add >003A (58) to R2
-       C    R1,R2                                    ;649E compare R1 with R2
-       JH   STRINGMEM_ALLOCATE_GET_STRING_NEXT       ;64A0 if higher, unsigned, go to STRINGMEM_ALLOCATE_GET_STRING_NEXT
-       MOV  R6,R6                                    ;64A2 test R6 against zero
-       JNE  STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ;64A4 if not equal (or not zero), go to STRINGMEM_ALLOCATE_CALL_SELECT_BANK
-       BL   @STRINGMEM_COLLECT_GARBAGE               ;64A6 call STRINGMEM_COLLECT_GARBAGE
-       SETO R6                                       ;64AA R6 = >FFFF (all bits on)
-       JMP  STRINGMEM_ALLOCATE_LOOP                  ;64AC go to STRINGMEM_ALLOCATE_LOOP
-STRINGMEM_ALLOCATE_GET_STRING_NEXT
-       MOV  @PAD_STRING_NEXT,R1                      ;64AE copy PAD_STRING_NEXT to R1
-       MOV  @PAD_LENGTH,R0                           ;64B2 copy PAD_LENGTH to R0
-       MOV  R0,R2                                    ;64B6 copy R0 to R2
-       MOV  R0,*R1                                   ;64B8 copy R0 to the value at R1
-       INC  R2                                       ;64BA add 1 to R2
-       ANDI R2,>FFFE                                 ;64BC keep only bits >FFFE of R2
-       S    R2,R1                                    ;64C0 subtract R2 from R1
-       AI   R1,>FFFA                                 ;64C2 add >FFFA (-6) to R1
-       MOV  R1,@PAD_STRING_NEXT                      ;64C6 copy R1 to PAD_STRING_NEXT
-       CLR  *R1+                                     ;64CA the value at R1 (then step R1) = 0
-       CLR  *R1+                                     ;64CC the value at R1 (then step R1) = 0
-       MOV  R0,*R1+                                  ;64CE copy R0 to the value at R1 (then step R1)
-       MOV  R1,@PAD_STRING_PTR                       ;64D0 copy R1 to PAD_STRING_PTR
+       MOV  @PAD_LENGTH,R2                           ; R2 = length
+       JEQ  STRINGMEM_ALLOCATE_RETURN                ; an empty string needs no memory
+       INC  R2                                       ; round an odd length up
+       ANDI R2,>FFFE                                 ; R2 = bytes to reserve
+       MOV  @PAD_STRING_NEXT,R1                      ; R1 = highest free address
+       S    R2,R1                                    ; R1 = the same after this string
+       MOV  @CARTVARS_MEMORY_LOW,R0                  ; R0 = lowest free address
+       AI   R0,>003A                                 ; keep some space for work
+       C    R1,R0                                    ; is there room?
+       JLE  STRINGMEM_ALLOCATE_CLEAN_UP              ; if not, clean up first
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       MOV  @PAD_STRING_NEXT,R0                      ; R0 = highest free address
+       MOV  @PAD_LENGTH,R2                           ; R2 = length
+       MOV  R2,*R0                                   ; store the length behind the string
+       AI   R1,-6                                    ; make room for the three words in front of it
+       MOV  R1,@PAD_STRING_NEXT                      ; this is the highest free address now
+       CLR  *R1+                                     ; mark the end of free memory
+       CLR  *R1+                                     ; the string has no owner yet
+       MOV  R2,*R1+                                  ; store the length in front of the string
+       MOV  R1,@PAD_STRING_PTR                       ; the string starts here
+       B    @PROGREAD_SELECT_BANK_3                  ; select bank 3 and return to the caller
 STRINGMEM_ALLOCATE_RETURN
-       B    @BANKRETURN_TO_BANK_3                    ;64D4 go to BANKRETURN_TO_BANK_3
+       B    *R11                                     ; return to the caller
+STRINGMEM_ALLOCATE_CLEAN_UP
+       MOV  R6,R6                                    ; was memory cleaned up already?
+       JNE  STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ; if so, report MEMORY FULL
+       DECT R10                                      ; make room on the return stack
+       MOV  R11,*R10                                 ; save the return address
+       BL   @BANKCALL_SELECT_BANK                    ; select the bank given next
+       DATA >1003                                    ; inline: memory bank 2
+       BL   @STRINGMEM_COLLECT_GARBAGE               ; pack the strings
+       SETO R6                                       ; remember that this is done
+       BL   @BANKCALL_SELECT_BANK                    ; select the bank given next
+       DATA >1004                                    ; inline: memory bank 3
+       MOV  *R10+,R11                                ; restore the return address
+       JMP  STRINGMEM_ALLOCATE_LOOP                  ; try again
 STRINGMEM_ALLOCATE_CALL_SELECT_BANK
-       LI   R0,>0B03                                 ;64D8 error number: MEMORY FULL
+       LI   R0,>0B03                                 ;64D8 error code: MEMORY FULL
        BL   @BANKCALL_SELECT_BANK                    ;64DC select the bank given next
        DATA >1004                                    ;64E0 inline: memory bank 3
        BL   @ERROR_REPORT                            ;64E2 call ERROR_REPORT
@@ -104,12 +111,10 @@ STRINGMEM_COLLECT_GARBAGE_6530
        JH   STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD ;6546 if higher, unsigned, go to STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD
        CI   R0,>3650                                 ;6548 compare R0 with >3650
        JL   STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ;654C if lower, unsigned, go to STRINGMEM_ALLOCATE_CALL_SELECT_BANK
-       BL   @BANKCALL_INDEXED                        ;654E call BANKCALL_INDEXED
-       DATA >1327                                    ;6552 inline: call BANKCOPY_WRITE_WORD in bank 3
+       BL   @BANKCOPY_WRITE_WORD_BANK_3              ;654E store word R1 at R0 in bank 3
        JMP  STRINGMEM_COLLECT_GARBAGE_655C           ;6554 go to STRINGMEM_COLLECT_GARBAGE_655C
 STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD
-       BL   @BANKCALL_INDEXED                        ;6556 call BANKCALL_INDEXED
-       DATA >1127                                    ;655A inline: call BANKCOPY_WRITE_WORD in bank 1
+       BL   @BANKCOPY_WRITE_WORD_BANK_1              ;6556 store word R1 at R0 in bank 1
 STRINGMEM_COLLECT_GARBAGE_655C
        LWPI >8380                                    ;655C use workspace >8380
        DECT R5                                       ;6560 subtract 2 from R5

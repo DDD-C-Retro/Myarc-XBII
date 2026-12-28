@@ -1,0 +1,100 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 A$=RPT$("A",255)::B$=A$
+  &"B"::PRINT LEN(B$);SEG$(B$,
+  254,5)
+  >RUN
+
+  * WARNING
+  STRING TRUNCATED IN 100
+   255 AA
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 PRINT ""<CHR$(200);"">C
+  HR$(200)
+  >110 PRINT LEN(RPT$("ABCD",1
+  6384))
+  >RUN
+  -1  0
+
+  * WARNING
+  STRING TRUNCATED IN 110
+   255
+
+  * READY *
+  >

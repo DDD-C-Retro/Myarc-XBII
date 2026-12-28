@@ -1,0 +1,100 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+  >200 PRINT "RESTORE"::OPEN #
+  1:"DSK1.A",INPUT::LINPUT #1:
+  A$
+  >210 RESTORE #5
+  >220 LINPUT #1:A$::PRINT A$
+  >230 RESTORE #1::INPUT #1:A,
+  ::RESTORE #1::INPUT #1:B::PR
+  INT A;B::CLOSE #1
+  >890 END
+  >900 CALL ERR(E,F,G,L)::PRIN
+  T "ERR";E;F;L::ON ERROR 900:
+  :RETURN NEXT
+  >RUN
+  EOF/REC
+  1,2
+  E 0  0 X
+  NEXT
+  RESTORE
+  ERR 109 -1  210
+  3,4
+   1  1
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+  :INPUT #1:A$,::INPUT #1:B$,C
+  $,D$::PRINT A$;"/";B$;"/";LE
+  N(C$);"/";D$
+  >260 CLOSE #1
+  >890 END
+  >900 CALL ERR(E,F,G,L)::PRIN
+  T "ERR";E;F;L::ON ERROR 900:
+  :RETURN NEXT
+  >RUN
+  ERR 74 -1  100
+  OPENED
+  ERR 109 -1  110
+  ERR 109 -1  130
+   7
+   8 Z
+   1
+  (1234567 12)
+  (1234567)
+  ( 123 )
+  (END)
+  1/2/ 0 /8
+
+  * READY *
+  >

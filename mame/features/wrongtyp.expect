@@ -1,0 +1,200 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+  RETURN NEXT
+  >RUN
+  AERR 24  140
+   3 KEEP
+  BERR 24  160
+   8  7
+  CERR 24  180
+   3 KEEP 7
+  ERR 24  200
+  KEY-1  0
+  ERR 24  220
+  ERR 24  230
+  ERR 24  240
+  GCHAR 32
+  ERR 24  260
+  0038447C44444400
+  ERR 24  280
+   50  60
+  ERR 24  300
+  ERR 24  310
+  KEEP 7
+
+  * READY *
+  >
+== CALL KEY(0,K$,S)
+  BERR 24  160
+   8  7
+  CERR 24  180
+   3 KEEP 7
+  ERR 24  200
+  KEY-1  0
+  ERR 24  220
+  ERR 24  230
+  ERR 24  240
+  GCHAR 32
+  ERR 24  260
+  0038447C44444400
+  ERR 24  280
+   50  60
+  ERR 24  300
+  ERR 24  310
+  KEEP 7
+
+  * READY *
+  >CALL KEY(0,K$,S)
+
+  STRING-NUMBER MISMATCH
+
+  >_
+== CALL KEY(0,K,S)
+  CERR 24  180
+   3 KEEP 7
+  ERR 24  200
+  KEY-1  0
+  ERR 24  220
+  ERR 24  230
+  ERR 24  240
+  GCHAR 32
+  ERR 24  260
+  0038447C44444400
+  ERR 24  280
+   50  60
+  ERR 24  300
+  ERR 24  310
+  KEEP 7
+
+  * READY *
+  >CALL KEY(0,K$,S)
+
+  STRING-NUMBER MISMATCH
+
+  >CALL KEY(0,K,S)
+
+  >
+== PRINT K;S
+  KEY-1  0
+  ERR 24  220
+  ERR 24  230
+  ERR 24  240
+  GCHAR 32
+  ERR 24  260
+  0038447C44444400
+  ERR 24  280
+   50  60
+  ERR 24  300
+  ERR 24  310
+  KEEP 7
+
+  * READY *
+  >CALL KEY(0,K$,S)
+
+  STRING-NUMBER MISMATCH
+
+  >CALL KEY(0,K,S)
+
+  >PRINT K;S
+   13 -1
+
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 DEF F(X$)=LEN(X$)
+  >110 PRINT F(5)
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 11
+  0
+
+  >
+== RUN
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 DEF F(X$)=LEN(X$)
+  >110 PRINT F(5)
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 11
+  0
+
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 11
+  0
+
+  >_

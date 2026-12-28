@@ -5,6 +5,7 @@
 * Starts a program, loading it first if a file name is given.
 *
 * Routines:
+*   RUN_SET_FILE_NAME
 *   RUN_CLS_COMMAND
 *   RUN_LOAD_START_PROGRAM
 *   RUN_RUN_COMMAND
@@ -12,15 +13,33 @@
 *   RUN_ERR_SYNTAX_ERROR
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
+*
+* --- RUN_SET_FILE_NAME
+* Put the string in FAC in the file record as the file name.
+RUN_SET_FILE_NAME
+       DECT R10                                      ; make room on the return stack
+       MOV  R11,*R10                                 ; save the return address
+       LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ; R1 = place of the length byte
+       MOV  @PAD_FAC+6,R2                            ; R2 = length of the name
+       SWPB R2                                       ; length to the high byte
+       MOVB R2,*R1+                                  ; store the length
+       SWPB R2                                       ; length back to the low byte
+       MOV  @PAD_FAC+4,R0                            ; R0 = address of the name
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ; copy the name out of string memory
+       MOV  @PAD_FAC+6,R2                            ; R2 = length of the name
+       AI   R2,>000A                                 ; add the 10 bytes in front of the name
+       MOV  R2,@SYSDATA_VAR_60E6                     ; store the length of the file record
+       MOV  *R10+,R11                                ; get the return address back
+       B    *R11                                     ; return
 *
 * --- RUN_CLS_COMMAND
 * Used for: command CLS
 RUN_CLS_COMMAND
        DECT R10                                      ;B284 make room on the return stack
        MOV  R11,*R10                                 ;B286 save the return address
-       BL   @BANKCALL_INDEXED                        ;B288 call BANKCALL_INDEXED
-       DATA >1610                                    ;B28C inline: call VDP_CLEAR_SCREEN (no bank change)
+       BL   @VDP_CLEAR_SCREEN                        ;B288 call VDP_CLEAR_SCREEN
        CLR  R0                                       ;B28E R0 = 0
 RUN_CLS_COMMAND_RETURN
        MOV  *R10+,R11                                ;B290 restore the return address
@@ -46,15 +65,15 @@ RUN_LOAD_START_PROGRAM_LOOP
        MOV  @PAD_FAC+6,R2                            ;B2B4 copy PAD_FAC+6 to R2
        AI   R2,>000A                                 ;B2B8 add >000A (10) to R2
        MOV  R2,@SYSDATA_VAR_60E6                     ;B2BC copy R2 to SYSDATA_VAR_60E6
-       BL   @BANKCALL_INDEXED                        ;B2C0 call BANKCALL_INDEXED
-       DATA >1102                                    ;B2C4 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;B2C0 call the routine named next, in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ;B2C4 inline: scan the keyboard (card ROM function 2)
        CB   @PAD_KEY_VALUE,@PROGFILE_CLEAR_KEY       ;B2C6 compare byte PAD_KEY_VALUE with PROGFILE_CLEAR_KEY
        JEQ  RUN_LOAD_START_PROGRAM_B2EA              ;B2CC if equal (or zero), go to RUN_LOAD_START_PROGRAM_B2EA
        BL   @PROGFILE_LOAD                           ;B2CE call PROGFILE_LOAD
        MOV  R0,R0                                    ;B2D2 test R0 against zero
        JNE  RUN_LOAD_START_PROGRAM_B2EA              ;B2D4 if not equal (or not zero), go to RUN_LOAD_START_PROGRAM_B2EA
-       BL   @BANKCALL_INDEXED                        ;B2D6 call BANKCALL_INDEXED
-       DATA >1102                                    ;B2DA inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;B2D6 call the routine named next, in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ;B2DA inline: scan the keyboard (card ROM function 2)
        CB   @PAD_KEY_VALUE,@PROGFILE_CLEAR_KEY       ;B2DC compare byte PAD_KEY_VALUE with PROGFILE_CLEAR_KEY
        JEQ  RUN_LOAD_START_PROGRAM_B2EA              ;B2E2 if equal (or zero), go to RUN_LOAD_START_PROGRAM_B2EA
        MOV  @PAD_LINE_COUNT,R0                       ;B2E4 copy PAD_LINE_COUNT to R0
@@ -68,8 +87,7 @@ RUN_LOAD_START_PROGRAM_B2EA
 RUN_RUN_COMMAND
        DECT R10                                      ;B2F0 make room on the return stack
        MOV  R11,*R10                                 ;B2F2 save the return address
-       BL   @BANKCALL_INDEXED                        ;B2F4 call BANKCALL_INDEXED
-       DATA >1611                                    ;B2F8 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;B2F4 call VDP_SCROLL_SCREEN
        DEC  @CARTVARS_WORD_COUNT                     ;B2FA subtract 1 from CARTVARS_WORD_COUNT
        JEQ  RUN_RUN_COMMAND_B338                     ;B2FE if equal (or zero), go to RUN_RUN_COMMAND_B338
        DECT R9                                       ;B300 make room on the data stack
@@ -91,7 +109,7 @@ RUN_RUN_COMMAND_CALL_CLEAR_FILE_RECORD
        BL   @COMMAND_SET_FILE_NAME                   ;B32C call COMMAND_SET_FILE_NAME
        BL   @PROGFILE_LOAD                           ;B330 call PROGFILE_LOAD
        MOV  R0,R0                                    ;B334 test R0 against zero
-       JNE  RUN_RUN_COMMAND_B3A8                     ;B336 if not equal (or not zero), go to RUN_RUN_COMMAND_B3A8
+       JNE  RUN_RUN_COMMAND_RAISE_ERROR              ; no: say what is wrong (I/O ERROR). 2.12 said NO PROGRAM PRESENT
 RUN_RUN_COMMAND_B338
        MOV  @PAD_LINE_COUNT,R0                       ;B338 copy PAD_LINE_COUNT to R0
        JEQ  RUN_RUN_COMMAND_B3A8                     ;B33C if equal (or zero), go to RUN_RUN_COMMAND_B3A8
@@ -101,38 +119,30 @@ RUN_RUN_COMMAND_SET_LINE_PTR
 RUN_RUN_COMMAND_B346
        MOV  @PAD_LINE_COUNT,R0                       ;B346 copy PAD_LINE_COUNT to R0
        JEQ  RUN_RUN_COMMAND_B3A8                     ;B34A if equal (or zero), go to RUN_RUN_COMMAND_B3A8
-       BL   @BANKCALL_INDEXED                        ;B34C call BANKCALL_INDEXED
-       DATA >1705                                    ;B350 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;B352 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JNE  RUN_RUN_COMMAND_GET_LINE_PTR             ;B356 if not equal (or not zero), go to RUN_RUN_COMMAND_GET_LINE_PTR
        LI   R0,>1603                                 ;B358 error number: LINE NOT FOUND
        JMP  RUN_RUN_COMMAND_RAISE_ERROR              ;B35C go to RUN_RUN_COMMAND_RAISE_ERROR
 RUN_RUN_COMMAND_GET_LINE_PTR
-       MOV  @PAD_LINE_PTR,@CARTVARS_VAR_7A20+2       ;B35E copy PAD_LINE_PTR to CARTVARS_VAR_7A20+2
-       LI   R0,>000C                                 ;B364 R0 = >000C (12)
-       BL   @BANKCALL_INDEXED                        ;B368 call BANKCALL_INDEXED
-       DATA >1203                                    ;B36C inline: call FILE_OPERATION in bank 2
+       MOV  @PAD_LINE_PTR,@CARTVARS_RUN_FIRST_LINE   ;B35E copy PAD_LINE_PTR to CARTVARS_RUN_FIRST_LINE
+       BL   @PROGFILE_CLOSE_ALL_FILES                ; close all open files
        BL   @STARTUP_CLEAR_VARIABLES                 ;B36E call STARTUP_CLEAR_VARIABLES
-       LI   R1,>000A                                 ;B372 R1 = >000A (10)
-       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;B376 turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       LI   R1,>0010                                 ;B37C R1 = >0010 (16)
-       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;B380 turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       SOC  @SYSDATA_CONST_8000+10,@PAD_FLAGS        ; set flag bit >0400
+       SOC  @SYSDATA_CONST_8000+16,@PAD_FLAGS        ; set flag bit >0080
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;B386 R10 = address of SYSDATA_RETURN_STACK_TOP
        LI   R9,SYSDATA_DATA_STACK_TOP                ;B38A R9 = address of SYSDATA_DATA_STACK_TOP
        LI   R0,>3650                                 ;B38E R0 = >3650
        MOV  R0,@PAD_STACK_BASE                       ;B392 copy R0 to PAD_STACK_BASE
        MOV  R0,@PAD_VALUE_STACK                      ;B396 copy R0 to PAD_VALUE_STACK
 RUN_RUN_COMMAND_CALL_SCAN_PROGRAM
-       BL   @BANKCALL_INDEXED                        ;B39A call BANKCALL_INDEXED
-       DATA >1106                                    ;B39E inline: call PRESCAN_SCAN_PROGRAM in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;B39A call the routine named next, in bank 1
+       DATA PRESCAN_SCAN_PROGRAM                     ;B39E inline: routine to call
        MOV  R0,R0                                    ;B3A0 test R0 against zero
        JNE  RUN_RUN_COMMAND_RAISE_ERROR              ;B3A2 if not equal (or not zero), go to RUN_RUN_COMMAND_RAISE_ERROR
-       B    @PARSE_EXPRESSION_D226                   ;B3A4 go to PARSE_EXPRESSION_D226
+       B    @PARSE_START_COMMAND                     ;B3A4 go to PARSE_START_COMMAND
 RUN_RUN_COMMAND_B3A8
-       LI   R1,>000A                                 ;B3A8 R1 = >000A (10)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;B3AC turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       LI   R1,>0010                                 ;B3B2 R1 = >0010 (16)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;B3B6 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       SZC  @SYSDATA_CONST_8000+10,@PAD_FLAGS        ; clear flag bit >0400
+       SZC  @SYSDATA_CONST_8000+16,@PAD_FLAGS        ; clear flag bit >0080
        LI   R0,>1D03                                 ;B3BC error number: NO PROGRAM PRESENT
 RUN_RUN_COMMAND_RAISE_ERROR
        BL   @ERROR_REPORT                            ;B3C0 call ERROR_REPORT
@@ -142,19 +152,16 @@ RUN_RUN_COMMAND_RAISE_ERROR
 RUN_RUN_STATEMENT
        BL   @VALUE_TEST_STATEMENT_END                ;B3C4 call VALUE_TEST_STATEMENT_END
        JEQ  RUN_RUN_COMMAND_B338                     ;B3C8 if equal (or zero), go to RUN_RUN_COMMAND_B338
-       CB   R8,@COMMAND_DATA_A6F4+1                  ;B3CA compare byte R8 with COMMAND_DATA_A6F4+1 [>C9]
+       CB   R8,@TOKENS_LINE_NUMBER_3                 ;B3CA is the token a line number ?
        JEQ  RUN_RUN_STATEMENT_CALL_NEXT_WORD         ;B3CE if equal (or zero), go to RUN_RUN_STATEMENT_CALL_NEXT_WORD
        BL   @PARSE_EXPRESSION                        ;B3D0 call PARSE_EXPRESSION
        DATA >FF00                                    ;B3D4 inline: stop at token >FF (other) or lower priority
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;B3D6 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
        JEQ  RUN_RUN_STATEMENT_CALL_CLEAR_FILE_RECORD ;B3DC if equal (or zero), go to RUN_RUN_STATEMENT_CALL_CLEAR_FILE_RECORD
-       LI   R0,>0303                                 ;B3DE error number: SYNTAX ERROR
-       JMP  RUN_RUN_COMMAND_RAISE_ERROR              ;B3E2 go to RUN_RUN_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR
 RUN_RUN_STATEMENT_CALL_NEXT_WORD
        BL   @PROGREAD_NEXT_WORD                      ;B3E4 call PROGREAD_NEXT_WORD
-       BL   @BANKCALL_INDEXED                        ;B3E8 call BANKCALL_INDEXED
-       DATA >1705                                    ;B3EC inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;B3EE copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JNE  RUN_RUN_STATEMENT_CALL_TEST_STATEMENT_END ;B3F2 if not equal (or not zero), go to RUN_RUN_STATEMENT_CALL_TEST_STATEMENT_END
        LI   R0,>1603                                 ;B3F4 error number: LINE NOT FOUND
        JMP  RUN_RUN_COMMAND_RAISE_ERROR              ;B3F8 go to RUN_RUN_COMMAND_RAISE_ERROR
@@ -163,39 +170,29 @@ RUN_RUN_STATEMENT_CALL_TEST_STATEMENT_END
        JEQ  RUN_RUN_STATEMENT_GO_TO_RUN_COMMAND_GET_LINE_PTR ;B3FE if equal (or zero), go to RUN_RUN_STATEMENT_GO_TO_RUN_COMMAND_GET_LINE_PTR
        BL   @VALUE_EXPECT_TOKEN                      ;B400 call VALUE_EXPECT_TOKEN
        DATA >B300                                    ;B404 inline: require token >B3 (,)
-       CB   R8,@COMMAND_DATA_A6F6                    ;B406 compare byte R8 with COMMAND_DATA_A6F6 [>F2 CONTINUE]
+       CB   R8,@TOKENS_CONTINUE                      ;B406 is the token CONTINUE?
        JEQ  RUN_RUN_STATEMENT_GET_LINE_PTR           ;B40A if equal (or zero), go to RUN_RUN_STATEMENT_GET_LINE_PTR
        BL   @RUN_ERR_SYNTAX_ERROR                    ;B40C call RUN_ERR_SYNTAX_ERROR
 RUN_RUN_STATEMENT_GO_TO_RUN_COMMAND_GET_LINE_PTR
-       B    @RUN_RUN_COMMAND_GET_LINE_PTR            ;B410 go to RUN_RUN_COMMAND_GET_LINE_PTR
+       JMP  RUN_RUN_COMMAND_GET_LINE_PTR             ;B410 go to RUN_RUN_COMMAND_GET_LINE_PTR
 RUN_RUN_STATEMENT_GET_LINE_PTR
-       MOV  @PAD_LINE_PTR,@CARTVARS_VAR_7A20+2       ;B414 copy PAD_LINE_PTR to CARTVARS_VAR_7A20+2
+       MOV  @PAD_LINE_PTR,@CARTVARS_RUN_FIRST_LINE   ;B414 copy PAD_LINE_PTR to CARTVARS_RUN_FIRST_LINE
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;B41A R10 = address of SYSDATA_RETURN_STACK_TOP
        LI   R9,SYSDATA_DATA_STACK_TOP                ;B41E R9 = address of SYSDATA_DATA_STACK_TOP
        LI   R0,>3650                                 ;B422 R0 = >3650
        MOV  R0,@PAD_STACK_BASE                       ;B426 copy R0 to PAD_STACK_BASE
        MOV  R0,@PAD_VALUE_STACK                      ;B42A copy R0 to PAD_VALUE_STACK
        CLR  @CARTVARS_ON_ERROR_LINE                  ;B42E CARTVARS_ON_ERROR_LINE = 0
-       B    @PARSE_EXPRESSION_D226                   ;B432 go to PARSE_EXPRESSION_D226
+       B    @PARSE_START_COMMAND                     ;B432 go to PARSE_START_COMMAND
 RUN_RUN_STATEMENT_CALL_CLEAR_FILE_RECORD
        BL   @PROGFILE_CLEAR_FILE_RECORD              ;B436 call PROGFILE_CLEAR_FILE_RECORD
-       LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ;B43A R1 = address of SYSDATA_PAB_NAME_LENGTH+1
-       MOV  @PAD_FAC+6,R2                            ;B43E copy PAD_FAC+6 to R2
-       SWPB R2                                       ;B442 swap the two bytes of R2
-       MOVB R2,*R1+                                  ;B444 copy byte R2 to the value at R1 (then step R1)
-       MOV  @PAD_FAC+6,R2                            ;B446 copy PAD_FAC+6 to R2
-       MOV  @PAD_FAC+4,R0                            ;B44A copy PAD_FAC+4 to R0
-       BL   @BANKCALL_INDEXED                        ;B44E call BANKCALL_INDEXED
-       DATA >1223                                    ;B452 inline: call BANKCOPY_COPY_BYTES in bank 2
-       MOV  @PAD_FAC+6,R2                            ;B454 copy PAD_FAC+6 to R2
-       AI   R2,>000A                                 ;B458 add >000A (10) to R2
-       MOV  R2,@SYSDATA_VAR_60E6                     ;B45C copy R2 to SYSDATA_VAR_60E6
+       BL   @RUN_SET_FILE_NAME                       ; put the string in FAC in the file record
        MOVB @PAD_CHAT,R8                             ;B460 copy byte PAD_CHAT to R8
        BL   @VALUE_TEST_STATEMENT_END                ;B464 call VALUE_TEST_STATEMENT_END
        JEQ  RUN_ERR_SYNTAX_ERROR_B484                ;B468 if equal (or zero), go to RUN_ERR_SYNTAX_ERROR_B484
        BL   @VALUE_EXPECT_TOKEN                      ;B46A call VALUE_EXPECT_TOKEN
        DATA >B300                                    ;B46E inline: require token >B3 (,)
-       CB   R8,@COMMAND_DATA_A6F6                    ;B470 compare byte R8 with COMMAND_DATA_A6F6 [>F2 CONTINUE]
+       CB   R8,@TOKENS_CONTINUE                      ;B470 is the token CONTINUE?
        JEQ  RUN_ERR_SYNTAX_ERROR_B47E                ;B474 if equal (or zero), go to RUN_ERR_SYNTAX_ERROR_B47E
 *
 * --- RUN_ERR_SYNTAX_ERROR
@@ -206,15 +203,15 @@ RUN_ERR_SYNTAX_ERROR
 RUN_ERR_SYNTAX_ERROR_RAISE_ERROR
        BL   @ERROR_REPORT                            ;B47A call ERROR_REPORT
 RUN_ERR_SYNTAX_ERROR_B47E
-       SETO @CARTVARS_VAR_798E                       ;B47E CARTVARS_VAR_798E = >FFFF (all bits on)
+       SETO @CARTVARS_START_LINE_GIVEN               ;B47E CARTVARS_START_LINE_GIVEN = >FFFF (all bits on)
        JMP  RUN_ERR_SYNTAX_ERROR_B488                ;B482 go to RUN_ERR_SYNTAX_ERROR_B488
 RUN_ERR_SYNTAX_ERROR_B484
-       CLR  @CARTVARS_VAR_798E                       ;B484 CARTVARS_VAR_798E = 0
+       CLR  @CARTVARS_START_LINE_GIVEN               ;B484 CARTVARS_START_LINE_GIVEN = 0
 RUN_ERR_SYNTAX_ERROR_B488
        BL   @PROGFILE_LOAD                           ;B488 call PROGFILE_LOAD
        MOV  R0,R0                                    ;B48C test R0 against zero
        JNE  RUN_ERR_SYNTAX_ERROR_RAISE_ERROR         ;B48E if not equal (or not zero), go to RUN_ERR_SYNTAX_ERROR_RAISE_ERROR
-       MOV  @CARTVARS_VAR_798E,R0                    ;B490 copy CARTVARS_VAR_798E to R0
+       MOV  @CARTVARS_START_LINE_GIVEN,R0            ;B490 copy CARTVARS_START_LINE_GIVEN to R0
        JNE  RUN_ERR_SYNTAX_ERROR_SET_LINE_PTR        ;B494 if not equal (or not zero), go to RUN_ERR_SYNTAX_ERROR_SET_LINE_PTR
        B    @RUN_RUN_COMMAND_SET_LINE_PTR            ;B496 go to RUN_RUN_COMMAND_SET_LINE_PTR
 RUN_ERR_SYNTAX_ERROR_SET_LINE_PTR

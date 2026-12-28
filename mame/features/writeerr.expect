@@ -1,0 +1,200 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  BAD VALUE IN 100
+
+  >
+== PRINT "STILL ALIVE"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  BAD VALUE IN 100
+
+  >PRINT "STILL ALIVE"
+  STILL ALIVE
+
+  >
+== CALL GRAPHICS(1)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  >_
+== CALL CHARSET
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  >CALL CHARSET
+
+  >
+== CALL COLOR(5,2,8)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  >CALL CHARSET
+
+  >CALL COLOR(5,2,8)
+
+  >
+== PRINT "HERE"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  >CALL CHARSET
+
+  >CALL COLOR(5,2,8)
+
+  >PRINT "HERE"
+  HERE
+
+  >

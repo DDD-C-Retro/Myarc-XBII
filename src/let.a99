@@ -8,130 +8,38 @@
 *   LET_LET_STATEMENT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LET_LET_STATEMENT
 * Used for: statement LET
 LET_LET_STATEMENT
        CLR  @PAD_VAR_8300                            ;DD7A PAD_VAR_8300 = 0
-LET_LET_STATEMENT_LOOP
+LET_LET_STATEMENT_NEXT_VARIABLE
        BL   @VARIABLE_FIND                           ;DD7E call VARIABLE_FIND
        BL   @VALUE_PUSH_FAC                          ;DD82 call VALUE_PUSH_FAC
        INC  @PAD_VAR_8300                            ;DD86 add 1 to PAD_VAR_8300
-       CB   R8,@SYSCALL_DATA_E682+1                  ;DD8A compare byte R8 with SYSCALL_DATA_E682+1 [>BE =]
-       JEQ  LET_LET_STATEMENT_CALL_FETCH_NEXT        ;DD8E if equal (or zero), go to LET_LET_STATEMENT_CALL_FETCH_NEXT
-       CB   R8,@SUBPROGRAM_DATA_E240                 ;DD90 compare byte R8 with SUBPROGRAM_DATA_E240 [>B3 ,]
+       CB   R8,@TOKENS_EQUAL                         ;DD8A is the token = ?
+       JEQ  LET_LET_STATEMENT_READ_VALUE             ;DD8E if equal (or zero), go to LET_LET_STATEMENT_READ_VALUE
+       CB   R8,@TOKENS_COMMA_2                       ;DD90 is the token , ?
        JNE  LET_LET_STATEMENT_ERR_SYNTAX_ERROR       ;DD94 if not equal (or not zero), go to LET_LET_STATEMENT_ERR_SYNTAX_ERROR
        BL   @TOKEN_FETCH_NEXT                        ;DD96 call TOKEN_FETCH_NEXT
        MOVB R8,R8                                    ;DD9A test byte R8 against zero
-       JGT  LET_LET_STATEMENT_LOOP                   ;DD9C if greater, signed, go to LET_LET_STATEMENT_LOOP
+       JGT  LET_LET_STATEMENT_NEXT_VARIABLE          ;DD9C if greater, signed, go to LET_LET_STATEMENT_NEXT_VARIABLE
        JMP  LET_LET_STATEMENT_ERR_SYNTAX_ERROR       ;DD9E go to LET_LET_STATEMENT_ERR_SYNTAX_ERROR
-LET_LET_STATEMENT_CALL_FETCH_NEXT
+LET_LET_STATEMENT_READ_VALUE
        BL   @TOKEN_FETCH_NEXT                        ;DDA0 call TOKEN_FETCH_NEXT
        BL   @PARSE_EXPRESSION                        ;DDA4 call PARSE_EXPRESSION
 LET_DATA_DDA8
        DATA >83C9                                    ;DDA8 inline: stop at token >83 (!) or lower priority
-LET_LET_STATEMENT_LOOP2
+LET_LET_STATEMENT_ASSIGN
        BL   @VARIABLE_ASSIGN                         ;DDAA call VARIABLE_ASSIGN
+       MOV  R0,R0                                    ; did it return an error code?
+       JNE  LET_LET_STATEMENT_RAISE_ERROR            ; if so, report it: a string for a number, or the reverse
        DEC  @PAD_VAR_8300                            ;DDAE subtract 1 from PAD_VAR_8300
-       JEQ  LET_LET_STATEMENT_DDB6                   ;DDB2 if equal (or zero), go to LET_LET_STATEMENT_DDB6
-       JMP  LET_LET_STATEMENT_LOOP2                  ;DDB4 go to LET_LET_STATEMENT_LOOP2
-LET_LET_STATEMENT_DDB6
-       B    @PARSE_NEXT_ON_SAME_LINE_D2F2            ;DDB6 go to PARSE_NEXT_ON_SAME_LINE_D2F2
+       JNE  LET_LET_STATEMENT_ASSIGN                 ; if there are more variables, assign the next one
+       B    @PARSE_AFTER_IF                          ;DDB6 go to PARSE_AFTER_IF
 LET_LET_STATEMENT_ERR_SYNTAX_ERROR
-       LI   R0,>0303                                 ;DDBA error number: SYNTAX ERROR
-       JMP  LET_LET_STATEMENT_RAISE_ERROR            ;DDBE go to LET_LET_STATEMENT_RAISE_ERROR
-       LI   R0,>0903                                 ;DDC0 error number: IMPROPERLY USED NAME
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR
 LET_LET_STATEMENT_RAISE_ERROR
        BL   @ERROR_REPORT                            ;DDC4 call ERROR_REPORT
-LET_DATA_DDC8
-       DATA >0002                                    ;DDC8 constant 2
-       DATA >0400                                    ;DDCA constant, bytes 4 and 0
-LET_DATA_DDCC
-       DATA >0E02                                    ;DDCC constant, bytes 14 and 2
-       DATA >1400                                    ;DDCE constant, bytes 20 and 0
-LET_DATA_DDD0
-       DATA >0E02                                    ;DDD0 constant, bytes 14 and 2
-       DATA >1800                                    ;DDD2 constant, bytes 24 and 0
-LET_DATA_DDD4
-       DATA >0802                                    ;DDD4 constant, bytes 8 and 2
-       DATA >0400                                    ;DDD6 constant, bytes 4 and 0
-LET_DATA_DDD8
-       DATA >0E02                                    ;DDD8 constant, bytes 14 and 2
-       DATA >0400                                    ;DDDA constant, bytes 4 and 0
-LET_DATA_DDDC
-       DATA >0206                                    ;DDDC constant 518
-       DATA >0400                                    ;DDDE constant, bytes 4 and 0
-LET_DATA_DDE0
-       DATA >0E0A                                    ;DDE0 constant, bytes 14 and 10
-       DATA >0400                                    ;DDE2 constant, bytes 4 and 0
-LET_DATA_DDE4
-       DATA >0802                                    ;DDE4 constant, bytes 8 and 2
-       DATA >0404                                    ;DDE6 constant, bytes 4 and 4
-LET_DATA_DDE8
-       DATA >000E                                    ;DDE8 constant 14
-       DATA >0A16                                    ;DDEA constant, bytes 10 and 22
-       DATA >1600                                    ;DDEC constant, bytes 22 and 0
-LET_DATA_DDEE
-       DATA >0E0A                                    ;DDEE constant, bytes 14 and 10
-       DATA >0404                                    ;DDF0 constant, bytes 4 and 4
-LET_DATA_DDF2
-       DATA >0002                                    ;DDF2 constant 2
-       DATA >0404                                    ;DDF4 constant, bytes 4 and 4
-       DATA >0400                                    ;DDF6 constant, bytes 4 and 0
-LET_DATA_DDF8
-       DATA >0802                                    ;DDF8 constant, bytes 8 and 2
-       DATA >0414                                    ;DDFA constant, bytes 4 and 20
-LET_DATA_DDFC
-       DATA >0002                                    ;DDFC constant 2
-       DATA >0404                                    ;DDFE constant, bytes 4 and 4
-       DATA >0604                                    ;DE00 constant, bytes 6 and 4
-LET_DATA_DE02
-       DATA >0008                                    ;DE02 constant 8
-       DATA >0204                                    ;DE04 constant 516
-       DATA >0404                                    ;DE06 constant, bytes 4 and 4
-LET_DATA_DE08
-       DATA >0008                                    ;DE08 constant 8
-       DATA >0204                                    ;DE0A constant 516
-       DATA >0404                                    ;DE0C constant, bytes 4 and 4
-       DATA >0404                                    ;DE0E constant, bytes 4 and 4
-LET_DATA_DE10
-       DATA >001C                                    ;DE10 constant 28
-       DATA >EC0F                                    ;DE12 constant, bytes 236 and 15
-       DATA >0A10                                    ;DE14 constant, bytes 10 and 16
-       DATA >FD07                                    ;DE16 constant, bytes 253 and 7
-       DATA >0204                                    ;DE18 constant 516
-       DATA >0416                                    ;DE1A constant, bytes 4 and 22
-       DATA >000A                                    ;DE1C constant 10
-       DATA >0416                                    ;DE1E constant, bytes 4 and 22
-       DATA >001A                                    ;DE20 constant 26
-       DATA >1600                                    ;DE22 constant, bytes 22 and 0
-LET_DATA_DE24
-       DATA >1CFD                                    ;DE24 constant, bytes 28 and 253
-       DATA >070E                                    ;DE26 constant, bytes 7 and 14
-       DATA >0204                                    ;DE28 constant 516
-       DATA >0400                                    ;DE2A constant, bytes 4 and 0
-       DATA >0E0A                                    ;DE2C constant, bytes 14 and 10
-       DATA >0400                                    ;DE2E constant, bytes 4 and 0
-LET_DATA_DE30
-       DATA >1CEC                                    ;DE30 constant, bytes 28 and 236
-       DATA >050E                                    ;DE32 constant, bytes 5 and 14
-       DATA >0A00                                    ;DE34 constant, bytes 10 and 0
-       DATA >1A00                                    ;DE36 constant, bytes 26 and 0
-LET_DATA_DE38
-       DATA >0A10                                    ;DE38 constant, bytes 10 and 16
-       DATA >FD06                                    ;DE3A constant, bytes 253 and 6
-LET_DATA_DE3C
-       DATA >0204                                    ;DE3C constant 516
-       DATA >1600                                    ;DE3E constant, bytes 22 and 0
-       DATA >0A16                                    ;DE40 constant, bytes 10 and 22
-LET_DATA_DE42
-       DATA >000E                                    ;DE42 constant 14
-       DATA >0A04                                    ;DE44 constant, bytes 10 and 4
-       DATA >0404                                    ;DE46 constant, bytes 4 and 4
-       DATA >0406                                    ;DE48 constant, bytes 4 and 6
-       DATA >1EFD                                    ;DE4A constant, bytes 30 and 253
-       DATA >0404                                    ;DE4C constant, bytes 4 and 4
-       DATA >0400                                    ;DE4E constant, bytes 4 and 0
-LET_DATA_DE50
-       DATA >0200                                    ;DE50 constant 512

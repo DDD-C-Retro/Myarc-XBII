@@ -12,6 +12,7 @@
 *   DISPATCH_OPERATORS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- DISPATCH_STATEMENTS
@@ -62,8 +63,8 @@ DISPATCH_STATEMENTS
        DATA PARSE_SYNTAX_ERROR                       ;C964 token >AB unused as a statement
        DATA PARSE_SYNTAX_ERROR                       ;C966 token >AC unused as a statement
        DATA PARSE_SYNTAX_ERROR                       ;C968 token >AD unused as a statement
-       DATA PARSE_SKIP_LINE                          ;C96A token >AE DEFINT as a statement
-       DATA PARSE_SKIP_LINE                          ;C96C token >AF DEFREAL as a statement
+       DATA PARSE_SKIP_STATEMENT                     ;C96A token >AE DEFINT as a statement
+       DATA PARSE_SKIP_STATEMENT                     ;C96C token >AF DEFREAL as a statement
 *
 * --- DISPATCH_FUNCTIONS
 DISPATCH_FUNCTIONS

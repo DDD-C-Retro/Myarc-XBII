@@ -2,8 +2,8 @@
 * Module MATHFN - Power, square root, logarithm and trigonometry
 * Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >F5C4
 *
-* Calculates the scientific functions with polynomial tables. Almost all
-* the time goes to console ROM multiply and add.
+* Calculates the scientific functions with polynomial tables. Most of the
+* time goes to multiplying and dividing, see module REALMATH.
 *
 * Routines:
 *   MATHFN_POWER
@@ -21,6 +21,7 @@
 *   MATHFN_ARCTANGENT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- MATHFN_POWER
@@ -335,26 +336,33 @@ MATHFN_POLYNOMIAL_OF_SQUARE
        BL   @MATHTOOL_PUSH_FAC                       ;F908 call MATHTOOL_PUSH_FAC
        BL   @ARITH_CALL                              ;F90C call ARITH_CALL
        DATA >0D00                                    ;F910 inline: operation 13 (multiply by stack value)
+* Horner's rule: start with the first coefficient, then multiply by the square
+* and add the next one, until the byte >80 after the last coefficient.
+* R4 = address of the next coefficient. All values are real numbers here.
 MATHFN_POLYNOMIAL_OF_SQUARE_CALL_PUSH_FAC
        BL   @MATHTOOL_PUSH_FAC                       ;F912 keep the square on the value stack
        LI   R2,PAD_FAC                               ;F916 R2 = address of FAC
        MOV  @CARTVARS_VAR_7A42,R1                    ;F91A R1 = address of the first coefficient
-       BL   @MATHTOOL_COPY_8_BYTES                   ;F91E call MATHTOOL_COPY_8_BYTES
-       JMP  MATHFN_POLYNOMIAL_OF_SQUARE_F946         ;F922 go to MATHFN_POLYNOMIAL_OF_SQUARE_F946
+       JMP  MATHFN_POLYNOMIAL_OF_SQUARE_NEXT         ; copy it to FAC
 MATHFN_POLYNOMIAL_OF_SQUARE_LOOP
-       BL   @MATHTOOL_POP_TO_ARG                     ;F924 call MATHTOOL_POP_TO_ARG
-       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F928 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
-       BL   @ARITH_CALL                              ;F92E call ARITH_CALL
-       DATA >0300                                    ;F932 inline: operation 3 (multiply)
-       MOV  @CARTVARS_VAR_7A42,R1                    ;F934 copy CARTVARS_VAR_7A42 to R1
-       LI   R2,PAD_ARG                               ;F938 R2 = address of PAD_ARG
-       BL   @MATHTOOL_COPY_8_BYTES                   ;F93C call MATHTOOL_COPY_8_BYTES
-       BL   @ARITH_CALL                              ;F940 call ARITH_CALL
-       DATA >0100                                    ;F944 inline: operation 1 (add)
-MATHFN_POLYNOMIAL_OF_SQUARE_F946
-       A    @SYSDATA_CONST_0008,@CARTVARS_VAR_7A42   ;F946 add SYSDATA_CONST_0008 to CARTVARS_VAR_7A42 [>0008]
-       MOV  @CARTVARS_VAR_7A42,R3                    ;F94C copy CARTVARS_VAR_7A42 to R3
-       CB   *R3,@CONVERT_DATA_F5B8+1                 ;F950 compare the byte at R3 with CONVERT_DATA_F5B8+1 [>80]
+       MOV  @PAD_VALUE_STACK,R1                      ; R1 = address of the square
+       LI   R2,PAD_ARG                               ; R2 = address of ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ; copy the square to ARG
+       BL   @ARITH_REAL_CALL                         ; call the routine named next
+       DATA MATHTOOL_MULTIPLY                        ; inline: multiply
+       MOV  R4,R1                                    ; R1 = address of the next coefficient
+       LI   R2,PAD_ARG                               ; R2 = address of ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ; copy the coefficient to ARG
+       MOV  R1,R4                                    ; R4 = address of its last word
+       BL   @ARITH_REAL_CALL                         ; call the routine named next
+       DATA CONSOLE_REAL_ADD                         ; inline: add
+       JMP  MATHFN_POLYNOMIAL_OF_SQUARE_STEP         ; go on
+MATHFN_POLYNOMIAL_OF_SQUARE_NEXT
+       BL   @MATHTOOL_COPY_8_BYTES                   ; copy the first coefficient to FAC
+       MOV  R1,R4                                    ; R4 = address of its last word
+MATHFN_POLYNOMIAL_OF_SQUARE_STEP
+       INCT R4                                       ; step to the next coefficient
+       CB   *R4,@CONVERT_DATA_F5B8+1                 ;F950 is this the end of the table?
        JNE  MATHFN_POLYNOMIAL_OF_SQUARE_LOOP         ;F954 if not, go on
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F956 take the square off the value stack
        JMP  MATHFN_REDUCE_BY_ONE_F98A                ;F95C return
@@ -376,7 +384,6 @@ MATHFN_REDUCE_BY_ONE
        DATA >0100                                    ;F980 inline: operation 1 (add)
        BL   @ARITH_CALL                              ;F982 call ARITH_CALL
        DATA >0E00                                    ;F986 inline: operation 14 (divide stack value)
-       JMP  MATHFN_REDUCE_BY_ONE_F98A                ;F988 go to MATHFN_REDUCE_BY_ONE_F98A
 MATHFN_REDUCE_BY_ONE_F98A
        B    @MATHTOOL_INTEGER_PART_GET_CHAT          ;F98A go to MATHTOOL_INTEGER_PART_GET_CHAT
 *
@@ -558,4 +565,4 @@ MATHFN_ARCTANGENT_FB56
        JLT  MATHFN_ARCTANGENT_FB5E                   ;FB58 if less, signed, go to MATHFN_ARCTANGENT_FB5E
        NEG  @PAD_FAC                                 ;FB5A negate PAD_FAC
 MATHFN_ARCTANGENT_FB5E
-       B    @MATHTOOL_INTEGER_PART_CLEAR_FAC         ;FB5E go to MATHTOOL_INTEGER_PART_CLEAR_FAC
+       JMP  MATHTOOL_INTEGER_PART_CLEAR_FAC          ;FB5E go to MATHTOOL_INTEGER_PART_CLEAR_FAC

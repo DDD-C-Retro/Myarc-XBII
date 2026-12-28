@@ -14,9 +14,11 @@
 *   OUTPUT_FILLED_IMAGE
 *   OUTPUT_TEXT_IN_PARTS
 *   OUTPUT_BLANKS
+*   OUTPUT_GET_RECORD_LENGTH
 *   OUTPUT_NEW_LINE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- OUTPUT_POINT_TO_FILE_BUFFER
@@ -63,8 +65,7 @@ OUTPUT_TEXT
        JEQ  USING_EXPECT_BUFFER_CHAR_RETURN          ;2AC6 if equal (or zero), go to USING_EXPECT_BUFFER_CHAR_RETURN
        DECT R10                                      ;2AC8 make room on the return stack
        MOV  R11,*R10                                 ;2ACA save the return address
-       BL   @BANKCALL_INDEXED                        ;2ACC call BANKCALL_INDEXED
-       DATA >1223                                    ;2AD0 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2ACC copy R2 bytes from R0 to R1 with bank 2 selected
 OUTPUT_TEXT_LOOP
        SETO @SYSDATA_VAR_6082                        ;2AD2 SYSDATA_VAR_6082 = >FFFF (all bits on)
        BL   @OUTPUT_TEXT_IN_PARTS                    ;2AD6 call OUTPUT_TEXT_IN_PARTS
@@ -109,8 +110,7 @@ OUTPUT_TEXT_IN_PARTS
        DECT R10                                      ;2B1A make room on the return stack
        MOV  R11,*R10                                 ;2B1C save the return address
 OUTPUT_TEXT_IN_PARTS_LOOP
-       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ;2B1E copy SYSDATA_CONST_0001 to PAD_LINE_ROOM [>0001]
-       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ;2B24 add byte SYSDATA_PAB_RECORD_LENGTH to PAD_LINE_ROOM+1
+       BL   @OUTPUT_GET_RECORD_LENGTH                ; >8302 = record length + 1
        S    @PAD_COLUMN,@PAD_LINE_ROOM               ;2B2A subtract PAD_COLUMN from PAD_LINE_ROOM
        C    @PAD_LINE_ROOM,@PAD_LENGTH               ;2B30 compare PAD_LINE_ROOM with PAD_LENGTH
        JHE  OUTPUT_TEXT_IN_PARTS_2B48                ;2B36 if higher or same, unsigned, go to OUTPUT_TEXT_IN_PARTS_2B48
@@ -135,7 +135,7 @@ OUTPUT_TEXT_IN_PARTS_RETURN
        MOV  *R10+,R11                                ;2B6E restore the return address
        B    *R11                                     ;2B70 return to the caller
 OUTPUT_TEXT_IN_PARTS_2B72
-       MOVB @CARTVARS_VAR_7A20+14,R0                 ;2B72 copy byte CARTVARS_VAR_7A20+14 to R0
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R0              ;2B72 copy byte CARTVARS_ACCEPT_OPTIONS to R0
        SLA  R0,5                                     ;2B76 shift R0 left by 5 bits
        JNC  OUTPUT_TEXT_IN_PARTS_2B8A                ;2B78 if carry is clear, go to OUTPUT_TEXT_IN_PARTS_2B8A
        MOV  *R9,R0                                   ;2B7A copy the value at R9 to R0
@@ -146,7 +146,7 @@ OUTPUT_TEXT_IN_PARTS_2B86
        AB   *R0,@PAD_COLUMN+1                        ;2B86 add the byte at R0 to PAD_COLUMN+1
 OUTPUT_TEXT_IN_PARTS_2B8A
        BL   @SCREENTEXT_PRINT_AT_DISPLAY_POSITION    ;2B8A call SCREENTEXT_PRINT_AT_DISPLAY_POSITION
-       MOVB @CARTVARS_VAR_7A20+14,R0                 ;2B8E copy byte CARTVARS_VAR_7A20+14 to R0
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R0              ;2B8E copy byte CARTVARS_ACCEPT_OPTIONS to R0
        SLA  R0,5                                     ;2B92 shift R0 left by 5 bits
        JOC  OUTPUT_TEXT_IN_PARTS_RETURN              ;2B94 if carry is set, go to OUTPUT_TEXT_IN_PARTS_RETURN
        MOVB @PAD_DISPLAY_POSITION,R0                 ;2B96 copy byte PAD_DISPLAY_POSITION to R0
@@ -163,9 +163,8 @@ OUTPUT_TEXT_IN_PARTS_GET_FILE_BUFFER
        A    R0,R1                                    ;2BB4 add R0 to R1
        MOV  @>7DF8,R0                                ;2BB6 copy >7DF8 to R0
        AB   *R0+,@SYSDATA_FILE_NUMBER+1              ;2BBA add the byte at R0 (then step R0) to SYSDATA_FILE_NUMBER+1
-       BL   @BANKCALL_INDEXED                        ;2BBE call BANKCALL_INDEXED
-       DATA >1223                                    ;2BC2 inline: call BANKCOPY_COPY_BYTES in bank 2
-       SETO @CARTVARS_VAR_7A20+22                    ;2BC4 CARTVARS_VAR_7A20+22 = >FFFF (all bits on)
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2BBE copy R2 bytes from R0 to R1 with bank 2 selected
+       SETO @CARTVARS_PRINT_PENDING                  ;2BC4 CARTVARS_PRINT_PENDING = >FFFF (all bits on)
        CLR  @PAD_LENGTH                              ;2BC8 PAD_LENGTH = 0
        JMP  OUTPUT_NEW_LINE_2CA0                     ;2BCC go to OUTPUT_NEW_LINE_2CA0
 *
@@ -195,8 +194,11 @@ OUTPUT_BLANKS_CHECK_PRINT_POS
        A    @SYSDATA_SCREEN_WIDTH,R1                 ;2C0A add SYSDATA_SCREEN_WIDTH to R1
        C    R1,@PAD_PRINT_POS                        ;2C0E compare R1 with PAD_PRINT_POS
        JEQ  OUTPUT_TEXT_IN_PARTS_RETURN              ;2C12 if equal (or zero), go to OUTPUT_TEXT_IN_PARTS_RETURN
-       BL   @BANKCALL_INDEXED                        ;2C14 call BANKCALL_INDEXED
-       DATA >1617                                    ;2C18 inline: call VDP_BLANK_LINE_BUFFER (no bank change)
+       LI   R0,>7D9C                                 ;69AE R0 = >7D9C
+OUTPUT_BLANK_LINE_BUFFER_LOOP
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R0+             ;69B2 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R0 (then step R0)
+       CI   R0,>7DEF                                 ;69B6 compare R0 with >7DEF
+       JNE  OUTPUT_BLANK_LINE_BUFFER_LOOP            ;69BA if not equal (or not zero), go to OUTPUT_BLANK_LINE_BUFFER_LOOP
 OUTPUT_BLANKS_2C1A
        MOVB @PAD_LINE_ROOM+1,@>7D9C                  ;2C1A copy byte PAD_LINE_ROOM+1 to >7D9C
        DECT R9                                       ;2C20 make room on the data stack
@@ -209,14 +211,20 @@ OUTPUT_BLANKS_2C22
 OUTPUT_BLANKS_2C36
        JMP  OUTPUT_TEXT_IN_PARTS_RETURN              ;2C36 go to OUTPUT_TEXT_IN_PARTS_RETURN
 *
+* --- OUTPUT_GET_RECORD_LENGTH
+* Set >8302 to the record length + 1.
+OUTPUT_GET_RECORD_LENGTH
+       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ; start with 1
+       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ; add the record length
+       B    *R11                                     ; return
+*
 * --- OUTPUT_NEW_LINE
 * Go to the next line of the screen, or write the record to the file
 * Called from 5 places
 OUTPUT_NEW_LINE
        DECT R10                                      ;2C38 make room on the return stack
        MOV  R11,*R10                                 ;2C3A save the return address
-       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ;2C3C copy SYSDATA_CONST_0001 to PAD_LINE_ROOM [>0001]
-       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ;2C42 add byte SYSDATA_PAB_RECORD_LENGTH to PAD_LINE_ROOM+1
+       BL   @OUTPUT_GET_RECORD_LENGTH                ; >8302 = record length + 1
        MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;2C48 copy byte PAD_SCREEN_OUTPUT+1 to R0
        JEQ  OUTPUT_NEW_LINE_2C9C                     ;2C4C if equal (or zero), go to OUTPUT_NEW_LINE_2C9C
        MOVB @SYSDATA_VAR_60B0,R0                     ;2C4E copy byte SYSDATA_VAR_60B0 to R0
@@ -224,8 +232,7 @@ OUTPUT_NEW_LINE
        C    @PAD_COLUMN,@SYSDATA_CONST_0001          ;2C54 compare PAD_COLUMN with SYSDATA_CONST_0001 [>0001]
        JEQ  OUTPUT_NEW_LINE_2C66                     ;2C5A if equal (or zero), go to OUTPUT_NEW_LINE_2C66
        BL   @OUTPUT_BLANKS                           ;2C5C call OUTPUT_BLANKS
-       BL   @BANKCALL_INDEXED                        ;2C60 call BANKCALL_INDEXED
-       DATA >1611                                    ;2C64 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;2C60 call VDP_SCROLL_SCREEN
 OUTPUT_NEW_LINE_2C66
        BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;2C66 call DISPLAYOPT_SET_SCREEN_OUTPUT
        JMP  OUTPUT_BLANKS_2C36                       ;2C6A go to OUTPUT_BLANKS_2C36
@@ -233,7 +240,7 @@ OUTPUT_NEW_LINE_2C6C
        MOVB @PAD_DISPLAY_POSITION,R1                 ;2C6C copy byte PAD_DISPLAY_POSITION to R1
        JEQ  OUTPUT_BLANKS_2C36                       ;2C70 if equal (or zero), go to OUTPUT_BLANKS_2C36
        BL   @OUTPUT_BLANKS                           ;2C72 call OUTPUT_BLANKS
-       MOVB @CARTVARS_VAR_7A20+14,R0                 ;2C76 copy byte CARTVARS_VAR_7A20+14 to R0
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R0              ;2C76 copy byte CARTVARS_ACCEPT_OPTIONS to R0
        SLA  R0,5                                     ;2C7A shift R0 left by 5 bits
        JNC  OUTPUT_NEW_LINE_2C88                     ;2C7C if carry is clear, go to OUTPUT_NEW_LINE_2C88
        CLR  @PAD_LENGTH                              ;2C7E PAD_LENGTH = 0
@@ -246,7 +253,7 @@ OUTPUT_NEW_LINE_2C88
        MOV  @SYSDATA_CONST_0001,@PAD_COLUMN          ;2C94 copy SYSDATA_CONST_0001 to PAD_COLUMN [>0001]
        JMP  OUTPUT_BLANKS_2C36                       ;2C9A go to OUTPUT_BLANKS_2C36
 OUTPUT_NEW_LINE_2C9C
-       CLR  @CARTVARS_VAR_7A20+22                    ;2C9C CARTVARS_VAR_7A20+22 = 0
+       CLR  @CARTVARS_PRINT_PENDING                  ;2C9C CARTVARS_PRINT_PENDING = 0
 OUTPUT_NEW_LINE_2CA0
        LI   R0,>0004                                 ;2CA0 R0 = >0004 (4)
        BL   @LINPUT_CALL_FILE_ROUTINE                ;2CA4 call LINPUT_CALL_FILE_ROUTINE

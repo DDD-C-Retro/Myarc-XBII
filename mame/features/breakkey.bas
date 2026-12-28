@@ -1,0 +1,33 @@
+100 GOTO 100
+RUN
+#wait 300
+#break 100
+CON
+#wait 300
+#break 100
+NEW
+100 FOR I=1 TO 2::I=1::A=A+1::NEXT I
+RUN
+#wait 300
+#break 100
+PRINT A>9
+NEW
+100 A=A+1::B=B+1::IF B<2000 THEN 100
+110 PRINT A-B;B
+RUN
+#wait 300
+#break 100
+CON
+#wait 300
+#break 100
+CON
+#wait 3500
+NEW
+100 ON BREAK NEXT::T$="ABC"
+110 A=A+1
+120 B=B+1
+130 IF B<800 THEN 110
+140 PRINT A-B;B;T$
+RUN
+#wait 2500
+#break 100

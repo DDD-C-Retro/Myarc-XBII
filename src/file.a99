@@ -14,6 +14,7 @@
 *   FILE_CLOSE_ALL
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- FILE_STATUS
@@ -105,8 +106,7 @@ FILE_STORE_RECORD_LOOP
        JMP  FILE_SELECT_6AE8                         ;6B10 go to FILE_SELECT_6AE8
 *
 * --- FILE_OPERATION
-* Used for: call index >03
-* Called from 28 places
+* Called from 4 places
 FILE_OPERATION
        DECT R10                                      ;6B12 make room on the return stack
        MOV  R11,*R10                                 ;6B14 save the return address
@@ -137,8 +137,8 @@ FILE_CLOSE_ALL_LOOP2
        DEC  R2                                       ;6B4E subtract 1 from R2
        JNE  FILE_CLOSE_ALL_LOOP2                     ;6B50 if not equal (or not zero), go to FILE_CLOSE_ALL_LOOP2
        LI   R0,>0003                                 ;6B52 R0 = >0003 (3)
-       BL   @BANKCALL_INDEXED                        ;6B56 call BANKCALL_INDEXED
-       DATA >1603                                    ;6B5A inline: call FILE_OPERATION (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;6B56 call the routine named next, keeping the bank
+       DATA FILE_OPERATION                           ;6B5A inline: routine to call
        BL   @BANKCALL_SELECT_BANK                    ;6B5C call BANKCALL_SELECT_BANK
        DATA >1003                                    ;6B60 inline: select bank 2
        MOV  @PAD_FILE_ENTRY,R1                       ;6B62 copy PAD_FILE_ENTRY to R1

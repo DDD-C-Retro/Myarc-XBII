@@ -1,0 +1,225 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== LIST
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 PRINT "Q""Q";"";"""";"A
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >_
+== SAVE "DSK1.LQ",MERGE
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 PRINT "Q""Q";"";"""";"A
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >
+== LIST "DSK1.LT"
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 PRINT "Q""Q";"";"""";"A
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >
+== RUN
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 PRINT "Q""Q";"";"""";"A
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >RUN
+  Q"Q"A
+  C,"D"E 2
+
+  * READY *
+  >
+== DELETE "DSK1.LQ"
+  * READY *
+  >100 PRINT "Q""Q";"";"""";"A
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >RUN
+  Q"Q"A
+  C,"D"E 2
+
+  * READY *
+  >DELETE "DSK1.LQ"
+
+  >
+== DELETE "DSK1.LT"
+  "::X$=""""""
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >RUN
+  Q"Q"A
+  C,"D"E 2
+
+  * READY *
+  >DELETE "DSK1.LQ"
+
+  >DELETE "DSK1.LT"
+
+  >_
+== RES 1000,5
+  >110 DATA "C,""D""",E::READ
+  A$::! "" TAIL
+  >110 READ A$,B$::PRINT A$;B$
+  ;LEN(X$)::! "" TAIL
+  >120 DATA "C,""D""",E
+  >LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >RUN
+  Q"Q"A
+  C,"D"E 2
+
+  * READY *
+  >DELETE "DSK1.LQ"
+
+  >DELETE "DSK1.LT"
+
+  >RES 1000,5
+  >
+== LIST
+  100 PRINT "Q""Q";"";"""";"A"
+   :: X$=""""""
+  110 READ A$,B$ :: PRINT A$;B
+  $;LEN(X$) :: ! "" TAIL
+  120 DATA "C,""D""",E
+  >SAVE "DSK1.LQ",MERGE
+  >LIST "DSK1.LT"
+  >RUN
+  Q"Q"A
+  C,"D"E 2
+
+  * READY *
+  >DELETE "DSK1.LQ"
+
+  >DELETE "DSK1.LT"
+
+  >RES 1000,5
+  >LIST
+  1000 PRINT "Q""Q";"";"""";"A
+  " :: X$=""""""
+  1005 READ A$,B$ :: PRINT A$;
+  B$;LEN(X$) :: ! "" TAIL
+  1010 DATA "C,""D""",E
+  >_

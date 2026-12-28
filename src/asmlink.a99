@@ -5,7 +5,6 @@
 * NUMASG, NUMREF, STRASG and STRREF.
 *
 * Routines:
-*   ASMLINK_NUMASG
 *   ASMLINK_NUMREF
 *   ASMLINK_SELECT_ARGUMENT
 *   ASMLINK_GET_ARGUMENT_KIND
@@ -13,10 +12,9 @@
 *   ASMLINK_STRREF
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
-* --- ASMLINK_NUMASG
-* NUMASG: give a number to a BASIC variable
 ASMLINK_NUMASG
        SETO @CARTVARS_LINK_ASSIGN                    ;7648 CARTVARS_LINK_ASSIGN = >FFFF (all bits on)
        JMP  ASMLINK_NUMREF_7652                      ;764C go to ASMLINK_NUMREF_7652
@@ -59,20 +57,12 @@ ASMLINK_NUMREF_ERR_STRING_NUMBER_MISMATCH
 ASMLINK_NUMREF_RAISE_ERROR
        BL   @ERROR_REPORT                            ;76A4 call ERROR_REPORT
 ASMLINK_NUMREF_76A8
-       BL   @ASMLINK_GET_ARGUMENT_KIND               ;76A8 call ASMLINK_GET_ARGUMENT_KIND
-       JEQ  ASMLINK_NUMREF_CALL_CONSTANT_TO_FAC      ;76AC if equal (or zero), go to ASMLINK_NUMREF_CALL_CONSTANT_TO_FAC
-       BL   @MOVE_CONSTANT_TO_FAC                    ;76AE call MOVE_CONSTANT_TO_FAC
-       DATA >835C                                    ;76B2 inline: argument for the call above
-       BL   @BANKCALL_SELECT_BANK                    ;76B4 call BANKCALL_SELECT_BANK
-       DATA >1002                                    ;76B8 inline: select bank 1
-       BL   @BANKCALL_INDEXED                        ;76BA call BANKCALL_INDEXED
-ASMLINK_DATA_76BE
-       DATA >1108                                    ;76BE inline: call FETCHVAL_TO_FAC in bank 1
-       JMP  ASMLINK_NUMREF_SET_VALUE_STACK           ;76C0 go to ASMLINK_NUMREF_SET_VALUE_STACK
-ASMLINK_NUMREF_CALL_CONSTANT_TO_FAC
-       BL   @MOVE_CONSTANT_TO_FAC                    ;76C2 call MOVE_CONSTANT_TO_FAC
-       DATA >835C                                    ;76C6 inline: argument for the call above
-       JMP  ASMLINK_NUMREF_SET_VALUE_STACK           ;76C8 go to ASMLINK_NUMREF_SET_VALUE_STACK
+       BL   @MOVE_CONSTANT_TO_FAC                    ; copy ARG to FAC
+       DATA >835C                                    ; inline: address of ARG
+       BL   @ASMLINK_GET_ARGUMENT_KIND               ; get the type of the argument
+       JEQ  ASMLINK_NUMREF_SET_VALUE_STACK           ; if it is a value, FAC is ready
+       BL   @FETCHVAL_TO_FAC                         ; if it is a variable, read its value
+       JMP  ASMLINK_NUMREF_SET_VALUE_STACK           ; go back to the assembly program
 ASMLINK_NUMREF_CHECK_ARG
        C    @PAD_ARG+4,@PAD_ARG+6                    ;76CA compare PAD_ARG+4 with PAD_ARG+6
 ASMLINK_NUMREF_76D0
@@ -170,15 +160,13 @@ ASMLINK_STRREF_GET_FAC
        SWPB R3                                       ;77AA swap the two bytes of R3
        MOVB R3,*R1+                                  ;77AC copy byte R3 to the value at R1 (then step R1)
        JEQ  ASMLINK_STRREF_GET_FAC2                  ;77AE if equal (or zero), go to ASMLINK_STRREF_GET_FAC2
-       BL   @BANKCALL_INDEXED                        ;77B0 call BANKCALL_INDEXED
-       DATA >1223                                    ;77B4 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;77B0 copy R2 bytes from R0 to R1 with bank 2 selected
 ASMLINK_STRREF_GET_FAC2
        LI   R0,CARTVARS_ARGUMENTS                    ;77B6 R0 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_FAC+6,R2                            ;77BA copy PAD_FAC+6 to R2
        INC  R2                                       ;77BE add 1 to R2
        MOV  @CARTVARS_LINK_STRING,R1                 ;77C0 copy CARTVARS_LINK_STRING to R1
-       BL   @BANKCALL_INDEXED                        ;77C4 call BANKCALL_INDEXED
-       DATA >1023                                    ;77C8 inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;77C4 copy R2 bytes from R0 to R1 with bank 0 selected
        JMP  ASMLINK_STRREF_LOOP2                     ;77CA go to ASMLINK_STRREF_LOOP2
 ASMLINK_STRREF_GET_FAC3
        MOV  @PAD_FAC,R0                              ;77CC copy PAD_FAC to R0
@@ -187,22 +175,18 @@ ASMLINK_STRREF_GET_FAC3
        LI   R0,>0303                                 ;77D6 error number: SYNTAX ERROR
 ASMLINK_STRREF_LOOP3
        JMP  ASMLINK_STRREF_RAISE_ERROR               ;77DA go to ASMLINK_STRREF_RAISE_ERROR
-       LI   R0,>1E03                                 ;77DC error number: BAD VALUE
-       JMP  ASMLINK_STRREF_LOOP3                     ;77E0 go to ASMLINK_STRREF_LOOP3
 ASMLINK_STRREF_SET_VALUE_STACK
        MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;77E2 copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
        BL   @VALUE_PUSH_FAC                          ;77E8 call VALUE_PUSH_FAC
        MOV  @CARTVARS_LINK_STRING,R0                 ;77EC copy CARTVARS_LINK_STRING to R0
-       BL   @BANKCALL_INDEXED                        ;77F0 call BANKCALL_INDEXED
-       DATA >1025                                    ;77F4 inline: call BANKCOPY_READ_BYTE in bank 0
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;77F0 R1 = byte at R0 in bank 0
        INC  R0                                       ;77F6 add 1 to R0
        MOVB R1,R2                                    ;77F8 copy byte R1 to R2
        SRL  R2,8                                     ;77FA shift R2 right by 8 bits
        MOV  R2,@PAD_FAC+6                            ;77FC copy R2 to PAD_FAC+6
        JEQ  ASMLINK_STRREF_SET_LENGTH                ;7800 if equal (or zero), go to ASMLINK_STRREF_SET_LENGTH
        LI   R1,CARTVARS_ARGUMENTS                    ;7802 R1 = address of CARTVARS_ARGUMENTS
-       BL   @BANKCALL_INDEXED                        ;7806 call BANKCALL_INDEXED
-       DATA >1023                                    ;780A inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;7806 copy R2 bytes from R0 to R1 with bank 0 selected
 ASMLINK_STRREF_SET_LENGTH
        MOV  @PAD_FAC+6,@PAD_LENGTH                   ;780C copy PAD_FAC+6 to PAD_LENGTH
        BL   @STRINGFN_ALLOCATE                       ;7812 call STRINGFN_ALLOCATE
@@ -210,8 +194,7 @@ ASMLINK_STRREF_SET_LENGTH
        LI   R0,CARTVARS_ARGUMENTS                    ;781A R0 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_FAC+6,R2                            ;781E copy PAD_FAC+6 to R2
        JEQ  ASMLINK_STRREF_CALL_ASSIGN               ;7822 if equal (or zero), go to ASMLINK_STRREF_CALL_ASSIGN
-       BL   @BANKCALL_INDEXED                        ;7824 call BANKCALL_INDEXED
-       DATA >1223                                    ;7828 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;7824 copy R2 bytes from R0 to R1 with bank 2 selected
 ASMLINK_STRREF_CALL_ASSIGN
        BL   @VARIABLE_ASSIGN                         ;782A call VARIABLE_ASSIGN
        MOV  R0,R0                                    ;782E test R0 against zero
@@ -229,14 +212,12 @@ ASMLINK_STRREF_CHECK_FAC
        SLA  R0,1                                     ;7850 shift R0 left by 1 bit
        A    R2,R0                                    ;7852 add R2 to R0
        MOV  R0,@PAD_FAC                              ;7854 copy R0 to PAD_FAC
-       BL   @BANKCALL_INDEXED                        ;7858 call BANKCALL_INDEXED
-       DATA >1124                                    ;785C inline: call BANKCOPY_READ_WORD in bank 1
+       BL   @BANKCOPY_READ_WORD_BANK_1               ;7858 R1 = word at R0 in bank 1
        MOV  R1,@PAD_FAC+4                            ;785E copy R1 to PAD_FAC+4
        MOV  R1,R0                                    ;7862 copy R1 to R0
        JEQ  ASMLINK_STRREF_SET_FAC                   ;7864 if equal (or zero), go to ASMLINK_STRREF_SET_FAC
        DECT R0                                       ;7866 subtract 2 from R0
-       BL   @BANKCALL_INDEXED                        ;7868 call BANKCALL_INDEXED
-       DATA >1224                                    ;786C inline: call BANKCOPY_READ_WORD in bank 2
+       BL   @BANKCOPY_READ_WORD_BANK_2               ; R1 = length of the string
 ASMLINK_STRREF_SET_FAC
        MOV  R1,@PAD_FAC+6                            ;786E copy R1 to PAD_FAC+6
        MOV  @CARTVARS_LINK_ASSIGN,R0                 ;7872 copy CARTVARS_LINK_ASSIGN to R0

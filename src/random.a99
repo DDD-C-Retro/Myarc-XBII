@@ -12,6 +12,7 @@
 *   RANDOM_ADD_RANDOM_DIGITS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- RANDOM_NEXT_RANDOM_BYTE
@@ -43,9 +44,8 @@ RANDOM_SET_STANDARD_SEED
        LI   R3,RANDOM_DATA_F244                      ;F230 R3 = address of RANDOM_DATA_F244
        LI   R2,>0010                                 ;F234 R2 = >0010 (16)
        LI   R0,CARTVARS_RANDOM_SEED                  ;F238 R0 = address of CARTVARS_RANDOM_SEED
-       BL   @MOVE_COPY_LOOP                          ;F23C call MOVE_COPY_LOOP
-       MOV  *R10+,R11                                ;F240 restore the return address
-       B    *R11                                     ;F242 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @MOVE_COPY_LOOP                          ; go there; it returns to the caller
 RANDOM_DATA_F244
        DATA >4203                                    ;F244 constant, bytes 66 and 3
        DATA >2315                                    ;F246 constant, bytes 35 and 21
@@ -146,7 +146,7 @@ RANDOM_RND_FUNCTION
        DATA >0300                                    ;F376 inline: operation 3 (multiply)
        BL   @ARITH_CALL                              ;F378 call ARITH_CALL
        DATA >0B00                                    ;F37C inline: operation 11 (add stack value)
-       B    @PARSE_EXPRESSION_GET_CHAT               ;F37E go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;F37E go to PARSE_EXPRESSION_CONTINUE
 RANDOM_RND_FUNCTION_F382
        SZC  R1,R12                                   ;F382 turn off bits of R1 in R12
        XOR  *R9,R13                                  ;F384 exclusive-or the value at R9 into R13
@@ -211,7 +211,7 @@ RANDOM_RANDOMIZE_STATEMENT
        LI   R0,CARTVARS_RANDOM_SEED_2                ;F410 R0 = address of CARTVARS_RANDOM_SEED_2
        BL   @MOVE_EIGHT_BYTES                        ;F414 call MOVE_EIGHT_BYTES
 RANDOM_RANDOMIZE_STATEMENT_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;F418 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;F418 go to PARSE_EXPRESSION_CONTINUE
 RANDOM_RANDOMIZE_STATEMENT_F41C
        CLR  @CARTVARS_RANDOM_SEED                    ;F41C CARTVARS_RANDOM_SEED = 0
        CLR  @CARTVARS_RANDOM_SEED_2                  ;F420 CARTVARS_RANDOM_SEED_2 = 0
@@ -249,15 +249,10 @@ RANDOM_ADD_RANDOM_DIGITS
        MOVB R0,@PAD_FAC+3                            ;F470 copy byte R0 to PAD_FAC+3
        LI   R3,PAD_FAC                               ;F474 R3 = address of PAD_FAC
        MOV  @PAD_FAC+8,R0                            ;F478 copy PAD_FAC+8 to R0
-       BL   @MOVE_EIGHT_BYTES                        ;F47C call MOVE_EIGHT_BYTES
-       MOV  *R10+,R11                                ;F480 restore the return address
-       B    *R11                                     ;F482 return to the caller
-       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;F484 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
-       JEQ  RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH ;F48A if equal (or zero), go to RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
-       B    *R11                                     ;F48C return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @MOVE_EIGHT_BYTES                        ; go there; it returns to the caller
 RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
-       LI   R0,>0703                                 ;F48E error number: STRING-NUMBER MISMATCH
-       BL   @ERROR_REPORT                            ;F492 call ERROR_REPORT
+       BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH
 RANDOM_DATA_F496
        DATA >0010                                    ;F496 constant 16
 RANDOM_DATA_F498

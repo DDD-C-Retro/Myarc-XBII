@@ -15,6 +15,7 @@
 *   LINEINPUT_CURSOR_RIGHT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 LINEINPUT_DATA_BB32
@@ -34,7 +35,6 @@ LINEINPUT_EDIT_LINE
        DECT R10                                      ;BB40 make room on the return stack
        MOV  R11,*R10                                 ;BB42 save the return address
        JMP  LINEINPUT_READ_LINE_SET_ARG              ;BB44 go to LINEINPUT_READ_LINE_SET_ARG
-       MOVB @LINEINPUT_DATA_BB34,@PAD_KEY_MODE       ;BB46 copy byte LINEINPUT_DATA_BB34 to PAD_KEY_MODE [>05]
 *
 * --- LINEINPUT_READ_FIELD
 * Read a field for ACCEPT, with the text that is already there
@@ -63,8 +63,7 @@ LINEINPUT_READ_LINE
        MOV  @PAD_CURSOR,@PAD_PRINT_POS               ;BB6A copy PAD_CURSOR to PAD_PRINT_POS
        C    @PAD_CURSOR,@SYSDATA_VAR_60B4            ;BB70 compare PAD_CURSOR with SYSDATA_VAR_60B4
        JL   LINEINPUT_READ_LINE_SET_ARG              ;BB76 if lower, unsigned, go to LINEINPUT_READ_LINE_SET_ARG
-       BL   @BANKCALL_INDEXED                        ;BB78 call BANKCALL_INDEXED
-       DATA >1611                                    ;BB7C inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;BB78 call VDP_SCROLL_SCREEN
        MOV  @PAD_PRINT_POS,@PAD_CURSOR               ;BB7E copy PAD_PRINT_POS to PAD_CURSOR
 LINEINPUT_READ_LINE_SET_ARG
        SETO @PAD_ARG+6                               ;BB84 PAD_ARG+6 = >FFFF (all bits on)
@@ -82,19 +81,17 @@ LINEINPUT_READ_LINE_SET_ARG4
        MOVB @SYSDATA_VAR_60C0+1,@PAD_VAR_8300+1      ;BBA2 copy byte SYSDATA_VAR_60C0+1 to PAD_VAR_8300+1
 LINEINPUT_READ_LINE_GET_ARG
        MOV  @PAD_ARG+4,R0                            ;BBA8 copy PAD_ARG+4 to R0
-       BL   @BANKCALL_INDEXED                        ;BBAC call BANKCALL_INDEXED
-       DATA >1613                                    ;BBB0 inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;BBAC call VDP_READ_BYTE
        MOV  R1,R3                                    ;BBB2 copy R1 to R3
        MOV  @PAD_ARG+4,R0                            ;BBB4 copy PAD_ARG+4 to R0
        MOVB @PAD_VAR_8300+1,R1                       ;BBB8 copy byte PAD_VAR_8300+1 to R1
-       BL   @BANKCALL_INDEXED                        ;BBBC call BANKCALL_INDEXED
-       DATA >1612                                    ;BBC0 inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BBBC call VDP_WRITE_BYTE
        MOVB R3,@PAD_VAR_8300+1                       ;BBC2 copy byte R3 to PAD_VAR_8300+1
        CLR  R0                                       ;BBC6 R0 = 0
        MOVB R0,@PAD_RANDOM_BYTE+1                    ;BBC8 copy byte R0 to PAD_RANDOM_BYTE+1
 LINEINPUT_READ_LINE_LOOP
-       BL   @BANKCALL_INDEXED                        ;BBCC call BANKCALL_INDEXED
-       DATA >1102                                    ;BBD0 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;BBCC call the routine named next, in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ;BBD0 inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;BBD2 copy byte PAD_GPL_STATUS to R0
        JNE  LINEINPUT_READ_LINE_BC02                 ;BBD6 if not equal (or not zero), go to LINEINPUT_READ_LINE_BC02
        INC  @SYSDATA_VAR_60C2                        ;BBD8 add 1 to SYSDATA_VAR_60C2
@@ -115,13 +112,11 @@ LINEINPUT_READ_LINE_BC06
        CB   @PAD_VAR_8300+1,@SYSDATA_VAR_60C0+1      ;BC06 compare byte PAD_VAR_8300+1 with SYSDATA_VAR_60C0+1
        JEQ  LINEINPUT_READ_LINE_GET_KEY_VALUE        ;BC0C if equal (or zero), go to LINEINPUT_READ_LINE_GET_KEY_VALUE
        MOV  @PAD_ARG+4,R0                            ;BC0E copy PAD_ARG+4 to R0
-       BL   @BANKCALL_INDEXED                        ;BC12 call BANKCALL_INDEXED
-       DATA >1613                                    ;BC16 inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;BC12 call VDP_READ_BYTE
        MOV  R1,R3                                    ;BC18 copy R1 to R3
        MOV  @PAD_ARG+4,R0                            ;BC1A copy PAD_ARG+4 to R0
        MOVB @PAD_VAR_8300+1,R1                       ;BC1E copy byte PAD_VAR_8300+1 to R1
-       BL   @BANKCALL_INDEXED                        ;BC22 call BANKCALL_INDEXED
-       DATA >1612                                    ;BC26 inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BC22 call VDP_WRITE_BYTE
        MOVB R3,@PAD_VAR_8300+1                       ;BC28 copy byte R3 to PAD_VAR_8300+1
 LINEINPUT_READ_LINE_GET_KEY_VALUE
        MOVB @PAD_KEY_VALUE,R4                        ;BC2C copy byte PAD_KEY_VALUE to R4
@@ -168,14 +163,12 @@ LINEINPUT_READ_LINE_BC84
        CLR  R1                                       ;BC8E R1 = 0
        SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;BC90 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
        LI   R0,CARTVARS_INPUT_LENGTH+1               ;BC96 R0 = address of CARTVARS_INPUT_LENGTH+1
-       DECT R9                                       ;BC9A make room on the data stack
-       MOV  R0,*R9                                   ;BC9C push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_TEXT                   ;BC9E call SCREENTEXT_PRINT_TEXT
+       BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0
        SETO @PAD_ARG+6                               ;BCA2 PAD_ARG+6 = >FFFF (all bits on)
        B    @LINEINPUT_READ_LINE_SET_ARG3            ;BCA6 go to LINEINPUT_READ_LINE_SET_ARG3
 LINEINPUT_READ_LINE_CHECK_ARG
        C    @PAD_ARG+4,@PAD_CURSOR                   ;BCAA compare PAD_ARG+4 with PAD_CURSOR
-       JLE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG ;BCB0 if lower or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
+       JLE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG      ;BCB0 if lower or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
        MOV  @PAD_ARG+4,R0                            ;BCB2 copy PAD_ARG+4 to R0
        BL   @LINEINPUT_SPLIT_ROW_COLUMN              ;BCB6 call LINEINPUT_SPLIT_ROW_COLUMN
        MOV  R15,R15                                  ;BCBA test R15 against zero
@@ -191,9 +184,9 @@ LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
 LINEINPUT_READ_LINE_BCD4
        BL   @LINEINPUT_CURSOR_RIGHT                  ;BCD4 call LINEINPUT_CURSOR_RIGHT
        C    @PAD_ARG+4,@PAD_OLD_CURSOR               ;BCD8 compare PAD_ARG+4 with PAD_OLD_CURSOR
-       JNE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG ;BCDE if not equal (or not zero), go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
-       BL   @BANKCALL_INDEXED                        ;BCE0 call BANKCALL_INDEXED
-       DATA >1101                                    ;BCE4 inline: call CARDROM_ENTER in bank 1
+       JNE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG      ;BCDE if not equal (or not zero), go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
+       BL   @BANKCALL_TO_BANK_1                      ;BCE0 call the routine named next, in bank 1
+       DATA CARDROM_HONK                             ;BCE4 inline: sound the error tone (card ROM function 1)
        B    @LINEINPUT_READ_LINE_SET_ARG4            ;BCE6 go to LINEINPUT_READ_LINE_SET_ARG4
 LINEINPUT_READ_LINE_SET_ARG6
        LI   R0,>0100                                 ;BCEA R0 = >0100 (256)
@@ -202,9 +195,9 @@ LINEINPUT_READ_LINE_SET_ARG6
 LINEINPUT_READ_LINE_GET_PRINT_POS
        MOV  @PAD_PRINT_POS,R0                        ;BCF6 copy PAD_PRINT_POS to R0
        C    @PAD_CURSOR,R0                           ;BCFA compare PAD_CURSOR with R0
-       JHE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2 ;BCFE if higher or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
+       JHE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2     ;BCFE if higher or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
        C    R0,@PAD_ARG+4                            ;BD00 compare R0 with PAD_ARG+4
-       JLE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2 ;BD04 if lower or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
+       JLE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2     ;BD04 if lower or same, unsigned, go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
        MOV  R0,R4                                    ;BD06 copy R0 to R4
 LINEINPUT_READ_LINE_LOOP2
        DEC  R0                                       ;BD08 subtract 1 from R0
@@ -217,13 +210,11 @@ LINEINPUT_READ_LINE_LOOP3
        MOV  R4,R0                                    ;BD1A copy R4 to R0
        BL   @LINEINPUT_SPLIT_ROW_COLUMN              ;BD1C call LINEINPUT_SPLIT_ROW_COLUMN
        JNE  LINEINPUT_READ_LINE_LOOP3                ;BD20 if not equal (or not zero), go to LINEINPUT_READ_LINE_LOOP3
-       BL   @BANKCALL_INDEXED                        ;BD22 call BANKCALL_INDEXED
-       DATA >1613                                    ;BD26 inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;BD22 call VDP_READ_BYTE
        MOV  R1,R3                                    ;BD28 copy R1 to R3
        MOV  R2,R1                                    ;BD2A copy R2 to R1
        MOV  R4,R0                                    ;BD2C copy R4 to R0
-       BL   @BANKCALL_INDEXED                        ;BD2E call BANKCALL_INDEXED
-       DATA >1612                                    ;BD32 inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BD2E call VDP_WRITE_BYTE
        MOV  R3,R2                                    ;BD34 copy R3 to R2
        C    R4,@PAD_ARG+4                            ;BD36 compare R4 with PAD_ARG+4
        JH   LINEINPUT_READ_LINE_LOOP3                ;BD3A if higher, unsigned, go to LINEINPUT_READ_LINE_LOOP3
@@ -238,8 +229,7 @@ LINEINPUT_READ_LINE_LOOP4
        JNE  LINEINPUT_READ_LINE_CHECK_PRINT_POS      ;BD52 if not equal (or not zero), go to LINEINPUT_READ_LINE_CHECK_PRINT_POS
        MOVB @SYSDATA_SCREEN_BLANK+1,R1               ;BD54 copy byte SYSDATA_SCREEN_BLANK+1 to R1
        MOV  @PAD_PRINT_POS,R0                        ;BD58 copy PAD_PRINT_POS to R0
-       BL   @BANKCALL_INDEXED                        ;BD5C call BANKCALL_INDEXED
-       DATA >1612                                    ;BD60 inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BD5C call VDP_WRITE_BYTE
 LINEINPUT_READ_LINE_CHECK_PRINT_POS
        C    @PAD_PRINT_POS,@PAD_CURSOR               ;BD62 compare PAD_PRINT_POS with PAD_CURSOR
        JH   LINEINPUT_READ_LINE_LOOP4                ;BD68 if higher, unsigned, go to LINEINPUT_READ_LINE_LOOP4
@@ -255,7 +245,7 @@ LINEINPUT_READ_LINE_BD82
        AB   @SYSDATA_CONST_0001+1,@PAD_INPUT_ROWS+1  ;BD82 add byte SYSDATA_CONST_0001+1 to PAD_INPUT_ROWS+1 [>01]
        A    @SYSDATA_SCREEN_WIDTH,@PAD_ARG+4         ;BD88 add SYSDATA_SCREEN_WIDTH to PAD_ARG+4
 LINEINPUT_READ_LINE_LOOP5
-       JMP  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2 ;BD8E go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
+       JMP  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2     ;BD8E go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG2
 LINEINPUT_READ_LINE_BD90
        MOVB @PAD_INPUT_ROWS+1,R0                     ;BD90 copy byte PAD_INPUT_ROWS+1 to R0
        JEQ  LINEINPUT_READ_LINE_GET_KEY_VALUE2       ;BD94 if equal (or zero), go to LINEINPUT_READ_LINE_GET_KEY_VALUE2
@@ -275,7 +265,7 @@ LINEINPUT_READ_LINE_GET_ARG2
        JNE  LINEINPUT_READ_LINE_GET_ARG3             ;BDBE if not equal (or not zero), go to LINEINPUT_READ_LINE_GET_ARG3
        CLR  R4                                       ;BDC0 R4 = 0
        MOVB @PAD_KEY_VALUE,R4                        ;BDC2 copy byte PAD_KEY_VALUE to R4
-       MOV  @CARTVARS_VAR_7A20+14,R7                 ;BDC6 copy CARTVARS_VAR_7A20+14 to R7
+       MOV  @CARTVARS_ACCEPT_OPTIONS,R7              ;BDC6 copy CARTVARS_ACCEPT_OPTIONS to R7
        ANDI R7,>0011                                 ;BDCA keep only bits >0011 of R7
        JEQ  LINEINPUT_READ_LINE_BDE2                 ;BDCE if equal (or zero), go to LINEINPUT_READ_LINE_BDE2
        CI   R4,>5A00                                 ;BDD0 compare R4 with >5A00
@@ -285,7 +275,7 @@ LINEINPUT_READ_LINE_GET_ARG2
        CI   R4,>2000                                 ;BDDC compare R4 with >2000
        JEQ  LINEINPUT_READ_LINE_GET_ARG3             ;BDE0 if equal (or zero), go to LINEINPUT_READ_LINE_GET_ARG3
 LINEINPUT_READ_LINE_BDE2
-       MOV  @CARTVARS_VAR_7A20+14,R7                 ;BDE2 copy CARTVARS_VAR_7A20+14 to R7
+       MOV  @CARTVARS_ACCEPT_OPTIONS,R7              ;BDE2 copy CARTVARS_ACCEPT_OPTIONS to R7
        ANDI R7,>0006                                 ;BDE6 keep only bits >0006 of R7
        JEQ  LINEINPUT_READ_LINE_BDF8                 ;BDEA if equal (or zero), go to LINEINPUT_READ_LINE_BDF8
        CI   R4,>3000                                 ;BDEC compare R4 with >3000
@@ -304,7 +294,7 @@ LINEINPUT_READ_LINE_BDF8
        CI   R4,>2D00                                 ;BE10 compare R4 with >2D00
        JEQ  LINEINPUT_READ_LINE_GET_ARG3             ;BE14 if equal (or zero), go to LINEINPUT_READ_LINE_GET_ARG3
 LINEINPUT_READ_LINE_BE16
-       MOV  @CARTVARS_VAR_7A20+14,R7                 ;BE16 copy CARTVARS_VAR_7A20+14 to R7
+       MOV  @CARTVARS_ACCEPT_OPTIONS,R7              ;BE16 copy CARTVARS_ACCEPT_OPTIONS to R7
        ANDI R7,>0018                                 ;BE1A keep only bits >0018 of R7
        JEQ  LINEINPUT_READ_LINE_BE32                 ;BE1E if equal (or zero), go to LINEINPUT_READ_LINE_BE32
        CI   R4,>2000                                 ;BE20 compare R4 with >2000
@@ -324,8 +314,8 @@ LINEINPUT_READ_LINE_LOOP6
        DEC  R6                                       ;BE40 subtract 1 from R6
        JNE  LINEINPUT_READ_LINE_LOOP6                ;BE42 if not equal (or not zero), go to LINEINPUT_READ_LINE_LOOP6
 LINEINPUT_READ_LINE_CALL_ENTER
-       BL   @BANKCALL_INDEXED                        ;BE44 call BANKCALL_INDEXED
-       DATA >1101                                    ;BE48 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;BE44 call the routine named next, in bank 1
+       DATA CARDROM_HONK                             ;BE48 inline: sound the error tone (card ROM function 1)
        B    @LINEINPUT_READ_LINE_GET_ARG             ;BE4A go to LINEINPUT_READ_LINE_GET_ARG
 LINEINPUT_READ_LINE_GET_ARG3
        MOVB @PAD_ARG+8,R0                            ;BE4E copy byte PAD_ARG+8 to R0
@@ -350,8 +340,7 @@ LINEINPUT_READ_LINE_GET_PRINT_POS2
        DEC  R7                                       ;BE82 subtract 1 from R7
        MOV  @PAD_ARG+4,R4                            ;BE84 copy PAD_ARG+4 to R4
        MOV  R4,R0                                    ;BE88 copy R4 to R0
-       BL   @BANKCALL_INDEXED                        ;BE8A call BANKCALL_INDEXED
-       DATA >1613                                    ;BE8E inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;BE8A call VDP_READ_BYTE
        MOV  R1,R2                                    ;BE90 copy R1 to R2
 LINEINPUT_READ_LINE_LOOP8
        C    R4,R7                                    ;BE92 compare R4 with R7
@@ -361,13 +350,11 @@ LINEINPUT_READ_LINE_LOOP9
        MOV  R4,R0                                    ;BE98 copy R4 to R0
        BL   @LINEINPUT_SPLIT_ROW_COLUMN              ;BE9A call LINEINPUT_SPLIT_ROW_COLUMN
        JNE  LINEINPUT_READ_LINE_LOOP9                ;BE9E if not equal (or not zero), go to LINEINPUT_READ_LINE_LOOP9
-       BL   @BANKCALL_INDEXED                        ;BEA0 call BANKCALL_INDEXED
-       DATA >1613                                    ;BEA4 inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;BEA0 call VDP_READ_BYTE
        MOV  R1,R3                                    ;BEA6 copy R1 to R3
        MOV  R2,R1                                    ;BEA8 copy R2 to R1
        MOV  R4,R0                                    ;BEAA copy R4 to R0
-       BL   @BANKCALL_INDEXED                        ;BEAC call BANKCALL_INDEXED
-       DATA >1612                                    ;BEB0 inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BEAC call VDP_WRITE_BYTE
        MOV  R3,R2                                    ;BEB2 copy R3 to R2
        JMP  LINEINPUT_READ_LINE_LOOP8                ;BEB4 go to LINEINPUT_READ_LINE_LOOP8
 LINEINPUT_READ_LINE_CALL_SCROLL_IF_PAST_WINDOW
@@ -384,14 +371,13 @@ LINEINPUT_READ_LINE_GET_PRINT_POS3
 LINEINPUT_READ_LINE_GET_ARG4
        MOV  @PAD_ARG+4,R0                            ;BECE copy PAD_ARG+4 to R0
        MOVB @PAD_KEY_VALUE,R1                        ;BED2 copy byte PAD_KEY_VALUE to R1
-       BL   @BANKCALL_INDEXED                        ;BED6 call BANKCALL_INDEXED
-       DATA >1612                                    ;BEDA inline: call VDP_WRITE_BYTE (no bank change)
+       BL   @VDP_WRITE_BYTE                          ;BED6 call VDP_WRITE_BYTE
        CLR  R0                                       ;BEDC R0 = 0
        MOVB R0,@PAD_ARG+6                            ;BEDE copy byte R0 to PAD_ARG+6
        MOV  @PAD_ARG,R0                              ;BEE2 copy PAD_ARG to R0
        JEQ  LINEINPUT_READ_LINE_BEEE                 ;BEE6 if equal (or zero), go to LINEINPUT_READ_LINE_BEEE
-       BL   @BANKCALL_INDEXED                        ;BEE8 call BANKCALL_INDEXED
-       DATA >1101                                    ;BEEC inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;BEE8 call the routine named next, in bank 1
+       DATA CARDROM_HONK                             ;BEEC inline: sound the error tone (card ROM function 1)
 LINEINPUT_READ_LINE_BEEE
        BL   @LINEINPUT_CURSOR_RIGHT                  ;BEEE call LINEINPUT_CURSOR_RIGHT
        B    @LINEINPUT_READ_LINE_GET_ARG             ;BEF2 go to LINEINPUT_READ_LINE_GET_ARG
@@ -414,8 +400,7 @@ LINEINPUT_SCROLL_IF_PAST_WINDOW
        JL   LINEINPUT_SCROLL_IF_PAST_WINDOW_RETURN   ;BF18 if lower, unsigned, go to LINEINPUT_SCROLL_IF_PAST_WINDOW_RETURN
        CB   @PAD_INPUT_ROWS,@SYSDATA_CONST_0004+1    ;BF1A compare byte PAD_INPUT_ROWS with SYSDATA_CONST_0004+1 [>04]
        JH   LINEINPUT_SCROLL_IF_PAST_WINDOW_RETURN   ;BF20 if higher, unsigned, go to LINEINPUT_SCROLL_IF_PAST_WINDOW_RETURN
-       BL   @BANKCALL_INDEXED                        ;BF22 call BANKCALL_INDEXED
-       DATA >1611                                    ;BF26 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;BF22 call VDP_SCROLL_SCREEN
        MOV  @SYSDATA_SCREEN_WIDTH,R0                 ;BF28 copy SYSDATA_SCREEN_WIDTH to R0
        S    R0,@PAD_CURSOR                           ;BF2C subtract R0 from PAD_CURSOR
        S    R0,@PAD_ARG+4                            ;BF30 subtract R0 from PAD_ARG+4

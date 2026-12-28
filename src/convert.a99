@@ -14,6 +14,7 @@
 *   CONVERT_TEXT_TO_NUMBER
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- CONVERT_ARG_TO_REAL
@@ -86,7 +87,19 @@ CONVERT_FAC_TO_INTEGER
        CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;F51C compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
        JEQ  CONVERT_FAC_TO_INTEGER_RETURN            ;F522 if equal (or zero), go to CONVERT_FAC_TO_INTEGER_RETURN
        LWPI PAD_GPL_WORKSPACE                        ;F524 use workspace PAD_GPL_WORKSPACE
+* Whole numbers from 1 to 99 are common: exponent >40, one digit pair.
+       MOV  @PAD_FAC,R0                              ; R0 = exponent and first digit pair
+       JEQ  CONVERT_FAC_TO_INTEGER_SET_TYPE          ; 0 is the same in both types
+       MOV  @PAD_FAC+2,R1                            ; are there more digits?
+       JNE  CONVERT_FAC_TO_INTEGER_USE_ROM           ; if so, let the console ROM convert it
+       AI   R0,->4000                                ; take the exponent off
+       CI   R0,99                                    ; is it 1 to 99?
+       JH   CONVERT_FAC_TO_INTEGER_USE_ROM           ; if not, let the console ROM convert it
+       MOV  R0,@PAD_FAC                              ; store the value
+       JMP  CONVERT_FAC_TO_INTEGER_SET_TYPE          ; the rest is the same
+CONVERT_FAC_TO_INTEGER_USE_ROM
        BL   @CONSOLE_REAL_TO_INTEGER                 ;F528 call CONSOLE_REAL_TO_INTEGER
+CONVERT_FAC_TO_INTEGER_SET_TYPE
        MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;F52C copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
        MOVB @PAD_FAC_ERROR,R0                        ;F532 copy byte PAD_FAC_ERROR to R0
        JEQ  CONVERT_FAC_TO_INTEGER_F548              ;F536 if equal (or zero), go to CONVERT_FAC_TO_INTEGER_F548
@@ -120,8 +133,8 @@ CONVERT_NUMBER_TO_TEXT_F560
        SRL  R2,8                                     ;F56E shift R2 right by 8 bits
        MOVB @SYSDATA_SCREEN_BLANK+1,*R6+             ;F570 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R6 (then step R6)
        LI   R3,>2D00                                 ;F574 R3 = >2D00
-       BL   @BANKCALL_INDEXED                        ;F578 call BANKCALL_INDEXED
-       DATA >111B                                    ;F57C inline: call NUMFORMAT_FAC_TO_TEXT in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;F578 call the routine named next, in bank 1
+       DATA NUMFORMAT_FAC_TO_TEXT                    ;F57C inline: routine to call
 CONVERT_NUMBER_TO_TEXT_RETURN
        MOV  *R10+,R11                                ;F57E restore the return address
        B    *R11                                     ;F580 return to the caller

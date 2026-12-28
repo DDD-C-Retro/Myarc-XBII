@@ -1,0 +1,375 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== SAVE "DSK1.M1",MERGE
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 REM ONE
+  >110 PRINT "OLD110"::A$="KEE
+  P"
+  >120 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 150
+  >150 PRINT 1.5E10;"Q""Q"::!
+  TAIL
+  >160 DATA A B,"C,D", 5
+  >SAVE "DSK1.M1",MERGE
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== MERGE "DSK1.M1"
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >90 PRINT "FIRST"
+  >110 PRINT "GONE"
+  >120 PRINT "GONE"
+  >130 PRINT "STAY"::CALL P(3)
+
+  >170 READ A$,B$,C::PRINT A$;
+  B$;C::STOP
+  >180 SUB P(X)::PRINT X::SUBE
+  ND
+  >MERGE "DSK1.M1"
+  >
+== LIST
+  >130 PRINT "STAY"::CALL P(3)
+
+  >170 READ A$,B$,C::PRINT A$;
+  B$;C::STOP
+  >180 SUB P(X)::PRINT X::SUBE
+  ND
+  >MERGE "DSK1.M1"
+  >LIST
+  90 PRINT "FIRST"
+  100 REM ONE
+  110 PRINT "OLD110" :: A$="KE
+  EP"
+  120 IF A$="KEEP" THEN PRINT
+  "YES" ELSE 150
+  130 PRINT "STAY" :: CALL P(3
+  )
+  150 PRINT 1.5E10;"Q""Q" :: !
+   TAIL
+  160 DATA A B,"C,D",5
+  170 READ A$,B$,C :: PRINT A$
+  ;B$;C :: STOP
+  180 SUB P(X) :: PRINT X :: S
+  UBEND
+  >
+== RUN
+  110 PRINT "OLD110" :: A$="KE
+  EP"
+  120 IF A$="KEEP" THEN PRINT
+  "YES" ELSE 150
+  130 PRINT "STAY" :: CALL P(3
+  )
+  150 PRINT 1.5E10;"Q""Q" :: !
+   TAIL
+  160 DATA A B,"C,D",5
+  170 READ A$,B$,C :: PRINT A$
+  ;B$;C :: STOP
+  180 SUB P(X) :: PRINT X :: S
+  UBEND
+  >RUN
+  FIRST
+  OLD110
+  YES
+  STAY
+   3
+   1.5E+10 Q"Q
+  A BC,D 5
+
+  * READY *
+  >_
+== MERGE "DSK1.NONE"
+  "YES" ELSE 150
+  130 PRINT "STAY" :: CALL P(3
+  )
+  150 PRINT 1.5E10;"Q""Q" :: !
+   TAIL
+  160 DATA A B,"C,D",5
+  170 READ A$,B$,C :: PRINT A$
+  ;B$;C :: STOP
+  180 SUB P(X) :: PRINT X :: S
+  UBEND
+  >RUN
+  FIRST
+  OLD110
+  YES
+  STAY
+   3
+   1.5E+10 Q"Q
+  A BC,D 5
+
+  * READY *
+  >MERGE "DSK1.NONE"
+  I/O ERROR 02
+
+  >_
+== RES 1000,5
+  130 PRINT "STAY" :: CALL P(3
+  )
+  150 PRINT 1.5E10;"Q""Q" :: !
+   TAIL
+  160 DATA A B,"C,D",5
+  170 READ A$,B$,C :: PRINT A$
+  ;B$;C :: STOP
+  180 SUB P(X) :: PRINT X :: S
+  UBEND
+  >RUN
+  FIRST
+  OLD110
+  YES
+  STAY
+   3
+   1.5E+10 Q"Q
+  A BC,D 5
+
+  * READY *
+  >MERGE "DSK1.NONE"
+  I/O ERROR 02
+
+  >RES 1000,5
+  >
+== LIST
+  A BC,D 5
+
+  * READY *
+  >MERGE "DSK1.NONE"
+  I/O ERROR 02
+
+  >RES 1000,5
+  >LIST
+  1000 PRINT "FIRST"
+  1005 REM ONE
+  1010 PRINT "OLD110" :: A$="K
+  EEP"
+  1015 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 1025
+  1020 PRINT "STAY" :: CALL P(
+  3)
+  1025 PRINT 1.5E10;"Q""Q" ::
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >
+== DELETE "DSK1.M1"
+  * READY *
+  >MERGE "DSK1.NONE"
+  I/O ERROR 02
+
+  >RES 1000,5
+  >LIST
+  1000 PRINT "FIRST"
+  1005 REM ONE
+  1010 PRINT "OLD110" :: A$="K
+  EEP"
+  1015 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 1025
+  1020 PRINT "STAY" :: CALL P(
+  3)
+  1025 PRINT 1.5E10;"Q""Q" ::
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >
+== SAVE "DSK1.M2",PROTECTED
+  >MERGE "DSK1.NONE"
+  I/O ERROR 02
+
+  >RES 1000,5
+  >LIST
+  1000 PRINT "FIRST"
+  1005 REM ONE
+  1010 PRINT "OLD110" :: A$="K
+  EEP"
+  1015 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 1025
+  1020 PRINT "STAY" :: CALL P(
+  3)
+  1025 PRINT 1.5E10;"Q""Q" ::
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >SAVE "DSK1.M2",PROTECTED
+  >
+== OLD DSK1.M2
+  I/O ERROR 02
+
+  >RES 1000,5
+  >LIST
+  1000 PRINT "FIRST"
+  1005 REM ONE
+  1010 PRINT "OLD110" :: A$="K
+  EEP"
+  1015 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 1025
+  1020 PRINT "STAY" :: CALL P(
+  3)
+  1025 PRINT 1.5E10;"Q""Q" ::
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >SAVE "DSK1.M2",PROTECTED
+  >OLD DSK1.M2
+  >_
+== LIST
+  >LIST
+  1000 PRINT "FIRST"
+  1005 REM ONE
+  1010 PRINT "OLD110" :: A$="K
+  EEP"
+  1015 IF A$="KEEP" THEN PRINT
+   "YES" ELSE 1025
+  1020 PRINT "STAY" :: CALL P(
+  3)
+  1025 PRINT 1.5E10;"Q""Q" ::
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >SAVE "DSK1.M2",PROTECTED
+  >OLD DSK1.M2
+  >LIST
+  PROTECTION VIOLATION
+
+  >_
+== RUN
+  ! TAIL
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >SAVE "DSK1.M2",PROTECTED
+  >OLD DSK1.M2
+  >LIST
+  PROTECTION VIOLATION
+
+  >RUN
+  FIRST
+  OLD110
+  YES
+  STAY
+   3
+   1.5E+10 Q"Q
+  A BC,D 5
+
+  * READY *
+  >
+== DELETE "DSK1.M2"
+  1030 DATA A B,"C,D",5
+  1035 READ A$,B$,C :: PRINT A
+  $;B$;C :: STOP
+  1040 SUB P(X) :: PRINT X ::
+  SUBEND
+  >DELETE "DSK1.M1"
+
+  >SAVE "DSK1.M2",PROTECTED
+  >OLD DSK1.M2
+  >LIST
+  PROTECTION VIOLATION
+
+  >RUN
+  FIRST
+  OLD110
+  YES
+  STAY
+   3
+   1.5E+10 Q"Q
+  A BC,D 5
+
+  * READY *
+  >DELETE "DSK1.M2"
+

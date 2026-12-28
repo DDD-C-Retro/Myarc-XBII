@@ -15,6 +15,7 @@
 *   DEVICE_XMLLNK
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- DEVICE_GET_SETTINGS
@@ -66,7 +67,7 @@ DEVICE_CALL_FOR_OPEN_FILE_72E2
        JMP  DEVICE_DSRLNK_73BE                       ;72E4 go to DEVICE_DSRLNK_73BE
 *
 * --- DEVICE_CALL_DEVICE
-* Called from 4 places
+* Called from 3 places
 DEVICE_CALL_DEVICE
        MOV  R11,R14                                  ;72E6 copy R11 to R14
        BL   @BANKCALL_SELECT_BANK                    ;72E8 call BANKCALL_SELECT_BANK
@@ -182,10 +183,13 @@ DEVICE_DSRLNK_73DE
 * --- DEVICE_KSCAN
 * KSCAN for assembly programs: the console key scan
 DEVICE_KSCAN
-       LWPI PAD_GPL_WORKSPACE                        ;73E8 use workspace PAD_GPL_WORKSPACE
-       MOV  R11,@>204E                               ;73EC keep R11 of the console
-       BL   @>000E                                   ;73F0 console ROM: scan the keyboard
-       JMP  DEVICE_XMLLNK_744A                       ;73F4 go back to the assembly program
+       DATA >02E0                                    ;73E8 use workspace PAD_GPL_WORKSPACE
+       DATA >83E0                                    ;73EA constant, bytes 131 and 224
+       DATA >C80B                                    ;73EC keep R11 of the console
+       DATA >204E                                    ;73EE constant, bytes 32 and 78
+       DATA >06A0                                    ;73F0 console ROM: scan the keyboard
+       DATA >000E                                    ;73F2 constant 14
+       DATA >102A                                    ;73F4 go back to the assembly program
 *
 * --- DEVICE_XMLLNK
 * XMLLNK for assembly programs: call a console ROM routine

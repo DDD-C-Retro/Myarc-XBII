@@ -1,11 +1,11 @@
 * ======================================================================
-* MAIN - build file for Myarc Extended BASIC II v2.12, clearer source
-* Builds the same bytes as the original program
+* MAIN - build file for Myarc Extended BASIC II v2.12
 *
 * Assemble with xas99 (xdt99):  xas99.py -R -b -M --quiet-opts main.a99
 * Module order sets the memory layout, so keep the order below.
 * Each SAVE makes one output file per bank. The ranges run past the real
 * segment ends so that code that is too long fails the size check in build.bat.
+* Lines without a number were added after 2.12.
 * ======================================================================
        SAVE >2000,>6000        ; low half of banks 1, 2 and 3
        SAVE >6000,>8000        ; cartridge RAM and the loader
@@ -28,14 +28,15 @@
 * --- Segment bank2
        BANK 2,>2000            ; memory bank 2
        COPY "gfxdata.a99"         ; Graphics constants and variables
-       COPY "gfxmode.a99"         ; CALL GRAPHICS and CALL MARGINS
+       COPY "gfxmode.a99"         ; CALL GRAPHICS and the ways back from bank 2
        COPY "charcolor.a99"       ; Screen, colour and character set calls
        COPY "sprite.a99"          ; Sprite calls
-       COPY "draw.a99"            ; Bitmap drawing calls
+       COPY "draw.a99"            ; Rectangles, and set-up for all bitmap drawing
        COPY "fill.a99"            ; CALL FILL
        COPY "drawline.a99"        ; Lines, circles and points
        COPY "chario.a99"          ; Character screen calls
        COPY "speech.a99"          ; Speech synthesizer access
+       COPY "realmath.a99"        ; Multiply and divide real numbers
        COPY "filetable.a99"       ; Open-file table and file buffers
 * --- Segment bank3lo
        BANK 3,>2000            ; memory bank 3, low half
@@ -49,14 +50,15 @@
        COPY "accept.a99"          ; ACCEPT statement
        COPY "input.a99"           ; INPUT statement
        COPY "speechcall.a99"      ; CALL SAY and CALL SPGET arguments
+       COPY "flagtest.a99"        ; Test interpreter status flags
        COPY "valuestack.a99"      ; Run-time value stack
 * --- Segment bank3hi
        AORG >A000              ; still bank 3, high half
        COPY "startup.a99"         ; Start-up, NEW, BYE, CON and SIZE
-       COPY "flagtest.a99"        ; Test interpreter status flags
        COPY "command.a99"         ; Command names and command line parsing
        COPY "resequence.a99"      ; RES command
        COPY "list.a99"            ; LIST command
+       COPY "listrange.a99"       ; Line ranges written with a minus sign
        COPY "progfile.a99"        ; CHDIR, PWD, OLD and MERGE
        COPY "progsave.a99"        ; SAVE command
        COPY "run.a99"             ; CLS and RUN
@@ -77,6 +79,7 @@
        COPY "branch.a99"          ; GO, ON, GOSUB, GOTO, RETURN and IF
        COPY "operator.a99"        ; Operators and numeric functions
        COPY "let.a99"             ; LET and plain assignment
+       COPY "callargs.a99"        ; What the arguments of the built-in subprograms look like
        COPY "subprogram.a99"      ; CALL, SUB parameters, SUBEXIT and SUBEND
        COPY "syscall.a99"         ; System CALLs
        COPY "stringfn.a99"        ; String operator and string functions
@@ -85,6 +88,9 @@
        COPY "linkload.a99"        ; CALL LINK
        COPY "random.a99"          ; RND and RANDOMIZE
        COPY "convert.a99"         ; Convert between number types
+       COPY "scroll.a99"          ; Scroll the screen window up one line
+       COPY "clearscreen.a99"     ; Clear the screen or the window, and get the window size
+       COPY "margins.a99"         ; CALL MARGINS
        COPY "mathfn.a99"          ; Power, square root, logarithm and trigonometry
        COPY "mathtool.a99"        ; Helper routines of the math functions
        COPY "mathdata.a99"        ; Constants of the math functions
@@ -122,4 +128,5 @@
 * --- Segment loader
        BANK 4,>7BFA            ; loader (bank 4 only keeps its output file separate)
        COPY "loader.a99"          ; Load XB II from disk
+       COPY "tokens.a99"          ; Names for the tokens of keywords and signs
        END                     ; end of program

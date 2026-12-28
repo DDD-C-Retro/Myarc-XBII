@@ -49,6 +49,7 @@
 *   SUBNAME_NAME_SPGET
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- SUBNAME_NAME_CHAR
@@ -209,7 +210,7 @@ SUBNAME_NAME_MAGNIFY
 * --- SUBNAME_NAME_MARGINS
 SUBNAME_NAME_MARGINS
        DATA SUBNAME_NAME_MOTION                      ;3352 address of SUBNAME_NAME_MOTION
-       DATA >029B                                    ;3354 constant 667
+       DATA >039B                                    ;3354 bank 3, routine 27; 2.12: >029B, bank 2
        DATA >074D                                    ;3356 constant, bytes 7 and 77
        TEXT 'ARGINS'                                 ;3358 text
 *

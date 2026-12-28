@@ -10,10 +10,10 @@
 *   ROMTEXT_COMPARE_TEXTS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- ROMTEXT_FIND_SUBSTRING
-* Used for: call index >1E
 * Called from 1 place
 ROMTEXT_FIND_SUBSTRING
        DECT R10                                      ;6578 make room on the return stack
@@ -60,7 +60,6 @@ ROMTEXT_FIND_SUBSTRING_LOOP4
 *
 * --- ROMTEXT_REMOVE_SPACES
 * Copy a string without its spaces, for VAL (call index >1F)
-* Used for: call index >1F
 * Called from 2 places
 ROMTEXT_REMOVE_SPACES
        DECT R10                                      ;65D0 make room on the return stack
@@ -85,18 +84,6 @@ ROMTEXT_REMOVE_SPACES_LOOP2
 ROMTEXT_REMOVE_SPACES_6600
        INC  R3                                       ;6600 add 1 to R3
        JMP  ROMTEXT_REMOVE_SPACES_LOOP2              ;6602 go to ROMTEXT_REMOVE_SPACES_LOOP2
-       MOV  *R9+,@PAD_GPL_WORKSPACE+2                ;6604 pop from the data stack to PAD_GPL_WORKSPACE+2
-       MOV  *R9+,@PAD_GPL_WORKSPACE+4                ;6608 pop from the data stack to PAD_GPL_WORKSPACE+4
-       LWPI PAD_GPL_WORKSPACE                        ;660C use workspace PAD_GPL_WORKSPACE
-       MOVB *R1,R3                                   ;6610 copy the byte at R1 to R3
-       SRL  R3,8                                     ;6612 shift R3 right by 8 bits
-       INC  R3                                       ;6614 add 1 to R3
-ROMTEXT_REMOVE_SPACES_LOOP3
-       MOVB *R1+,*R2+                                ;6616 copy the byte at R1 (then step R1) to the value at R2 (then step R2)
-       DEC  R3                                       ;6618 subtract 1 from R3
-       JNE  ROMTEXT_REMOVE_SPACES_LOOP3              ;661A if not equal (or not zero), go to ROMTEXT_REMOVE_SPACES_LOOP3
-       LWPI PAD_XB_WORKSPACE                         ;661C use workspace PAD_XB_WORKSPACE
-       B    *R11                                     ;6620 return to the caller
 *
 * --- ROMTEXT_COMPARE_TEXTS
 * R0 = 0 if two texts with length bytes are the same

@@ -14,6 +14,7 @@
 *   TRACE_READ_LINE_ENTRY
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- TRACE_SHOW_LINE
@@ -23,8 +24,8 @@ TRACE_SHOW_LINE
        MOV  R11,*R10                                 ;CFDE save the return address
        MOV  @PAD_LINE_PTR,R0                         ;CFE0 copy PAD_LINE_PTR to R0
        JEQ  TRACE_SHOW_LINE_RETURN                   ;CFE4 if equal (or zero), go to TRACE_SHOW_LINE_RETURN
-       BL   @BANKCALL_INDEXED                        ;CFE6 call BANKCALL_INDEXED
-       DATA >1024                                    ;CFEA inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;CFE6 R1 = word at R0 in bank 0
+       ANDI R1,>7FFF                                 ; without the mark of a breakpoint
        MOV  R1,@PAD_ARG+2                            ;CFEC copy R1 to PAD_ARG+2
        JEQ  TRACE_SHOW_LINE_RETURN                   ;CFF0 if equal (or zero), go to TRACE_SHOW_LINE_RETURN
        BL   @INTTEXT_TO_DIGITS                       ;CFF2 call INTTEXT_TO_DIGITS
@@ -69,25 +70,17 @@ TRACE_SHOW_LINE_GET_PROGRAM_PTR
 TRACE_SHOW_LINE_CALL_SUBPROGRAM
        LI   R4,>0217                                 ;D06C R4 = >0217 (535)
        BL   @BANKCALL_SUBPROGRAM                     ;D070 call BANKCALL_SUBPROGRAM
-       BL   @BANKCALL_INDEXED                        ;D074 call BANKCALL_INDEXED
-       DATA >1101                                    ;D078 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;D074 call the routine named next, in bank 1
+       DATA CARDROM_HONK                             ;D078 inline: sound the error tone (card ROM function 1)
        LI   R0,TRACE_DATA_D0C0                       ;D07A R0 = address of TRACE_DATA_D0C0
-       DECT R9                                       ;D07E make room on the data stack
-       MOV  R0,*R9                                   ;D080 push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_TEXT                   ;D082 call SCREENTEXT_PRINT_TEXT
+       BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0
        MOV  @PAD_LINE_PTR,R0                         ;D086 copy PAD_LINE_PTR to R0
-       BL   @BANKCALL_INDEXED                        ;D08A call BANKCALL_INDEXED
-       DATA >1024                                    ;D08E inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;D08A R1 = word at R0 in bank 0
+       ANDI R1,>7FFF                                 ; without the mark of a breakpoint
        MOV  R1,@PAD_ARG+2                            ;D090 copy R1 to PAD_ARG+2
-       BL   @INTTEXT_TO_DIGITS                       ;D094 call INTTEXT_TO_DIGITS
-       LI   R0,CARTVARS_VAR_7A40                     ;D098 R0 = address of CARTVARS_VAR_7A40
-       DECT R9                                       ;D09C make room on the data stack
-       MOV  R0,*R9                                   ;D09E push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_CHARACTER              ;D0A0 call SCREENTEXT_PRINT_CHARACTER
-       BL   @BANKCALL_INDEXED                        ;D0A4 call BANKCALL_INDEXED
-       DATA >1611                                    ;D0A8 inline: call VDP_SCROLL_SCREEN (no bank change)
-       LI   R1,>000A                                 ;D0AA R1 = >000A (10)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0AE turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       BL   @ERROR_PRINT_NUMBER                      ; print the number in ARG+2
+       BL   @VDP_SCROLL_SCREEN                       ;D0A4 call VDP_SCROLL_SCREEN
+       SZC  @SYSDATA_CONST_8000+10,@PAD_FLAGS        ; clear flag bit >0400
        LI   R9,SYSDATA_DATA_STACK_TOP                ;D0B4 R9 = address of SYSDATA_DATA_STACK_TOP
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;D0B8 R10 = address of SYSDATA_RETURN_STACK_TOP
        B    @STARTUP_NEW_COMMAND_CALL_PRINT_LINE     ;D0BC go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
@@ -99,16 +92,14 @@ TRACE_DATA_D0C0
 * --- TRACE_TRACE_STATEMENT
 * Used for: statement TRACE
 TRACE_TRACE_STATEMENT
-       LI   R1,>0018                                 ;D0D0 R1 = >0018 (24)
-       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0D4 turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       SOC  @SYSDATA_CONST_8000+24,@PAD_FLAGS        ; set flag bit >0008
 TRACE_TRACE_STATEMENT_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D0DA go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;D0DA go to PARSE_EXPRESSION_CONTINUE
 *
 * --- TRACE_UNTRACE_STATEMENT
 * Used for: statement UNTRACE
 TRACE_UNTRACE_STATEMENT
-       LI   R1,>0018                                 ;D0DE R1 = >0018 (24)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0E2 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       SZC  @SYSDATA_CONST_8000+24,@PAD_FLAGS        ; clear flag bit >0008
        JMP  TRACE_TRACE_STATEMENT_LOOP               ;D0E8 go to TRACE_TRACE_STATEMENT_LOOP
 *
 * --- TRACE_BREAK_STATEMENT
@@ -125,7 +116,7 @@ TRACE_BREAK_STATEMENT_RAISE_ERROR
        BL   @ERROR_REPORT                            ;D104 call ERROR_REPORT
 TRACE_BREAK_STATEMENT_STEP_PROGRAM_PTR
        DEC  @PAD_PROGRAM_PTR                         ;D108 subtract 1 from PAD_PROGRAM_PTR
-       B    @TRACE_SHOW_LINE_GET_PROGRAM_PTR         ;D10C go to TRACE_SHOW_LINE_GET_PROGRAM_PTR
+       JMP  TRACE_SHOW_LINE_GET_PROGRAM_PTR          ;D10C go to TRACE_SHOW_LINE_GET_PROGRAM_PTR
 *
 * --- TRACE_UNBREAK_STATEMENT
 * Used for: statement UNBREAK
@@ -136,12 +127,9 @@ TRACE_UNBREAK_STATEMENT
        JEQ  TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS ;D11E if equal (or zero), go to TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS
 TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD
        BL   @PROGREAD_NEXT_WORD                      ;D120 call PROGREAD_NEXT_WORD
-       BL   @BANKCALL_INDEXED                        ;D124 call BANKCALL_INDEXED
-       DATA >1705                                    ;D128 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;D12A copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND ;D12E if equal (or zero), go to TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND
-       BL   @BANKCALL_INDEXED                        ;D130 call BANKCALL_INDEXED
-       DATA >1024                                    ;D134 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;D130 R1 = word at R0 in bank 0
        MOV  @PAD_ARG,R0                              ;D136 copy PAD_ARG to R0
        JEQ  TRACE_UNBREAK_STATEMENT_D144             ;D13A if equal (or zero), go to TRACE_UNBREAK_STATEMENT_D144
        CLR  R12                                      ;D13C R12 = 0
@@ -152,22 +140,18 @@ TRACE_UNBREAK_STATEMENT_D144
        SRL  R1,1                                     ;D146 shift R1 right by 1 bit
 TRACE_UNBREAK_STATEMENT_GET_LINE_PTR
        MOV  @PAD_LINE_PTR,R0                         ;D148 copy PAD_LINE_PTR to R0
-       BL   @BANKCALL_INDEXED                        ;D14C call BANKCALL_INDEXED
-       DATA >1027                                    ;D150 inline: call BANKCOPY_WRITE_WORD in bank 0
+       BL   @BANKCOPY_WRITE_WORD_BANK_0              ;D14C store word R1 at R0 in bank 0
 TRACE_UNBREAK_STATEMENT_LOOP
        BL   @VALUE_TEST_STATEMENT_END                ;D152 call VALUE_TEST_STATEMENT_END
        JEQ  TRACE_UNBREAK_STATEMENT_SET_LINE_PTR     ;D156 if equal (or zero), go to TRACE_UNBREAK_STATEMENT_SET_LINE_PTR
        BL   @VALUE_EXPECT_TOKEN                      ;D158 call VALUE_EXPECT_TOKEN
        DATA >B300                                    ;D15C inline: require token >B3 (,)
        JMP  TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD   ;D15E go to TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD
-       BL   @ERROR_WARNING                           ;D160 call ERROR_WARNING
-       DATA >2E00                                    ;D164 inline: argument for the call above
-       JMP  TRACE_UNBREAK_STATEMENT_LOOP             ;D166 go to TRACE_UNBREAK_STATEMENT_LOOP
 TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS
        BL   @TRACE_CLEAR_ALL_BREAKPOINTS             ;D168 call TRACE_CLEAR_ALL_BREAKPOINTS
 TRACE_UNBREAK_STATEMENT_SET_LINE_PTR
        MOV  @CARTVARS_CONTINUE_LINE,@PAD_LINE_PTR    ;D16C copy CARTVARS_CONTINUE_LINE to PAD_LINE_PTR
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D172 go to PARSE_EXPRESSION_GET_CHAT
+       JMP  PARSE_EXPRESSION_CONTINUE                ;D172 go to PARSE_EXPRESSION_CONTINUE
 TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND
        LI   R0,>1603                                 ;D176 error number: LINE NOT FOUND
        JMP  TRACE_BREAK_STATEMENT_RAISE_ERROR        ;D17A go to TRACE_BREAK_STATEMENT_RAISE_ERROR
@@ -192,14 +176,11 @@ TRACE_READ_LINE_ENTRY
        DECT R10                                      ;D19C make room on the return stack
        MOV  R11,*R10                                 ;D19E save the return address
        MOV  @PAD_FAC+8,R0                            ;D1A0 copy PAD_FAC+8 to R0
-       BL   @BANKCALL_INDEXED                        ;D1A4 call BANKCALL_INDEXED
-       DATA >1024                                    ;D1A8 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;D1A4 R1 = word at R0 in bank 0
        ANDI R1,>7FFF                                 ;D1AA keep only bits >7FFF of R1
-       BL   @BANKCALL_INDEXED                        ;D1AE call BANKCALL_INDEXED
-       DATA >1027                                    ;D1B2 inline: call BANKCOPY_WRITE_WORD in bank 0
-       MOV  *R10+,R11                                ;D1B4 restore the return address
-       B    *R11                                     ;D1B6 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @BANKCOPY_WRITE_WORD_BANK_0              ; go there; it returns to the caller
 TRACE_DATA_D1B8
        DATA >C783                                    ;D1B8 constant, bytes 199 and 131
-TRACE_DATA_D1BA
-       DATA PARSE_NEXT_STATEMENT_D2B4                ;D1BA address of PARSE_NEXT_STATEMENT_D2B4
+TRACE_STATEMENT_DONE_ADDRESS
+       DATA PARSE_STATEMENT_DONE                     ;D1BA address of PARSE_STATEMENT_DONE

@@ -12,10 +12,10 @@
 *   MEMINIT_CLEAR_VALUE_STACK
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- MEMINIT_CLEAR_VARIABLES
-* Used for: call index >21
 * Called from 2 places
 MEMINIT_CLEAR_VARIABLES
        MOV  @PAD_VARIABLE_LIST,R0                    ;681C copy PAD_VARIABLE_LIST to R0
@@ -25,7 +25,6 @@ MEMINIT_CLEAR_VARIABLES
        JMP  MEMINIT_CLEAR_FREE_MEMORY_6832           ;6828 go to MEMINIT_CLEAR_FREE_MEMORY_6832
 *
 * --- MEMINIT_CLEAR_FREE_MEMORY
-* Used for: call index >2E
 * Called from 1 place
 MEMINIT_CLEAR_FREE_MEMORY
        MOV  @CARTVARS_MEMORY_LOW,R0                  ;682A copy CARTVARS_MEMORY_LOW to R0
@@ -39,7 +38,6 @@ MEMINIT_CLEAR_FREE_MEMORY_RETURN
        B    @BANKRETURN_TO_BANK_3                    ;683A go to BANKRETURN_TO_BANK_3
 *
 * --- MEMINIT_FILE_TABLE
-* Used for: call index >22
 * Called from 1 place
 MEMINIT_FILE_TABLE
        LI   R0,FILETABLE_RECORDS+2                   ;683E R0 = address of FILETABLE_RECORDS+2
@@ -52,29 +50,9 @@ MEMINIT_FILE_TABLE_LOOP
        AI   R1,>0100                                 ;6852 add >0100 (256) to R1
        DEC  R2                                       ;6856 subtract 1 from R2
        JNE  MEMINIT_FILE_TABLE_LOOP                  ;6858 if not equal (or not zero), go to MEMINIT_FILE_TABLE_LOOP
-       LI   R1,>0300                                 ;685A R1 = >0300 (768)
-       LI   R2,>9C02                                 ;685E R2 = >9C02
-       MOVB R1,*R2                                   ;6862 copy byte R1 to the value at R2
-       SWPB R1                                       ;6864 swap the two bytes of R1
-       MOVB R1,*R2                                   ;6866 copy byte R1 to the value at R2
-       SWPB R1                                       ;6868 swap the two bytes of R1
-MEMINIT_FILE_TABLE_LOOP2
-       CB   @>9800,@FILEOP_DATA_6F70                 ;686A compare byte >9800 with FILEOP_DATA_6F70 [>0F]
-       JEQ  MEMINIT_FILE_TABLE_6876                  ;6870 if equal (or zero), go to MEMINIT_FILE_TABLE_6876
-       INC  R1                                       ;6872 add 1 to R1
-       JMP  MEMINIT_FILE_TABLE_LOOP2                 ;6874 go to MEMINIT_FILE_TABLE_LOOP2
-MEMINIT_FILE_TABLE_6876
-       CB   @>9800,@FILEOP_DATA_6F70+1               ;6876 compare byte >9800 with FILEOP_DATA_6F70+1 [>F0]
-       JEQ  MEMINIT_FILE_TABLE_6882                  ;687C if equal (or zero), go to MEMINIT_FILE_TABLE_6882
-       INCT R1                                       ;687E add 2 to R1
-       JMP  MEMINIT_FILE_TABLE_LOOP2                 ;6880 go to MEMINIT_FILE_TABLE_LOOP2
-MEMINIT_FILE_TABLE_6882
-       MOV  R1,@CARTVARS_GROM_ADDRESS                ;6882 copy R1 to CARTVARS_GROM_ADDRESS
        JMP  MEMINIT_CLEAR_FREE_MEMORY                ;6886 go to MEMINIT_CLEAR_FREE_MEMORY
 *
 * --- MEMINIT_CLEAR_VALUE_STACK
-* Used for: call index >28
-* Called from 1 place
 MEMINIT_CLEAR_VALUE_STACK
        LI   R0,>3650                                 ;6888 R0 = >3650
        LI   R1,>4000                                 ;688C R1 = >4000

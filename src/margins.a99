@@ -1,0 +1,60 @@
+* ======================================================================
+* Module MARGINS - CALL MARGINS
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half
+*
+* Checks the four margins and stores them. The screen addresses that follow
+* from them are worked out in bank 2, together with CALL GRAPHICS. In 2.12
+* all of this was in bank 2; it moved here to make room there.
+*
+* Routines:
+*   MARGINS_CALL_MARGINS
+*
+* The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
+* ======================================================================
+*
+* --- MARGINS_CALL_MARGINS
+* Used for: CALL MARGINS
+* R9 = address of the arguments: their number, left, right, top and bottom.
+* Returns R0 = 0, or the number of the error.
+MARGINS_CALL_MARGINS
+       MOV  @SYSDATA_SCREEN_WIDTH,R4                 ;25B6 copy SYSDATA_SCREEN_WIDTH to R4
+       MOV  R4,R5                                    ;25BA copy R4 to R5
+       INCT R9                                       ;25BC add 2 to R9
+       MOV  *R9+,R0                                  ;25BE pop from the data stack to R0
+       MOV  *R9+,R1                                  ;25C0 pop from the data stack to R1
+       MOV  *R9+,R2                                  ;25C2 pop from the data stack to R2
+       MOV  *R9+,R3                                  ;25C4 pop from the data stack to R3
+       MOV  R1,R8                                    ;25C6 copy R1 to R8
+       S    R0,R8                                    ;25C8 subtract R0 from R8
+       JLT  MARGINS_BAD_VALUE                        ;25CA if less, signed, go to MARGINS_BAD_VALUE
+       JEQ  MARGINS_BAD_VALUE                        ;25CC if equal (or zero), go to MARGINS_BAD_VALUE
+       DEC  R0                                       ;25CE subtract 1 from R0
+       C    R0,R4                                    ;25D0 compare R0 with R4
+       JHE  MARGINS_BAD_VALUE                        ;25D2 if higher or same, unsigned, go to MARGINS_BAD_VALUE
+       INC  R8                                       ;25D4 add 1 to R8
+       S    R1,R4                                    ;25D6 subtract R1 from R4
+       C    R4,R5                                    ;25D8 compare R4 with R5
+       JHE  MARGINS_BAD_VALUE                        ;25DA if higher or same, unsigned, go to MARGINS_BAD_VALUE
+       DEC  R2                                       ;25DC subtract 1 from R2
+       CI   R2,>0017                                 ;25DE compare R2 with >0017 (23)
+       JH   MARGINS_BAD_VALUE                        ;25E2 if higher, unsigned, go to MARGINS_BAD_VALUE
+       DEC  R3                                       ;25E4 subtract 1 from R3
+       CI   R3,>0017                                 ;25E6 compare R3 with >0017 (23)
+       JH   MARGINS_BAD_VALUE                        ;25EA if higher, unsigned, go to MARGINS_BAD_VALUE
+       MOV  R3,R6                                    ;25EC copy R3 to R6
+       S    R2,R6                                    ;25EE subtract R2 from R6
+       INC  R6                                       ;25F0 add 1 to R6
+       MPY  R8,R6                                    ;25F2 multiply R8 by R6
+       CI   R7,>0018                                 ;25F4 compare R7 with >0018 (24)
+       JLT  MARGINS_BAD_VALUE                        ;25F8 if less, signed, go to MARGINS_BAD_VALUE
+       MOVB @PAD_XB_WORKSPACE+1,R4                   ;25FA copy byte PAD_XB_WORKSPACE+1 to R4
+       MOV  R4,@SYSDATA_MARGINS                      ;25FE copy R4 to SYSDATA_MARGINS
+       MOVB @PAD_XB_WORKSPACE+5,R3                   ;2602 copy byte PAD_XB_WORKSPACE+5 to R3
+       BL   @BANKCALL_TO_BANK_2                      ; call the routine named next, in bank 2
+       DATA GFXMODE_CALL_MARGINS_SET_LAST_ROW        ; inline: routine to call; it sets R0 = 0
+MARGINS_RETURN
+       B    @BANKRETURN_TO_BANK_3                    ; return to the CALL statement
+MARGINS_BAD_VALUE
+       LI   R0,>1E03                                 ; error number: BAD VALUE
+       JMP  MARGINS_RETURN                           ; return it

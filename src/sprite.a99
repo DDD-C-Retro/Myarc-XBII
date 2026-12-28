@@ -6,16 +6,20 @@
 * LOCATE and MOTION, with shared helpers.
 *
 * Routines:
+*   SPRITE_READ_POSITION
 *   SPRITE_GET_DIFFERENCE
 *   SPRITE_CALL_DISTANCE
 *   SPRITE_CALL_COINC
 *   SPRITE_CALL_DELSPRITE
+*   SPRITE_CLEAR_ALL
 *   SPRITE_CALL_MAGNIFY
 *   SPRITE_CALL_POSITION
 *   SPRITE_CALL_SPRITE
 *   SPRITE_CALL_PATTERN
 *   SPRITE_CALL_LOCATE
+*   SPRITE_READ_ROW_COLUMN
 *   SPRITE_CALL_MOTION
+*   SPRITE_STORE_SPEED
 *   SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
 *   SPRITE_SET_ATTRIBUTE_ADDRESS
 *   SPRITE_SET_WRITE_ADDRESS
@@ -25,44 +29,43 @@
 *   SPRITE_SET_UP_ADDRESS_PORT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
+* --- SPRITE_READ_POSITION
+* Read a sprite number from the data stack, and the position of that sprite.
+* R3 = row, R4 = column, both from 1. R5 and R8 change.
+SPRITE_READ_POSITION
+       MOV  R11,R8                                   ; save the return address
+       BL   @SPRITE_SET_ATTRIBUTE_ADDRESS            ; set the video address
+       DATA >0000                                    ; inline: first byte, for reading
+       MOVB *R14,R3                                  ; R3 = row, the video chip counts from -1
+       AI   R3,>0100                                 ; from 0
+       SRL  R3,8                                     ; move it to the low byte
+       INC  R3                                       ; from 1
+       MOVB *R14,R4                                  ; R4 = column, from 0
+       SRL  R4,8                                     ; move it to the low byte
+       INC  R4                                       ; from 1
+       B    *R8                                      ; return
+*
 * --- SPRITE_GET_DIFFERENCE
-* R0 and R1 = distance in rows and columns between two sprites, or a sprite and a point
-* Called from 2 places
+* Used by DISTANCE and COINC: a sprite, and then a sprite or a row and column.
+* R0 = difference of the rows, R1 = difference of the columns, without sign.
 SPRITE_GET_DIFFERENCE
-       MOV  R11,R7                                   ;27B6 copy R11 to R7
-       BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ;27B8 call SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
-       DATA >0000                                    ;27BC constant 0
-       MOVB *R14,R0                                  ;27BE copy the byte at R14 to R0
-       AI   R0,>0100                                 ;27C0 add >0100 (256) to R0
-       SRL  R0,8                                     ;27C4 shift R0 right by 8 bits
-       INC  R0                                       ;27C6 add 1 to R0
-       MOVB *R14,R1                                  ;27C8 copy the byte at R14 to R1
-       SRL  R1,8                                     ;27CA shift R1 right by 8 bits
-       INC  R1                                       ;27CC add 1 to R1
-       C    @>FFFC(R9),@GFXDATA_CONST_4              ;27CE compare the field at R9-4 with GFXDATA_CONST_4
-       JNE  SPRITE_GET_DIFFERENCE_27EE               ;27D4 if not equal (or not zero), go to SPRITE_GET_DIFFERENCE_27EE
-       BL   @SPRITE_SET_ATTRIBUTE_ADDRESS_2A18       ;27D6 call SPRITE_SET_ATTRIBUTE_ADDRESS_2A18
-       DATA >0000                                    ;27DA inline: argument for the call above
-       MOVB *R14,R3                                  ;27DC copy the byte at R14 to R3
-       AI   R3,>0100                                 ;27DE add >0100 (256) to R3
-       SRL  R3,8                                     ;27E2 shift R3 right by 8 bits
-       INC  R3                                       ;27E4 add 1 to R3
-       MOVB *R14,R4                                  ;27E6 copy the byte at R14 to R4
-       SRL  R4,8                                     ;27E8 shift R4 right by 8 bits
-       INC  R4                                       ;27EA add 1 to R4
-       JMP  SPRITE_GET_DIFFERENCE_2802               ;27EC go to SPRITE_GET_DIFFERENCE_2802
-SPRITE_GET_DIFFERENCE_27EE
-       MOV  *R9+,R3                                  ;27EE pop from the data stack to R3
-       JEQ  SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;27F0 if equal (or zero), go to SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       CI   R3,>0100                                 ;27F2 compare R3 with >0100 (256)
-       JH   SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;27F6 if higher, unsigned, go to SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       MOV  *R9+,R4                                  ;27F8 pop from the data stack to R4
-       JEQ  SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;27FA if equal (or zero), go to SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       CI   R4,>0100                                 ;27FC compare R4 with >0100 (256)
-       JH   SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;2800 if higher, unsigned, go to SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-SPRITE_GET_DIFFERENCE_2802
+       MOV  R11,R7                                   ; save the return address
+       INCT R9                                       ; skip the number of arguments
+       BL   @SPRITE_READ_POSITION                    ; R3,R4 = position of the sprite
+       MOV  R3,R0                                    ; R0 = row
+       MOV  R4,R1                                    ; R1 = column
+       C    @>FFFC(R9),@GFXDATA_CONST_4              ; are there four arguments, so two sprites?
+       JNE  SPRITE_GET_DIFFERENCE_READ_POINT         ; if not, a row and column follow
+       BL   @SPRITE_READ_POSITION                    ; R3,R4 = position of the other sprite
+       JMP  SPRITE_GET_DIFFERENCE_COMPARE            ; compare them
+SPRITE_GET_DIFFERENCE_READ_POINT
+       BL   @SPRITE_READ_ROW_COLUMN                  ; R0 = row - 2, R1 = column - 1; R3,R4 is the sprite
+       INCT R0                                       ; row, from 1
+       INC  R1                                       ; column, from 1
+SPRITE_GET_DIFFERENCE_COMPARE
        S    R3,R0                                    ;2802 subtract R3 from R0
        ABS  R0                                       ;2804 make R0 positive
        S    R4,R1                                    ;2806 subtract R4 from R1
@@ -102,14 +105,37 @@ SPRITE_CALL_COINC_LOOP
        SETO *R3                                      ;2844 the value at R3 = >FFFF (all bits on)
 SPRITE_CALL_COINC_2846
        JMP  SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3    ;2846 go to SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3
+* COINC(ALL). The video chip sets its collision flag while it draws the sprites and
+* clears it when the status is read, by us or by the console interrupt routine. So
+* look in three places: the copy the interrupt routine keeps, the chip itself, and
+* a hit that our own reading of the chip wiped in this screen or the one before.
 SPRITE_CALL_COINC_GET_VDP_STATUS
-       AI   R9,>0004                                 ;2848 add >0004 (4) to R9
-       MOVB @CONSOLE_VDP_STATUS,R0                   ;284C copy byte CONSOLE_VDP_STATUS to R0
-       MOV  *R9,R3                                   ;2850 copy the value at R9 to R3
-       CLR  *R3                                      ;2852 the value at R3 = 0
-       ANDI R0,>2000                                 ;2854 keep only bits >2000 of R0
-       JH   SPRITE_CALL_COINC_LOOP                   ;2858 if higher, unsigned, go to SPRITE_CALL_COINC_LOOP
-       JMP  SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3    ;285A go to SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3
+       AI   R9,>0004                                 ; step to the argument that gets the answer
+       MOV  *R9,R3                                   ; R3 = where the answer goes
+       CLR  *R3                                      ; answer: no collision
+       BL   @SOUND_POLL_INTERRUPTS                   ; let a waiting interrupt run first, or reading the chip would cancel it
+       LI   R1,>2000                                 ; the collision bit
+       MOVB @PAD_INTERRUPT_COUNT,R2                  ; R2 = now, counted in screens
+       MOVB @PAD_VDP_STATUS_COPY,R0                  ; status of the last finished screen
+       COC  R1,R0                                    ; was there a collision?
+       JEQ  SPRITE_CALL_COINC_LOOP                   ; if so, answer -1
+       MOVB @CONSOLE_VDP_STATUS,R0                   ; status of the screen being drawn; this clears it
+       COC  R1,R0                                    ; was there a collision?
+       JEQ  SPRITE_CALL_COINC_REMEMBER               ; if so, remember it and answer -1
+       MOV  @SPRITE_COLLISION_SEEN,R4                ; the last collision we wiped
+       JEQ  SPRITE_CALL_COINC_2846                   ; if there is none, answer 0
+       SB   R4,R2                                    ; R2 = screens since then
+       CI   R2,>01FF                                 ; this screen or the one before?
+       JLE  SPRITE_CALL_COINC_LOOP                   ; if so, answer -1
+       CLR  @SPRITE_COLLISION_SEEN                   ; too old, forget it
+       JMP  SPRITE_CALL_COINC_2846                   ; answer 0
+SPRITE_CALL_COINC_REMEMBER
+       ANDI R2,>FF00                                 ; keep only the count of screens
+       INC  R2                                       ; make it different from 0
+       MOV  R2,@SPRITE_COLLISION_SEEN                ; remember when it was
+       JMP  SPRITE_CALL_COINC_LOOP                   ; answer -1
+SPRITE_COLLISION_SEEN
+       DATA 0                                        ; high byte: when we wiped a collision; 0 = never
 *
 * --- SPRITE_CALL_DELSPRITE
 * Used for: CALL DELSPRITE
@@ -120,41 +146,43 @@ SPRITE_CALL_DELSPRITE
        INCT R9                                       ;2866 add 2 to R9
        CB   *R9,@GFXDATA_TOKEN_ALL                   ;2868 compare the byte at R9 with GFXDATA_TOKEN_ALL
        JEQ  SPRITE_CALL_DELSPRITE_CALL_SET_WRITE_ADDRESS ;286C if equal (or zero), go to SPRITE_CALL_DELSPRITE_CALL_SET_WRITE_ADDRESS
-       CLR  R2                                       ;286E R2 = 0
-       BL   @SPRITE_SET_ATTRIBUTE_ADDRESS            ;2870 call SPRITE_SET_ATTRIBUTE_ADDRESS
-       SZC  R0,R0                                    ;2874 turn off bits of R0 in R0
-       MOVB @GFXDATA_VAR_2000,*R13                   ;2876 copy byte GFXDATA_VAR_2000 to the value at R13
-       INCT R2                                       ;287A add 2 to R2
-       JMP  SPRITE_CALL_DELSPRITE_28A4               ;287C go to SPRITE_CALL_DELSPRITE_28A4
+       BL   @SPRITE_SET_ATTRIBUTE_ADDRESS            ; set the video address of this sprite
+       DATA >4000                                    ; inline: first byte, for writing
+       MOVB @GFXDATA_VAR_2000,*R13                   ; row >C0 is below the screen
+       ANDI R5,>00FF                                 ; R5 = 4 * (sprite number - 1)
+       CLR  @>7A5C(R5)                               ; the sprite does not move
+       JMP  SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3    ; return to BASIC
 SPRITE_CALL_DELSPRITE_CALL_SET_WRITE_ADDRESS
-       MOV  @MOTION_VDP_ADDRESS,R5                   ;287E copy MOTION_VDP_ADDRESS to R5
-       BL   @SPRITE_SET_WRITE_ADDRESS                ;2882 call SPRITE_SET_WRITE_ADDRESS
-       LI   R2,>0020                                 ;2886 R2 = >0020 (32)
-SPRITE_CALL_DELSPRITE_LOOP
-       MOVB @GFXDATA_VAR_2000,*R13                   ;288A copy byte GFXDATA_VAR_2000 to the value at R13
-       LI   R3,>0003                                 ;288E R3 = >0003 (3)
-SPRITE_CALL_DELSPRITE_LOOP2
-       MOVB R2,*R13                                  ;2892 copy byte R2 to the value at R13
-       DEC  R3                                       ;2894 subtract 1 from R3
-       JNE  SPRITE_CALL_DELSPRITE_LOOP2              ;2896 if not equal (or not zero), go to SPRITE_CALL_DELSPRITE_LOOP2
-       DEC  R2                                       ;2898 subtract 1 from R2
-       JNE  SPRITE_CALL_DELSPRITE_LOOP               ;289A if not equal (or not zero), go to SPRITE_CALL_DELSPRITE_LOOP
-       MOVB R2,@PAD_MOTION_COUNT                     ;289C copy byte R2 to PAD_MOTION_COUNT
-       LI   R2,>0080                                 ;28A0 R2 = >0080 (128)
-SPRITE_CALL_DELSPRITE_28A4
-       ANDI R5,>00FF                                 ;28A4 keep only bits >00FF of R5
-       AI   R5,>7A5C                                 ;28A8 add >7A5C to R5
-SPRITE_CALL_DELSPRITE_LOOP3
-       MOVB R2,*R5+                                  ;28AC copy byte R2 to the value at R5 (then step R5)
-       DEC  R2                                       ;28AE subtract 1 from R2
-       JNE  SPRITE_CALL_DELSPRITE_LOOP3              ;28B0 if not equal (or not zero), go to SPRITE_CALL_DELSPRITE_LOOP3
+       MOV  @MOTION_VDP_ADDRESS,R5                   ; R5 = address of the sprite attributes
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address
+       BL   @SPRITE_CLEAR_ALL                        ; remove all sprites
 SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3
-       CLR  R0                                       ;28B2 R0 = 0
-       B    @BANKRETURN_TO_BANK_3                    ;28B4 go to BANKRETURN_TO_BANK_3
+       JMP  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ; return to bank 3 without an error
 SPRITE_CALL_DELSPRITE_28B8
-       B    @GFXMODE_CALL_MARGINS_263E               ;28B8 go to GFXMODE_CALL_MARGINS_263E
+       JMP  SPRITE_CALL_PATTERN_LOOP                 ; report the wrong graphics mode
 SPRITE_CALL_DELSPRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       B    @GFXMODE_CALL_MARGINS_ERR_BAD_VALUE      ;28BC go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
+       JMP  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; report BAD VALUE
+*
+* --- SPRITE_CLEAR_ALL
+* Write 32 sprites below the screen and stop all motion. The video address must be
+* set to the sprite attributes. R1 and R2 are used, R2 = 0 at the end.
+SPRITE_CLEAR_ALL
+       LI   R2,>0020                                 ; 32 sprites
+SPRITE_CLEAR_ALL_ATTRIBUTES
+       MOVB @GFXDATA_VAR_2000,*R13                   ; row >C0 is below the screen
+       MOVB R2,*R13                                  ; column 0
+       MOVB R2,*R13                                  ; character 0
+       MOVB R2,*R13                                  ; color 0
+       DEC  R2                                       ; one sprite less
+       JNE  SPRITE_CLEAR_ALL_ATTRIBUTES              ; if some are left, go on
+       MOVB R2,@PAD_MOTION_COUNT                     ; no sprites in motion
+       LI   R1,CARTVARS_USER_INTERRUPT+2             ; R1 = address of the speeds
+       LI   R2,>0040                                 ; 64 words, 4 bytes for each sprite
+SPRITE_CLEAR_ALL_SPEEDS
+       CLR  *R1+                                     ; speed 0
+       DEC  R2                                       ; one word less
+       JNE  SPRITE_CLEAR_ALL_SPEEDS                  ; if some are left, go on
+       B    *R11                                     ; return
 *
 * --- SPRITE_CALL_MAGNIFY
 * Used for: CALL MAGNIFY
@@ -173,22 +201,14 @@ SPRITE_CALL_MAGNIFY
 * --- SPRITE_CALL_POSITION
 * Used for: CALL POSITION
 SPRITE_CALL_POSITION
-       BL   @SPRITE_SET_UP_WITH_READ_PORT            ;28E6 call SPRITE_SET_UP_WITH_READ_PORT
-       BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ;28EA call SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
-       DATA >0000                                    ;28EE constant 0
-       DATA >C079                                    ;28F0 constant, bytes 192 and 121
-       DATA >D09E                                    ;28F2 constant, bytes 208 and 158
-       DATA >0222                                    ;28F4 constant 546
-       DATA >0100                                    ;28F6 constant 256
-       DATA >0982                                    ;28F8 constant, bytes 9 and 130
-       DATA >0582                                    ;28FA constant, bytes 5 and 130
-       DATA >C442                                    ;28FC constant, bytes 196 and 66
-       DATA >C059                                    ;28FE constant, bytes 192 and 89
-       DATA >D09E                                    ;2900 constant, bytes 208 and 158
-       DATA >0982                                    ;2902 constant, bytes 9 and 130
-       DATA >0582                                    ;2904 constant, bytes 5 and 130
-       DATA >C442                                    ;2906 constant, bytes 196 and 66
-       DATA >10D4                                    ;2908 constant, bytes 16 and 212
+       BL   @SPRITE_SET_UP_WITH_READ_PORT            ; set R12 to R15
+       INCT R9                                       ; skip the number of arguments
+       BL   @SPRITE_READ_POSITION                    ; R3,R4 = row and column of the sprite
+       MOV  *R9+,R1                                  ; R1 = where the row goes
+       MOV  R3,*R1                                   ; store the row
+       MOV  *R9,R1                                   ; R1 = where the column goes
+       MOV  R4,*R1                                   ; store the column
+       JMP  SPRITE_CALL_DELSPRITE_GO_TO_TO_BANK_3    ; return to BASIC
 *
 * --- SPRITE_CALL_SPRITE
 * Used for: CALL SPRITE
@@ -196,7 +216,7 @@ SPRITE_CALL_SPRITE
        BL   @SPRITE_SET_VIDEO_POINTERS               ;290A call SPRITE_SET_VIDEO_POINTERS
        MOV  R9,R8                                    ;290E copy R9 to R8
        BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ;2910 call SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
-       SZC  R0,R0                                    ;2914 turn off bits of R0 in R0
+       DATA >4000                                    ;2914 inline: for writing, byte 0 of the sprite attributes
        MOV  *R9+,R2                                  ;2916 pop from the data stack to R2
        C    R2,@GFXDATA_LAST_CHARACTER(R12)          ;2918 compare R2 with entry R12 of GFXDATA_LAST_CHARACTER
        JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;291C if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
@@ -204,15 +224,7 @@ SPRITE_CALL_SPRITE
        DEC  R3                                       ;2920 subtract 1 from R3
        CI   R3,>000F                                 ;2922 compare R3 with >000F (15)
        JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;2926 if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       MOV  *R9+,R0                                  ;2928 pop from the data stack to R0
-       DEC  R0                                       ;292A subtract 1 from R0
-       CI   R0,>00FF                                 ;292C compare R0 with >00FF (255)
-       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;2930 if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       DEC  R0                                       ;2932 subtract 1 from R0
-       MOV  *R9+,R1                                  ;2934 pop from the data stack to R1
-       DEC  R1                                       ;2936 subtract 1 from R1
-       CI   R1,>00FF                                 ;2938 compare R1 with >00FF (255)
-       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;293C if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       BL   @SPRITE_READ_ROW_COLUMN                  ; R0 = row, R1 = column
        LI   R4,>0004                                 ;293E R4 = >0004 (4)
        LI   R6,PAD_XB_WORKSPACE+1                    ;2942 R6 = address of PAD_XB_WORKSPACE+1
 SPRITE_CALL_SPRITE_LOOP
@@ -220,24 +232,21 @@ SPRITE_CALL_SPRITE_LOOP
        INCT R6                                       ;2948 add 2 to R6
        DEC  R4                                       ;294A subtract 1 from R4
        JNE  SPRITE_CALL_SPRITE_LOOP                  ;294C if not equal (or not zero), go to SPRITE_CALL_SPRITE_LOOP
-       C    *R8,@GFXDATA_CONST_7                     ;294E compare the value at R8 with GFXDATA_CONST_7
-       JNE  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ;2952 if not equal (or not zero), go to SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3
-       MOVB @>0003(R8),R1                            ;2954 copy the byte at R8+3 to R1
-       ANDI R5,>00FF                                 ;2958 keep only bits >00FF of R5
-       JMP  SPRITE_CALL_MOTION_29DC                  ;295C go to SPRITE_CALL_MOTION_29DC
+       C    *R8,@GFXDATA_CONST_7                     ; are there seven arguments, so speeds too?
+       JEQ  SPRITE_SET_SPEED                         ; if so, set them
+       JMP  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ; if not, return to BASIC
 *
 * --- SPRITE_CALL_PATTERN
 * Used for: CALL PATTERN
 SPRITE_CALL_PATTERN
        BL   @SPRITE_SET_VIDEO_POINTERS               ;295E call SPRITE_SET_VIDEO_POINTERS
        BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ;2962 call SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
-       SZC  R2,R0                                    ;2966 turn off bits of R2 in R0
+       DATA >4002                                    ;2966 inline: for writing, byte 2 of the sprite attributes
        C    *R9+,@GFXDATA_LAST_CHARACTER(R12)        ;2968 compare the value at R9 (then step R9) with entry R12 of GFXDATA_LAST_CHARACTER
        JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;296C if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
        MOVB @>FFFF(R9),*R13                          ;296E copy the byte at R9-1 to the value at R13
 SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3
-       CLR  R0                                       ;2972 R0 = 0
-       B    @BANKRETURN_TO_BANK_3                    ;2974 go to BANKRETURN_TO_BANK_3
+       B    @GFXMODE_CALL_MARGINS_2634               ; return to bank 3 without an error
 SPRITE_CALL_PATTERN_LOOP
        B    @GFXMODE_CALL_MARGINS_263E               ;2978 go to GFXMODE_CALL_MARGINS_263E
 SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
@@ -248,22 +257,14 @@ SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
 SPRITE_CALL_LOCATE
        BL   @SPRITE_SET_VIDEO_POINTERS               ;2980 call SPRITE_SET_VIDEO_POINTERS
        BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ;2984 call SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
-       SZC  R0,R0                                    ;2988 turn off bits of R0 in R0
-       MOV  *R9+,R1                                  ;298A pop from the data stack to R1
-       DEC  R1                                       ;298C subtract 1 from R1
-       CI   R1,>00FF                                 ;298E compare R1 with >00FF (255)
-       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;2992 if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       DEC  R1                                       ;2994 subtract 1 from R1
-       MOVB @PAD_XB_WORKSPACE+3,*R13                 ;2996 copy byte PAD_XB_WORKSPACE+3 to the value at R13
-       MOV  *R9,R2                                   ;299A copy the value at R9 to R2
-       DEC  R2                                       ;299C subtract 1 from R2
-       CI   R2,>00FF                                 ;299E compare R2 with >00FF (255)
-       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29A2 if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       MOVB @PAD_XB_WORKSPACE+5,*R13                 ;29A4 copy byte PAD_XB_WORKSPACE+5 to the value at R13
+       DATA >4000                                    ;2988 inline: for writing, byte 0 of the sprite attributes
+       BL   @SPRITE_READ_ROW_COLUMN                  ; R0 = row, R1 = column
+       MOVB @PAD_XB_WORKSPACE+1,*R13                 ; write the row
+       MOVB @PAD_XB_WORKSPACE+3,*R13                 ; write the column
        JMP  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ;29A8 go to SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3
 SPRITE_CALL_LOCATE_29AA
        BL   @SPRITE_SET_ATTRIBUTE_ADDRESS            ;29AA call SPRITE_SET_ATTRIBUTE_ADDRESS
-       SZC  R3,R0                                    ;29AE turn off bits of R3 in R0
+       DATA >4003                                    ;29AE inline: for writing, byte 3 of the sprite attributes
        MOV  *R9,R1                                   ;29B0 copy the value at R9 to R1
        DEC  R1                                       ;29B2 subtract 1 from R1
        CI   R1,>000F                                 ;29B4 compare R1 with >000F (15)
@@ -271,52 +272,65 @@ SPRITE_CALL_LOCATE_29AA
        MOVB @PAD_XB_WORKSPACE+3,*R13                 ;29BA copy byte PAD_XB_WORKSPACE+3 to the value at R13
        JMP  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ;29BE go to SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3
 *
+* --- SPRITE_READ_ROW_COLUMN
+* Read a row and a column, 1 to 256, from the data stack.
+* R0 = row, from -1 as the video chip counts, R1 = column, from 0.
+SPRITE_READ_ROW_COLUMN
+       MOV  *R9+,R0                                  ; R0 = row, from 1
+       DEC  R0                                       ; from 0
+       CI   R0,>00FF                                 ; is it above 256?
+       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; if so, report BAD VALUE
+       DEC  R0                                       ; from -1
+       MOV  *R9+,R1                                  ; R1 = column, from 1
+       DEC  R1                                       ; from 0
+       CI   R1,>00FF                                 ; is it above 256?
+       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; if so, report BAD VALUE
+       B    *R11                                     ; return
+*
 * --- SPRITE_CALL_MOTION
 * Used for: CALL MOTION
 SPRITE_CALL_MOTION
-       BL   @SPRITE_SET_VIDEO_POINTERS               ;29C0 call SPRITE_SET_VIDEO_POINTERS
-       INCT R9                                       ;29C4 add 2 to R9
-       MOV  *R9+,R5                                  ;29C6 pop from the data stack to R5
-       MOVB @PAD_XB_WORKSPACE+11,R1                  ;29C8 copy byte PAD_XB_WORKSPACE+11 to R1
-       DEC  R5                                       ;29CC subtract 1 from R5
-       CI   R5,>001F                                 ;29CE compare R5 with >001F (31)
-       JH   SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29D2 if higher, unsigned, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       SLA  R5,2                                     ;29D4 shift R5 left by 2 bits
-       CI   R12,>0002                                ;29D6 compare R12 with >0002 (2)
-       JEQ  SPRITE_CALL_PATTERN_LOOP                 ;29DA if equal (or zero), go to SPRITE_CALL_PATTERN_LOOP
-SPRITE_CALL_MOTION_29DC
-       AI   R5,>7A5C                                 ;29DC add >7A5C to R5
-       MOV  *R9+,R2                                  ;29E0 pop from the data stack to R2
-       CI   R2,>FF80                                 ;29E2 compare R2 with >FF80 (-128)
-       JLT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29E6 if less, signed, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       CI   R2,>007F                                 ;29E8 compare R2 with >007F (127)
-       JGT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29EC if greater, signed, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       MOVB @PAD_XB_WORKSPACE+5,*R5+                 ;29EE copy byte PAD_XB_WORKSPACE+5 to the value at R5 (then step R5)
-       MOV  *R9,R2                                   ;29F2 copy the value at R9 to R2
-       CI   R2,>FF80                                 ;29F4 compare R2 with >FF80 (-128)
-       JLT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29F8 if less, signed, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       CI   R2,>007F                                 ;29FA compare R2 with >007F (127)
-       JGT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;29FE if greater, signed, go to SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       MOVB @PAD_XB_WORKSPACE+5,*R5+                 ;2A00 copy byte PAD_XB_WORKSPACE+5 to the value at R5 (then step R5)
-       CB   R1,@PAD_MOTION_COUNT                     ;2A04 compare byte R1 with PAD_MOTION_COUNT
-       JLE  SPRITE_CALL_MOTION_2A0E                  ;2A08 if lower or same, unsigned, go to SPRITE_CALL_MOTION_2A0E
-       MOVB R1,@PAD_MOTION_COUNT                     ;2A0A copy byte R1 to PAD_MOTION_COUNT
+       BL   @SPRITE_SET_VIDEO_POINTERS               ; set R12, R13 and R15
+       MOV  R9,R8                                    ; R8 = address of the arguments
+       BL   @SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS ; R5 = address of the sprite, after checking its number
+       DATA >0000                                    ; inline: only the number in R5 is used
+* R8 = address of the arguments, R9 = address of the speeds, low byte of R5 = 4 * (sprite number - 1)
+SPRITE_SET_SPEED
+       MOVB @>0003(R8),R1                            ; R1 = sprite number
+       ANDI R5,>00FF                                 ; 4 bytes for each sprite
+       AI   R5,>7A5C                                 ; R5 = address of its speeds
+       BL   @SPRITE_STORE_SPEED                      ; row speed
+       BL   @SPRITE_STORE_SPEED                      ; column speed
+       CB   R1,@PAD_MOTION_COUNT                     ; is it above the highest sprite in motion?
+       JLE  SPRITE_CALL_MOTION_2A0E                  ; if not, that stays
+       MOVB R1,@PAD_MOTION_COUNT                     ; it is the highest now
 SPRITE_CALL_MOTION_2A0E
        JMP  SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3      ;2A0E go to SPRITE_CALL_PATTERN_GO_TO_TO_BANK_3
 *
+* --- SPRITE_STORE_SPEED
+* Read a speed, -128 to 127, from the data stack and store it at R5. R2 changes.
+SPRITE_STORE_SPEED
+       MOV  *R9+,R2                                  ; R2 = speed
+       CI   R2,>FF80                                 ; is it below -128?
+       JLT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; if so, report BAD VALUE
+       CI   R2,>007F                                 ; is it above 127?
+       JGT  SPRITE_CALL_PATTERN_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; if so, report BAD VALUE
+       MOVB @PAD_XB_WORKSPACE+5,*R5+                 ; store the low byte of R2
+       B    *R11                                     ; return
+*
 * --- SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
 * Step over the argument count and go on with the next routine
-* Called from 5 places
+* Called from 4 places
 SPRITE_SKIP_COUNT_SET_ATTRIBUTE_ADDRESS
        INCT R9                                       ;2A10 add 2 to R9
 *
 * --- SPRITE_SET_ATTRIBUTE_ADDRESS
-* Set the video address of an entry in the sprite attribute table
-* Called from 2 places
+* Called from 3 places
+* Read a sprite number and set the video address of its attributes. The word after
+* the BL is added: >4000 for writing, + number of the byte. R5 = the address.
 SPRITE_SET_ATTRIBUTE_ADDRESS
        CI   R12,>0002                                ;2A12 compare R12 with >0002 (2)
        JEQ  SPRITE_CALL_PATTERN_LOOP                 ;2A16 if equal (or zero), go to SPRITE_CALL_PATTERN_LOOP
-SPRITE_SET_ATTRIBUTE_ADDRESS_2A18
        MOV  *R9+,R5                                  ;2A18 pop from the data stack to R5
        DEC  R5                                       ;2A1A subtract 1 from R5
        CI   R5,>001F                                 ;2A1C compare R5 with >001F (31)
@@ -329,7 +343,7 @@ SPRITE_SET_ATTRIBUTE_ADDRESS_2A18
        B    *R11                                     ;2A30 return to the caller
 *
 * --- SPRITE_SET_WRITE_ADDRESS
-* Called from 1 place
+* Called from 8 places
 SPRITE_SET_WRITE_ADDRESS
        MOVB @PAD_XB_WORKSPACE+11,*R15                ;2A32 copy byte PAD_XB_WORKSPACE+11 to the value at R15
        ORI  R5,>4000                                 ;2A36 turn on bits >4000 in R5
@@ -337,7 +351,7 @@ SPRITE_SET_WRITE_ADDRESS
        B    *R11                                     ;2A3C return to the caller
 *
 * --- SPRITE_SET_UP_KEEP_STACK
-* Called from 4 places
+* Called from 5 places
 SPRITE_SET_UP_KEEP_STACK
        MOV  R10,@GFXDATA_WORK_AREA+26                ;2A3E copy R10 to GFXDATA_WORK_AREA+26
 *
@@ -357,5 +371,3 @@ SPRITE_SET_UP_ADDRESS_PORT
        LI   R15,>8C02                                ;2A4A R15 = >8C02
        MOV  @GFXDATA_MODE_INDEX,R12                  ;2A4E copy GFXDATA_MODE_INDEX to R12
        B    *R11                                     ;2A52 return to the caller
-SPRITE_SET_UP_ADDRESS_PORT_LOOP
-       B    @GFXMODE_CALL_MARGINS_2644               ;2A54 go to GFXMODE_CALL_MARGINS_2644

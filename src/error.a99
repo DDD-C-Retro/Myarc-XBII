@@ -5,17 +5,27 @@
 * Looks up and prints the message for an error code, then stops the
 * program or returns to it.
 *
+* The messages are packed (module ERRORMSG, made by tools/errorpack.py). Printing
+* one takes three steps: ERROR_FIND_MESSAGE finds its entry, ERROR_UNPACK_MESSAGE
+* writes the text to CARTVARS_MESSAGE, SCREENTEXT_PRINT_TEXT_AT_R1 prints it.
+* ERRORMESSAGES.md explains the packing with an example.
+*
 * Routines:
 *   ERROR_WARNING
 *   ERROR_FIND_MESSAGE
 *   ERROR_PRINT_MESSAGE
+*   ERROR_UNPACK_MESSAGE
+*   ERROR_PRINT_NUMBER
+*   ERROR_REPORT_MISMATCH
+*   ERROR_REPORT_SYNTAX
 *   ERROR_REPORT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- ERROR_WARNING
-* Called from 16 places
+* Called from 15 places
 ERROR_WARNING
        MOV  *R11+,R12                                ;B900 copy the value at R11 (then step R11) to R12
        DECT R10                                      ;B902 make room on the return stack
@@ -24,17 +34,16 @@ ERROR_WARNING
        BL   @FLAGTEST_PROGRAM_MODE                   ;B90A call FLAGTEST_PROGRAM_MODE
        JEQ  ERROR_WARNING_B924                       ;B90E if equal (or zero), go to ERROR_WARNING_B924
        DECT R9                                       ;B910 subtract 2 from R9
-       LI   R1,ERRORMSG_DATA_B524+1                  ;B912 R1 = address of ERRORMSG_DATA_B524+1
+       LI   R1,ERRORMSG_WARNING                      ;B912 R1 = address of the text * WARNING
        MOV  R1,*R9                                   ;B916 push R1 on the data stack
        BL   @SCREENTEXT_PRINT_TEXT                   ;B918 call SCREENTEXT_PRINT_TEXT
-       BL   @ERROR_PRINT_MESSAGE                     ;B91C call ERROR_PRINT_MESSAGE
-       MOV  *R10+,R11                                ;B920 restore the return address
-       B    *R11                                     ;B922 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       JMP  ERROR_PRINT_MESSAGE                      ; go there; it returns to the caller
 ERROR_WARNING_B924
        BL   @FLAGTEST_WARNING_NEXT                   ;B924 call FLAGTEST_WARNING_NEXT
        JEQ  ERROR_WARNING_B93A                       ;B928 if equal (or zero), go to ERROR_WARNING_B93A
        DECT R9                                       ;B92A subtract 2 from R9
-       LI   R1,ERRORMSG_DATA_B524+1                  ;B92C R1 = address of ERRORMSG_DATA_B524+1
+       LI   R1,ERRORMSG_WARNING                      ;B92C R1 = address of the text * WARNING
        MOV  R1,*R9                                   ;B930 push R1 on the data stack
        BL   @SCREENTEXT_PRINT_TEXT                   ;B932 call SCREENTEXT_PRINT_TEXT
        BL   @ERROR_PRINT_MESSAGE                     ;B936 call ERROR_PRINT_MESSAGE
@@ -44,79 +53,143 @@ ERROR_WARNING_B93A
        MOV  *R10+,R11                                ;B940 restore the return address
        B    *R11                                     ;B942 return to the caller
 ERROR_WARNING_GO_TO_END_PROGRAM
+       BL   @VARIABLE_LEAVE_FUNCTIONS                ; give the parameters of DEF functions their old values back
        B    @PARSE_END_PROGRAM                       ;B944 go to PARSE_END_PROGRAM
 *
 * --- ERROR_FIND_MESSAGE
-* Called from 2 places
+* Find the entry of an error in ERRORMSG_TEXT. Called from 2 places.
+* In:  R12 = error code; its high byte is the internal error number.
+* Out: PAD_ERROR_NUMBER = the error code, PAD_FAC12 = the number that CALL ERR gives,
+*      PAD_FAC12+1 = 9, PAD_FAC_ERROR = address of the packed text (its length
+*      byte), ready for ERROR_UNPACK_MESSAGE.
+* The entries have different lengths, so it steps over one entry after the other
+* and counts the error number down in PAD_FAC12+1. R12 and R13 change.
 ERROR_FIND_MESSAGE
        CLR  @CARTVARS_IO_ERROR                       ;B948 CARTVARS_IO_ERROR = 0
        MOV  R12,@PAD_ERROR_NUMBER                    ;B94C copy R12 to PAD_ERROR_NUMBER
-       SRL  R12,8                                    ;B950 shift R12 right by 8 bits
-       SLA  R12,1                                    ;B952 shift R12 left by 1 bit
-       MOV  @ERRORMSG_INDEX(R12),R12                 ;B954 copy entry R12 of ERRORMSG_INDEX to R12
-       MOVB *R12+,@PAD_FAC12                         ;B958 copy the byte at R12 (then step R12) to PAD_FAC12
-       MOV  R12,@PAD_FAC_ERROR                       ;B95C copy R12 to PAD_FAC_ERROR
-       MOVB @ERRORMSG_DATA_B8DC,@PAD_FAC12+1         ;B960 copy byte ERRORMSG_DATA_B8DC to PAD_FAC12+1 [>09]
+       MOVB R12,@PAD_FAC12+1                         ; count down from the internal error number
+       LI   R13,ERRORMSG_TEXT                        ; R13 = address of the first message; R0 to R11 must not change
+ERROR_FIND_MESSAGE_LOOP
+       MOVB *R13+,@PAD_FAC12                         ; the number that CALL ERR gives
+       MOV  R13,@PAD_FAC_ERROR                       ; address of the packed text
+       MOVB *R13+,R12                                ; number of codes in it
+       SRL  R12,8                                    ; as a word
+       A    R12,R13                                  ; R13 = address of the next message
+       SB   @SYSDATA_CONST_0001+1,@PAD_FAC12+1       ; was this the one we want?
+       JOC  ERROR_FIND_MESSAGE_LOOP                  ; if not, go on; there is no carry when 0 is decreased
+       MOVB @ERRORMSG_WARNING,@PAD_FAC12+1           ; 9, the row of the error
        B    *R11                                     ;B966 return to the caller
 *
 * --- ERROR_PRINT_MESSAGE
 * Print the message, the file error code and the line number
-* Called from 3 places
+* Called from 2 places
 ERROR_PRINT_MESSAGE
        DECT R10                                      ;B968 make room on the return stack
        MOV  R11,*R10                                 ;B96A save the return address
        CLR  R0                                       ;B96C R0 = 0
        MOVB R0,@PAD_KEY_MODE                         ;B96E copy byte R0 to PAD_KEY_MODE
-       BL   @BANKCALL_INDEXED                        ;B972 call BANKCALL_INDEXED
-       DATA >1101                                    ;B976 inline: call CARDROM_ENTER in bank 1
-       DECT R9                                       ;B978 make room on the data stack
-       MOV  @PAD_FAC_ERROR,*R9                       ;B97A push PAD_FAC_ERROR on the data stack
-       BL   @SCREENTEXT_PRINT_TEXT                   ;B97E call SCREENTEXT_PRINT_TEXT
+       BL   @BANKCALL_TO_BANK_1                      ;B972 call the routine named next, in bank 1
+       DATA CARDROM_HONK                             ;B976 inline: sound the error tone (card ROM function 1)
+       BL   @ERROR_UNPACK_MESSAGE                    ; R1 = address of the text
+       BL   @SCREENTEXT_PRINT_TEXT_AT_R1             ; print it
        LI   R0,>2403                                 ;B982 error number: I/O ERROR
        C    @PAD_ERROR_NUMBER,R0                     ;B986 compare PAD_ERROR_NUMBER with R0
        JNE  ERROR_PRINT_MESSAGE_B9C4                 ;B98A if not equal (or not zero), go to ERROR_PRINT_MESSAGE_B9C4
        CLR  @PAD_ARG+2                               ;B98C PAD_ARG+2 = 0
        MOVB @CARTVARS_FILE_ERROR_CODE+1,@PAD_ARG+3   ;B990 copy byte CARTVARS_FILE_ERROR_CODE+1 to PAD_ARG+3
-       BL   @INTTEXT_TO_DIGITS                       ;B996 call INTTEXT_TO_DIGITS
-       LI   R0,CARTVARS_VAR_7A40                     ;B99A R0 = address of CARTVARS_VAR_7A40
-       DECT R9                                       ;B99E make room on the data stack
-       MOV  R0,*R9                                   ;B9A0 push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_CHARACTER              ;B9A2 call SCREENTEXT_PRINT_CHARACTER
+       BL   @ERROR_PRINT_NUMBER                      ; print the number in ARG+2
        CLR  @PAD_ARG+2                               ;B9A6 PAD_ARG+2 = 0
        MOVB @CARTVARS_FILE_ERROR_CODE,@PAD_ARG+3     ;B9AA copy byte CARTVARS_FILE_ERROR_CODE to PAD_ARG+3
-       BL   @INTTEXT_TO_DIGITS                       ;B9B0 call INTTEXT_TO_DIGITS
-       LI   R0,CARTVARS_VAR_7A40                     ;B9B4 R0 = address of CARTVARS_VAR_7A40
-       DECT R9                                       ;B9B8 make room on the data stack
-       MOV  R0,*R9                                   ;B9BA push R0 on the data stack
        DEC  @PAD_PRINT_POS                           ;B9BC subtract 1 from PAD_PRINT_POS
-       BL   @SCREENTEXT_PRINT_CHARACTER              ;B9C0 call SCREENTEXT_PRINT_CHARACTER
+       BL   @ERROR_PRINT_NUMBER                      ; print the number in ARG+2
 ERROR_PRINT_MESSAGE_B9C4
        BL   @FLAGTEST_PROGRAM_RUNNING                ;B9C4 call FLAGTEST_PROGRAM_RUNNING
        JNE  ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN   ;B9C8 if not equal (or not zero), go to ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN
        MOV  @PAD_LINE_PTR,R0                         ;B9CA copy PAD_LINE_PTR to R0
        JEQ  ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN   ;B9CE if equal (or zero), go to ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN
-       LI   R0,ERRORMSG_DATA_B522                    ;B9D0 R0 = address of ERRORMSG_DATA_B522
+       LI   R0,ERRORMSG_IN                           ;B9D0 R0 = address of the text IN
        DECT R9                                       ;B9D4 make room on the data stack
        MOV  R0,*R9                                   ;B9D6 push R0 on the data stack
        BL   @SCREENTEXT_PRINT_CHARACTER              ;B9D8 call SCREENTEXT_PRINT_CHARACTER
        MOV  @PAD_LINE_PTR,R0                         ;B9DC copy PAD_LINE_PTR to R0
-       BL   @BANKCALL_INDEXED                        ;B9E0 call BANKCALL_INDEXED
-       DATA >1024                                    ;B9E4 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;B9E0 R1 = word at R0 in bank 0
+       ANDI R1,>7FFF                                 ; without the mark of a breakpoint
        MOV  R1,@PAD_ARG+2                            ;B9E6 copy R1 to PAD_ARG+2
        JEQ  ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN   ;B9EA if equal (or zero), go to ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN
-       BL   @INTTEXT_TO_DIGITS                       ;B9EC call INTTEXT_TO_DIGITS
-       LI   R0,CARTVARS_VAR_7A40                     ;B9F0 R0 = address of CARTVARS_VAR_7A40
-       DECT R9                                       ;B9F4 make room on the data stack
-       MOV  R0,*R9                                   ;B9F6 push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_CHARACTER              ;B9F8 call SCREENTEXT_PRINT_CHARACTER
+       BL   @ERROR_PRINT_NUMBER                      ; print the number in ARG+2
 ERROR_PRINT_MESSAGE_CALL_SCROLL_SCREEN
-       BL   @BANKCALL_INDEXED                        ;B9FC call BANKCALL_INDEXED
-       DATA >1611                                    ;BA00 inline: call VDP_SCROLL_SCREEN (no bank change)
-       MOV  *R10+,R11                                ;BA02 restore the return address
-       B    *R11                                     ;BA04 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @VDP_SCROLL_SCREEN                       ; go there; it returns to the caller
+*
+* --- ERROR_UNPACK_MESSAGE
+* Unpack a message.
+* In:  PAD_FAC_ERROR = address of the packed text: number of codes, then the codes.
+* Out: R1 = CARTVARS_MESSAGE, which has the text with its length byte in front.
+* A code below >80 is a character. A code C from >80 on stands for the two codes in
+* the word at ERRORMSG_PAIRS + 2 * (C - >80). The first one is done at once; the
+* second one waits on the return stack. After each character the code that was
+* stored last is taken from there, until R10 is back at its old value (R4). Then
+* the next code of the message follows. R1 to R5 change.
+ERROR_UNPACK_MESSAGE
+       MOV  @PAD_FAC_ERROR,R3                        ; R3 = address of the packed message
+       MOVB *R3+,R2                                  ; number of codes
+       SRL  R2,8                                     ; as a word
+       LI   R1,CARTVARS_MESSAGE+1                    ; R1 = where the first character goes
+       MOV  R10,R4                                   ; R4 = return stack pointer when no code waits
+ERROR_UNPACK_MESSAGE_NEXT
+       MOVB *R3+,R5                                  ; R5 = the next code
+ERROR_UNPACK_MESSAGE_CODE
+       MOVB R5,R5                                    ; is this a pair?
+       JLT  ERROR_UNPACK_MESSAGE_PAIR                ; if so, take it apart
+       MOVB R5,*R1+                                  ; store the character
+       C    R10,R4                                   ; does the second half of a pair wait?
+       JEQ  ERROR_UNPACK_MESSAGE_DONE                ; if not, this code is done
+       MOV  *R10+,R5                                 ; if so, get it
+       JMP  ERROR_UNPACK_MESSAGE_CODE                ; and do it
+ERROR_UNPACK_MESSAGE_PAIR
+       SRL  R5,8                                     ; R5 = code
+       A    R5,R5                                    ; 2 bytes for each pair; the first pair has code 128
+       MOV  @ERRORMSG_PAIRS-256(R5),R5               ; R5 = the two codes
+       DECT R10                                      ; make room on the return stack
+       MOV  R5,*R10                                  ; save the pair
+       SWPB *R10                                     ; with the second code in the high byte
+       JMP  ERROR_UNPACK_MESSAGE_CODE                ; do the first code
+ERROR_UNPACK_MESSAGE_DONE
+       DEC  R2                                       ; one code less
+       JNE  ERROR_UNPACK_MESSAGE_NEXT                ; do the next one
+       MOV  R1,R5                                    ; address after the last character
+       LI   R1,CARTVARS_MESSAGE                      ; R1 = address of the text
+       S    R1,R5                                    ; length + 1
+       DEC  R5                                       ; length
+       SWPB R5                                       ; to the high byte
+       MOVB R5,*R1                                   ; store it in front of the text
+       B    *R11                                     ; return to the caller
+*
+* --- ERROR_PRINT_NUMBER
+* Print the whole number in ARG+2. Also used by STARTUP and TRACE.
+ERROR_PRINT_NUMBER
+       DECT R10                                      ; make room on the return stack
+       MOV  R11,*R10                                 ; save the return address
+       BL   @INTTEXT_TO_DIGITS                       ; make the digits of the number
+       LI   R0,CARTVARS_VAR_7A40                     ; R0 = address of the digits
+       DECT R9                                       ; make room on the data stack
+       MOV  R0,*R9                                   ; argument: address of the text
+       MOV  *R10+,R11                                ; get the return address back
+       B    @SCREENTEXT_PRINT_CHARACTER              ; print the text and return to the caller
+*
+* --- ERROR_REPORT_MISMATCH
+* Report STRING-NUMBER MISMATCH. Does not return.
+ERROR_REPORT_MISMATCH
+       LI   R0,>0703                                 ; error code of STRING-NUMBER MISMATCH
+       JMP  ERROR_REPORT                             ; report it
+*
+* --- ERROR_REPORT_SYNTAX
+* Report SYNTAX ERROR. Does not return.
+ERROR_REPORT_SYNTAX
+       LI   R0,>0303                                 ; error code of SYNTAX ERROR; go on into ERROR_REPORT
 *
 * --- ERROR_REPORT
-* Called from 55 places
+* Called from 48 places
 ERROR_REPORT
        DECT R10                                      ;BA06 make room on the return stack
        MOV  R11,*R10                                 ;BA08 save the return address
@@ -129,14 +202,12 @@ ERROR_REPORT
        BL   @FLAGTEST_PROGRAM_MODE                   ;BA1E call FLAGTEST_PROGRAM_MODE
        JEQ  ERROR_REPORT_BA2E                        ;BA22 if equal (or zero), go to ERROR_REPORT_BA2E
 ERROR_REPORT_LOOP
-       LI   R1,>0010                                 ;BA24 R1 = >0010 (16)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;BA28 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       SZC  @SYSDATA_CONST_8000+16,@PAD_FLAGS        ; clear flag bit >0080
 ERROR_REPORT_BA2E
        BL   @ERROR_PRINT_MESSAGE                     ;BA2E call ERROR_PRINT_MESSAGE
-       LI   R1,>000A                                 ;BA32 R1 = >000A (10)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;BA36 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       LI   R1,>0010                                 ;BA3C R1 = >0010 (16)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;BA40 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       BL   @VARIABLE_LEAVE_FUNCTIONS                ; give the parameters of DEF functions their old values back
+       SZC  @SYSDATA_CONST_8000+10,@PAD_FLAGS        ; clear flag bit >0400
+       SZC  @SYSDATA_CONST_8000+16,@PAD_FLAGS        ; clear flag bit >0080
        CLR  @CARTVARS_CONTINUE_LINE                  ;BA46 CARTVARS_CONTINUE_LINE = 0
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;BA4A R10 = address of SYSDATA_RETURN_STACK_TOP
        LI   R9,SYSDATA_DATA_STACK_TOP                ;BA4E R9 = address of SYSDATA_DATA_STACK_TOP
@@ -144,14 +215,15 @@ ERROR_REPORT_BA2E
 ERROR_REPORT_BA56
        BL   @FLAGTEST_PROGRAM_MODE                   ;BA56 call FLAGTEST_PROGRAM_MODE
        JNE  ERROR_REPORT_LOOP                        ;BA5A if not equal (or not zero), go to ERROR_REPORT_LOOP
+       BL   @VARIABLE_LEAVE_FUNCTIONS                ; leave DEF functions; the error belongs to the line that called them
        BL   @STACKCLEAN_CLEAN_UP                     ;BA5C call STACKCLEAN_CLEAN_UP
        LI   R0,PAD_FAC                               ;BA60 R0 = address of PAD_FAC
        MOVB @PAD_FAC12,*R0+                          ;BA64 copy byte PAD_FAC12 to the value at R0 (then step R0)
        LI   R1,>0980                                 ;BA68 R1 = >0980
        MOVB R1,*R0+                                  ;BA6C copy byte R1 to the value at R0 (then step R0)
-       MOVB @OPERATOR_DATA_DB7A+1,*R0+               ;BA6E copy byte OPERATOR_DATA_DB7A+1 to the value at R0 (then step R0) [>69 'i']
+       MOVB @TOKENS_MARK_ERROR,*R0+                  ;BA6E copy byte TOKENS_MARK_ERROR to the value at R0 (then step R0)
        SWPB R1                                       ;BA72 swap the two bytes of R1
-       CB   @PAD_FAC12,@ERRORMSG_TEXT_NDEX_OUT_OF_RANGE+17 ;BA74 compare byte PAD_FAC12 with ERRORMSG_TEXT_NDEX_OUT_OF_RANGE+17
+       CB   @PAD_FAC12,@ERRORMSG_IO_ERROR            ;BA74 is this an I/O error?
        JNE  ERROR_REPORT_GET_LINE_PTR                ;BA7A if not equal (or not zero), go to ERROR_REPORT_GET_LINE_PTR
        MOVB @CARTVARS_SELECTED_FILE+1,R1             ;BA7C copy byte CARTVARS_SELECTED_FILE+1 to R1
 ERROR_REPORT_GET_LINE_PTR
@@ -163,4 +235,4 @@ ERROR_REPORT_GET_LINE_PTR
        CLR  @CARTVARS_ON_ERROR_LINE                  ;BA94 CARTVARS_ON_ERROR_LINE = 0
        LI   R9,SYSDATA_DATA_STACK_TOP                ;BA98 R9 = address of SYSDATA_DATA_STACK_TOP
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;BA9C R10 = address of SYSDATA_RETURN_STACK_TOP
-       B    @PARSE_EXPRESSION_GET_FLAGS              ;BAA0 go to PARSE_EXPRESSION_GET_FLAGS
+       B    @PARSE_NEXT_LINE                         ;BAA0 go to PARSE_NEXT_LINE

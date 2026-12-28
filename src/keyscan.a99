@@ -10,6 +10,7 @@
 *   KEYSCAN_SCAN_KEYBOARD
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- KEYSCAN_SCAN_KEYBOARD

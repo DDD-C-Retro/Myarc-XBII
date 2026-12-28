@@ -1,0 +1,317 @@
+* ======================================================================
+* Module CALLARGS - The arguments of the built-in subprograms
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, after LET
+*
+* The graphics subprograms (CALL HCHAR, SPRITE, DRAW ...) do not read their own
+* arguments. A list of steps, one byte each, says what may stand between the
+* parentheses. SUBPROGRAM_CALL_BUILTIN (subprogram.a99) reads the list and calls
+* the routine for each step (SUBPROGRAM_STEP_ROUTINES). They are in syscall.a99
+* and put the numbers one after the other in CARTVARS_BUILTIN_ARGUMENTS.
+* The step RUN copies them to the data stack, with their count on top, and calls
+* the routine itself, mostly in bank 2.
+*
+* Example, CALL HCHAR(row,column,character[,times]):
+*   NUMBER  COMMA_NUMBER  COMMA_NUMBER  MAY_END  COMMA_NUMBER  RUN
+*
+* After RUN, if there is a comma instead of ), the list goes on at the step
+* behind REPEAT or DRAW_MODE. Without one of those it is a SYNTAX ERROR.
+* The steps IF, COMMA_IF and IF_NEXT_BYTE take two more bytes: a token, and the
+* distance from that token byte to the step to go to if it is there.
+* Several subprograms can share one list, or the end of a longer one.
+*
+* To change what a subprogram accepts, change its list here. There is room for
+* 9 numbers.
+*
+* Routines:
+*   CALLARGS_TABLE
+*
+* The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
+* ======================================================================
+*
+* --- Steps. The value is twice the place in SUBPROGRAM_STEP_ROUTINES
+CALLARGS_STEP_RUN                EQU  >00                                ; run the routine; repeat if more arguments follow
+CALLARGS_STEP_NUMBER             EQU  >02                                ; a number
+CALLARGS_STEP_COMMA_NUMBER       EQU  >04                                ; comma and a number
+CALLARGS_STEP_MAY_END            EQU  >06                                ; if ) follows: enough, run the routine
+CALLARGS_STEP_DRAW_MODE          EQU  >08                                ; the drawing mode and a comma; repeat from the next step
+CALLARGS_STEP_SPRITE             EQU  >0A                                ; # and a sprite number
+CALLARGS_STEP_COMMA_SPRITE       EQU  >0C                                ; comma, # and a sprite number
+CALLARGS_STEP_REPEAT             EQU  >0E                                ; more arguments start again with the next step
+CALLARGS_STEP_COMMA_IF           EQU  >10                                ; comma, then as IF
+CALLARGS_STEP_STRING             EQU  >12                                ; a string
+CALLARGS_STEP_COMMA_STRING       EQU  >14                                ; comma and a string
+CALLARGS_STEP_NUMBER_RESULT      EQU  >16                                ; the routine gives a number back for a variable
+CALLARGS_STEP_STRING_RESULT      EQU  >18                                ; the routine gives a string back for a variable
+CALLARGS_STEP_ALL                EQU  >1A                                ; the word ALL, stored as sprite number >EC
+CALLARGS_STEP_IF                 EQU  >1C                                ; if the token is
+CALLARGS_STEP_IF_NEXT_BYTE       EQU  >1E                                ; if the byte behind the token is
+*
+* CALL CHARSET, CLEAR, 22, 23, 30
+CALLARGS_CHARSET
+       BYTE CALLARGS_STEP_RUN                        ;DDC8 run the routine; repeat if more arguments follow
+*
+* CALL DCOLOR
+CALLARGS_DCOLOR
+       BYTE CALLARGS_STEP_NUMBER                     ;DDC9 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDCA comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDCB run the routine; repeat if more arguments follow
+*
+* CALL CHAR
+CALLARGS_CHAR
+       BYTE CALLARGS_STEP_REPEAT                     ;DDCC more arguments start again with the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDCD a number
+       BYTE CALLARGS_STEP_COMMA_STRING               ;DDCE comma and a string
+       BYTE CALLARGS_STEP_RUN                        ;DDCF run the routine; repeat if more arguments follow
+*
+* CALL CHARPAT
+CALLARGS_CHARPAT
+       BYTE CALLARGS_STEP_REPEAT                     ;DDD0 more arguments start again with the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDD1 a number
+       BYTE CALLARGS_STEP_STRING_RESULT              ;DDD2 the routine gives a string back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DDD3 run the routine; repeat if more arguments follow
+*
+* CALL DRAWTO, POINT
+CALLARGS_DRAWTO
+       BYTE CALLARGS_STEP_DRAW_MODE                  ;DDD4 the drawing mode and a comma; repeat from the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDD5 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDD6 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDD7 run the routine; repeat if more arguments follow
+*
+* CALL FILL
+CALLARGS_FILL
+       BYTE CALLARGS_STEP_REPEAT                     ;DDD8 more arguments start again with the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDD9 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDDA comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDDB run the routine; repeat if more arguments follow
+*
+* CALL SCREEN
+CALLARGS_SCREEN
+       BYTE CALLARGS_STEP_NUMBER                     ;DDDC a number
+       BYTE CALLARGS_STEP_MAY_END                    ;DDDD if ) follows: enough, run the routine
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDDE comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDDF run the routine; repeat if more arguments follow
+*
+* CALL PATTERN
+CALLARGS_PATTERN
+       BYTE CALLARGS_STEP_REPEAT                     ;DDE0 more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DDE1 # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDE2 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDE3 run the routine; repeat if more arguments follow
+*
+* CALL CIRCLE
+CALLARGS_CIRCLE
+       BYTE CALLARGS_STEP_DRAW_MODE                  ;DDE4 the drawing mode and a comma; repeat from the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDE5 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDE6 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDE7 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDE8 run the routine; repeat if more arguments follow
+*
+* CALL POSITION
+CALLARGS_POSITION
+       BYTE CALLARGS_STEP_REPEAT                     ;DDE9 more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DDEA # and a sprite number
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DDEB the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DDEC the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DDED run the routine; repeat if more arguments follow
+*
+* CALL LOCATE, MOTION
+CALLARGS_LOCATE
+       BYTE CALLARGS_STEP_REPEAT                     ;DDEE more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DDEF # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDF0 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDF1 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDF2 run the routine; repeat if more arguments follow
+*
+* CALL MARGINS
+CALLARGS_MARGINS
+       BYTE CALLARGS_STEP_NUMBER                     ;DDF3 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDF4 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDF5 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDF6 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DDF7 run the routine; repeat if more arguments follow
+*
+* CALL WRITE
+CALLARGS_WRITE
+       BYTE CALLARGS_STEP_DRAW_MODE                  ;DDF8 the drawing mode and a comma; repeat from the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DDF9 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDFA comma and a number
+       BYTE CALLARGS_STEP_COMMA_STRING               ;DDFB comma and a string
+       BYTE CALLARGS_STEP_RUN                        ;DDFC run the routine; repeat if more arguments follow
+*
+* CALL HCHAR, VCHAR
+CALLARGS_HCHAR
+       BYTE CALLARGS_STEP_NUMBER                     ;DDFD a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDFE comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DDFF comma and a number
+       BYTE CALLARGS_STEP_MAY_END                    ;DE00 if ) follows: enough, run the routine
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE01 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DE02 run the routine; repeat if more arguments follow
+*
+* CALL DRAW
+CALLARGS_DRAW
+       BYTE CALLARGS_STEP_DRAW_MODE                  ;DE03 the drawing mode and a comma; repeat from the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DE04 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE05 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE06 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE07 comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DE08 run the routine; repeat if more arguments follow
+*
+* CALL RECTANGLE
+CALLARGS_RECTANGLE
+       BYTE CALLARGS_STEP_DRAW_MODE                  ;DE09 the drawing mode and a comma; repeat from the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DE0A a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE0B comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE0C comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE0D comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE0E comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE0F comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DE10 run the routine; repeat if more arguments follow
+*
+* CALL COINC
+CALLARGS_COINC
+       BYTE CALLARGS_STEP_IF                         ;DE11 if the token is ALL ...
+       BYTE >EC                                      ;DE12 ... token ALL
+       BYTE CALLARGS_COINC_BRANCH2-$+1               ;DE13 ... go on at CALLARGS_COINC_BRANCH2
+       BYTE CALLARGS_STEP_SPRITE                     ;DE14 # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_IF                   ;DE15 comma, then as IF # ...
+       BYTE >FD                                      ;DE16 ... token #
+       BYTE CALLARGS_COINC_BRANCH-$+1                ;DE17 ... go on at CALLARGS_COINC_BRANCH
+       BYTE CALLARGS_STEP_NUMBER                     ;DE18 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE19 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE1A comma and a number
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DE1B the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DE1C run the routine; repeat if more arguments follow
+*
+CALLARGS_COINC_BRANCH
+       BYTE CALLARGS_STEP_SPRITE                     ;DE1D # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE1E comma and a number
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DE1F the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DE20 run the routine; repeat if more arguments follow
+*
+CALLARGS_COINC_BRANCH2
+       BYTE CALLARGS_STEP_ALL                        ;DE21 the word ALL, stored as sprite number >EC
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DE22 the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DE23 run the routine; repeat if more arguments follow
+*
+* CALL COLOR
+CALLARGS_COLOR
+       BYTE CALLARGS_STEP_IF                         ;DE24 if the token is # ...
+       BYTE >FD                                      ;DE25 ... token #
+       BYTE CALLARGS_COLOR_BRANCH-$+1                ;DE26 ... go on at CALLARGS_COLOR_BRANCH
+       BYTE CALLARGS_STEP_REPEAT                     ;DE27 more arguments start again with the next step
+       BYTE CALLARGS_STEP_NUMBER                     ;DE28 a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE29 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE2A comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DE2B run the routine; repeat if more arguments follow
+*
+CALLARGS_COLOR_BRANCH
+       BYTE CALLARGS_STEP_REPEAT                     ;DE2C more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DE2D # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE2E comma and a number
+       BYTE CALLARGS_STEP_RUN                        ;DE2F run the routine; repeat if more arguments follow
+*
+* CALL DELSPRITE
+CALLARGS_DELSPRITE
+       BYTE CALLARGS_STEP_IF                         ;DE30 if the token is ALL ...
+       BYTE >EC                                      ;DE31 ... token ALL
+       BYTE CALLARGS_DELSPRITE_BRANCH-$+1            ;DE32 ... go on at CALLARGS_DELSPRITE_BRANCH
+       BYTE CALLARGS_STEP_REPEAT                     ;DE33 more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DE34 # and a sprite number
+       BYTE CALLARGS_STEP_RUN                        ;DE35 run the routine; repeat if more arguments follow
+*
+CALLARGS_DELSPRITE_BRANCH
+       BYTE CALLARGS_STEP_ALL                        ;DE36 the word ALL, stored as sprite number >EC
+       BYTE CALLARGS_STEP_RUN                        ;DE37 run the routine; repeat if more arguments follow
+*
+* CALL DISTANCE
+CALLARGS_DISTANCE
+       BYTE CALLARGS_STEP_SPRITE                     ;DE38 # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_IF                   ;DE39 comma, then as IF # ...
+       BYTE >FD                                      ;DE3A ... token #
+       BYTE CALLARGS_DISTANCE_BRANCH-$+1             ;DE3B ... go on at CALLARGS_DISTANCE_BRANCH
+*
+* CALL GCHAR
+CALLARGS_GCHAR
+       BYTE CALLARGS_STEP_NUMBER                     ;DE3C a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE3D comma and a number
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DE3E the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DE3F run the routine; repeat if more arguments follow
+*
+CALLARGS_DISTANCE_BRANCH
+       BYTE CALLARGS_STEP_SPRITE                     ;DE40 # and a sprite number
+       BYTE CALLARGS_STEP_NUMBER_RESULT              ;DE41 the routine gives a number back for a variable
+       BYTE CALLARGS_STEP_RUN                        ;DE42 run the routine; repeat if more arguments follow
+*
+* CALL SPRITE
+CALLARGS_SPRITE
+       BYTE CALLARGS_STEP_REPEAT                     ;DE43 more arguments start again with the next step
+       BYTE CALLARGS_STEP_SPRITE                     ;DE44 # and a sprite number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE45 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE46 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE47 comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE48 comma and a number
+       BYTE CALLARGS_STEP_MAY_END                    ;DE49 if ) follows: enough, run the routine
+       BYTE CALLARGS_STEP_IF_NEXT_BYTE               ;DE4A if the byte behind the token is # ...
+       BYTE >FD                                      ;DE4B ... token #
+       BYTE CALLARGS_SPRITE_BRANCH-$+1               ;DE4C ... go on at CALLARGS_SPRITE_BRANCH
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE4D comma and a number
+       BYTE CALLARGS_STEP_COMMA_NUMBER               ;DE4E comma and a number
+*
+CALLARGS_SPRITE_BRANCH
+       BYTE CALLARGS_STEP_RUN                        ;DE4F run the routine; repeat if more arguments follow
+*
+* CALL MAGNIFY, GRAPHICS
+CALLARGS_MAGNIFY
+       BYTE CALLARGS_STEP_NUMBER                     ;DE50 a number
+       BYTE CALLARGS_STEP_RUN                        ;DE51 run the routine; repeat if more arguments follow
+*
+* --- CALLARGS_TABLE
+* For each built-in subprogram, by the number in subname.a99: below 32 (>20) the list above,
+* from 32 the routine itself, which reads its own arguments
+CALLARGS_TABLE
+       DATA CALLARGS_DELSPRITE                       ;DE52 subprogram 0: DELSPRITE
+       DATA CALLARGS_DISTANCE                        ;DE54 subprogram 1: DISTANCE
+       DATA CALLARGS_DRAWTO                          ;DE56 subprogram 2: DRAWTO
+       DATA CALLARGS_FILL                            ;DE58 subprogram 3: FILL
+       DATA CALLARGS_GCHAR                           ;DE5A subprogram 4: GCHAR
+       DATA CALLARGS_HCHAR                           ;DE5C subprogram 5: HCHAR
+       DATA CALLARGS_LOCATE                          ;DE5E subprogram 6: LOCATE
+       DATA CALLARGS_MAGNIFY                         ;DE60 subprogram 7: MAGNIFY
+       DATA CALLARGS_LOCATE                          ;DE62 subprogram 8: MOTION
+       DATA CALLARGS_PATTERN                         ;DE64 subprogram 9: PATTERN
+       DATA CALLARGS_RECTANGLE                       ;DE66 subprogram 10: RECTANGLE
+       DATA CALLARGS_DRAWTO                          ;DE68 subprogram 11: POINT
+       DATA CALLARGS_SCREEN                          ;DE6A subprogram 12: SCREEN
+       DATA CALLARGS_SPRITE                          ;DE6C subprogram 13: SPRITE
+       DATA CALLARGS_HCHAR                           ;DE6E subprogram 14: VCHAR
+       DATA CALLARGS_CHAR                            ;DE70 subprogram 15: CHAR
+       DATA CALLARGS_CHARPAT                         ;DE72 subprogram 16: CHARPAT
+       DATA CALLARGS_CHARSET                         ;DE74 subprogram 17: CHARSET
+       DATA CALLARGS_CHARSET                         ;DE76 subprogram 18: CLEAR
+       DATA CALLARGS_COINC                           ;DE78 subprogram 19: COINC
+       DATA CALLARGS_COLOR                           ;DE7A subprogram 20: COLOR
+       DATA CALLARGS_DCOLOR                          ;DE7C subprogram 21: DCOLOR
+       DATA CALLARGS_CHARSET                         ;DE7E subprogram 22: -
+       DATA CALLARGS_CHARSET                         ;DE80 subprogram 23: -
+       DATA CALLARGS_MAGNIFY                         ;DE82 subprogram 24: GRAPHICS
+       DATA CALLARGS_CIRCLE                          ;DE84 subprogram 25: CIRCLE
+       DATA CALLARGS_DRAW                            ;DE86 subprogram 26: DRAW
+       DATA CALLARGS_MARGINS                         ;DE88 subprogram 27: MARGINS
+       DATA CALLARGS_WRITE                           ;DE8A subprogram 28: WRITE
+       DATA CALLARGS_POSITION                        ;DE8C subprogram 29: POSITION
+       DATA CALLARGS_CHARSET                         ;DE8E subprogram 30: -
+       DATA >0000                                    ;DE90 subprogram 31: not used
+       DATA SPEECHCALL_CALL_SPGET                    ;DE92 subprogram 32: SPGET
+       DATA SPEECHCALL_CALL_SAY                      ;DE94 subprogram 33: SAY
+       DATA PEEKLOAD_CALL_PEEKV                      ;DE96 subprogram 34: PEEKV
+       DATA PEEKLOAD_CALL_POKEV                      ;DE98 subprogram 35: POKEV
+       DATA PEEKLOAD_CALL_PEEK                       ;DE9A subprogram 36: PEEK
+       DATA PEEKLOAD_CALL_LOAD                       ;DE9C subprogram 37: LOAD
+       DATA LINKLOAD_CALL_LINK                       ;DE9E subprogram 38: LINK
+       DATA MISCFN_CALL_INIT                         ;DEA0 subprogram 39: INIT
+       DATA PEEKLOAD_CALL_ERR                        ;DEA2 subprogram 40: ERR
+       DATA SYSCALL_CALL_SOUND                       ;DEA4 subprogram 41: SOUND
+       DATA MISCFN_CALL_VERSION                      ;DEA6 subprogram 42: VERSION
+       DATA SYSCALL_CALL_KEY                         ;DEA8 subprogram 43: KEY
+       DATA SYSCALL_CALL_JOYST                       ;DEAA subprogram 44: JOYST

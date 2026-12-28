@@ -3,37 +3,49 @@
 * Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >3FCE
 *
 * Turns the console device ROM off and the Myarc card ROM on, then jumps
-* into the card ROM.
+* into the card ROM. The card ROM selects bank 0 and jumps on through
+* SYSDATA_CARD_ROM_TABLE, so each function ends up in cartridge RAM.
+* Call these with BANKCALL_TO_BANK_1.
 *
 * Routines:
+*   CARDROM_BEEP
+*   CARDROM_HONK
+*   CARDROM_SCAN_KEYBOARD
 *   CARDROM_ENTER
+*   CARDROM_FREE_SPACE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
+* --- CARDROM_BEEP
+* The tone used when input is requested
+CARDROM_BEEP
+       CLR  R11                                      ; card ROM function 0
+       JMP  CARDROM_ENTER                            ; go to the card ROM
+*
+* --- CARDROM_HONK
+* The low tone used for errors
+CARDROM_HONK
+       LI   R11,>0002                                ; card ROM function 1, times 2
+       JMP  CARDROM_ENTER                            ; go to the card ROM
+*
+* --- CARDROM_SCAN_KEYBOARD
+* Scan the keyboard through the console ROM
+CARDROM_SCAN_KEYBOARD
+       LI   R11,>0004                                ; card ROM function 2, times 2
+*
 * --- CARDROM_ENTER
-* Used for: call index >01, call index >02, call index >00
-* Called from 13 places
+* R11 = function number times 2
 CARDROM_ENTER
-       MOV  R12,R11                                  ;3FCE copy R12 to R11
        LI   R12,>1F00                                ;3FD0 R12 = >1F00
        SBZ  0                                        ;3FD4 turn CRU bit 0 off
        MOV  @CARD_CRU_BASE,R12                       ;3FD6 copy CARD_CRU_BASE to R12
        SBO  -1                                       ;3FDA turn CRU bit -1 on
        B    @>4010                                   ;3FDC go to >4010
-       DATA >FFFF                                    ;3FE0 constant, bytes 255 and 255
-       DATA >FFFF                                    ;3FE2 constant, bytes 255 and 255
-       DATA >0000                                    ;3FE4 constant 0
-       DATA >0000                                    ;3FE6 constant 0
-       DATA >FFFF                                    ;3FE8 constant, bytes 255 and 255
-       DATA >FFFF                                    ;3FEA constant, bytes 255 and 255
-       DATA >0000                                    ;3FEC constant 0
-       DATA >0000                                    ;3FEE constant 0
-       DATA >0000                                    ;3FF0 constant 0
-       DATA >0000                                    ;3FF2 constant 0
-       DATA >FFFF                                    ;3FF4 constant, bytes 255 and 255
-       DATA >FFFF                                    ;3FF6 constant, bytes 255 and 255
-       DATA >0000                                    ;3FF8 constant 0
-       DATA >0000                                    ;3FFA constant 0
-       DATA >FFFF                                    ;3FFC constant, bytes 255 and 255
-       DATA >FFFF                                    ;3FFE constant, bytes 255 and 255
+*
+* --- CARDROM_FREE_SPACE
+* Unused bytes up to the end of the bank
+CARDROM_FREE_SPACE
+       BSS  >3FFE-$                                  ; free space
+       DATA >0000                                    ; last word of the bank; keeps the file at full length

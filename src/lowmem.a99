@@ -10,10 +10,10 @@
 *   LOWMEM_LOW_MEMORY_DATA
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LOWMEM_LOAD_LOW_MEMORY
-* Used for: call index >1A
 * Called from 2 places
 LOWMEM_LOAD_LOW_MEMORY
        LI   R0,LOWMEM_LOW_MEMORY_DATA                ;6B98 R0 = address of LOWMEM_LOW_MEMORY_DATA

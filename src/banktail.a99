@@ -7,8 +7,10 @@
 *
 * Routines:
 *   BANKTAIL_COUNT_INPUT_VARIABLES
+*   BANKTAIL_FREE_SPACE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- BANKTAIL_COUNT_INPUT_VARIABLES
@@ -26,12 +28,11 @@ BANKTAIL_COUNT_INPUT_VARIABLES_LOOP
 BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2
        MOVB R8,R8                                    ;FFBE test byte R8 against zero
        JEQ  INPUTITEM_READ_ITEM_LOOP2                ;FFC0 if equal (or zero), go to INPUTITEM_READ_ITEM_LOOP2
-       CB   R8,@MATHDATA_DATA_FE34                   ;FFC2 compare byte R8 with MATHDATA_DATA_FE34 [>82 ::]
+       CB   R8,@TOKENS_NEXT_STATEMENT_2              ;FFC2 is the token :: ?
        JEQ  INPUTITEM_READ_ITEM_LOOP2                ;FFC6 if equal (or zero), go to INPUTITEM_READ_ITEM_LOOP2
-       CB   R8,@MATHDATA_DATA_FE34+1                 ;FFC8 compare byte R8 with MATHDATA_DATA_FE34+1 [>B3 ,]
+       CB   R8,@TOKENS_COMMA_3                       ;FFC8 is the token , ?
        JEQ  BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT ;FFCC if equal (or zero), go to BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT
-       LI   R0,>0303                                 ;FFCE error number: SYNTAX ERROR
-       BL   @ERROR_REPORT                            ;FFD2 call ERROR_REPORT
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR
 BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;FFD6 call TOKEN_FETCH_NEXT
        MOVB @PAD_SCREEN_OUTPUT+1,R11                 ;FFDA copy byte PAD_SCREEN_OUTPUT+1 to R11
@@ -42,12 +43,11 @@ BANKTAIL_COUNT_INPUT_VARIABLES_FFE6
        MOVB R8,R8                                    ;FFE6 test byte R8 against zero
        JGT  BANKTAIL_COUNT_INPUT_VARIABLES_LOOP      ;FFE8 if greater, signed, go to BANKTAIL_COUNT_INPUT_VARIABLES_LOOP
        JMP  BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2     ;FFEA go to BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2
-       DATA >FFFF                                    ;FFEC constant, bytes 255 and 255
-       DATA >FFFF                                    ;FFEE constant, bytes 255 and 255
-       DATA >FFFF                                    ;FFF0 constant, bytes 255 and 255
-       DATA >FFFF                                    ;FFF2 constant, bytes 255 and 255
-       DATA >0000                                    ;FFF4 constant 0
-       DATA >0000                                    ;FFF6 constant 0
+*
+* --- BANKTAIL_FREE_SPACE
+* Unused bytes. New bank 3 code can use them; the last words must stay at >FFF8.
+BANKTAIL_FREE_SPACE
+       BSS  >FFF8-$                                  ; free space
        DATA >0460                                    ;FFF8 constant, bytes 4 and 96
        DATA >58FA                                    ;FFFA constant, bytes 88 and 250
        DATA >5026                                    ;FFFC constant, bytes 80 and 38

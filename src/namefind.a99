@@ -3,9 +3,19 @@
 * Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >2300
 *
 * Walks a linked list from its start and compares each stored name with
-* the name in FAC. Each entry holds a value pointer, a link to the next
-* entry, a length byte and the name. The search is linear, so names far
-* down the list take longer to find.
+* the name in FAC. Each entry holds a word of type bits, a link to the next
+* entry, a length byte and the name. Length and first letter are compared
+* together as one word, so most entries are passed over in four
+* instructions. A variable that is found is moved to the second place of the
+* list, so names in use are found quickly, however many there are.
+*
+* THE FIRST ENTRY MUST STAY FIRST: subprograms keep the address of their first
+* variable, and MEMINIT_CLEAR_VARIABLES starts clearing memory there. The scan
+* before RUN adds new entries at the end, which it looks up each time.
+*
+* In:  FAC = length byte and name. R12 = CRU address of the memory card.
+* Out: R0 = 0 if found, >FFFF if not. When found, FAC = type bits, FAC+4 =
+*      address of the entry, FAC+2 and FAC+6 = 0. R1 and R3-R7 change.
 *
 * Routines:
 *   NAMEFIND_SUBPROGRAM
@@ -14,64 +24,88 @@
 *   NAMEFIND_CHECK_ENTRY
 *   NAMEFIND_NEXT_ENTRY
 *   NAMEFIND_NOT_FOUND
+*   NAMEFIND_FOUND
 *
-* The number after each ; is the address in the original 2.12 program.
+* All of this was added after 2.12.
 * ======================================================================
 *
 * --- NAMEFIND_SUBPROGRAM
-* Used for: call index >04
-* Called from 1 place
+* Called from 1 place, through BANKCALL_TO_BANK_1
 NAMEFIND_SUBPROGRAM
-       LI   R4,PAD_SUBPROGRAM_LIST                   ;2300 R4 = address of PAD_SUBPROGRAM_LIST
-       JMP  NAMEFIND_SEARCH_LIST                     ;2304 go to NAMEFIND_SEARCH_LIST
+       DECT R10                                      ; make room on the return stack
+       MOV  R11,*R10                                 ; save the return address
+       LI   R5,BANKRETURN_TO_BANK_3                  ; R5 = where to go when done
+       LI   R4,PAD_SUBPROGRAM_LIST                   ; R4 = address of the subprogram list
+       JMP  NAMEFIND_SEARCH_LIST                     ; search it
 *
 * --- NAMEFIND_VARIABLE
-* Used for: call index >07
-* Called from 2 places
+* Entered only from PROGREAD_FIND_VARIABLE, which has selected bank 1. Goes
+* back through cartridge RAM, so R11 stays the address of the caller in bank 3.
 NAMEFIND_VARIABLE
-       LI   R4,PAD_VARIABLE_LIST                     ;2306 R4 = address of PAD_VARIABLE_LIST
+       LI   R5,PROGREAD_SELECT_BANK_3                ; R5 = where to go when done
+       LI   R4,PAD_VARIABLE_LIST                     ; R4 = address of the variable list
 *
 * --- NAMEFIND_SEARCH_LIST
 NAMEFIND_SEARCH_LIST
-       DECT R10                                      ;230A make room on the return stack
-       MOV  R11,*R10                                 ;230C save the return address
-       MOV  *R4,R4                                   ;230E copy the value at R4 to R4
-       JEQ  NAMEFIND_NOT_FOUND                       ;2310 if equal (or zero), go to NAMEFIND_NOT_FOUND
+       MOV  @PAD_FAC,R1                              ; R1 = length and first letter of the wanted name
+       MOV  *R4,R4                                   ; R4 = first entry
+       JEQ  NAMEFIND_NOT_FOUND                       ; if there is none, the list is empty
+       MOV  R4,R6                                    ; R6 = entry before R4; for the first one, itself
 *
 * --- NAMEFIND_CHECK_ENTRY
+* Two entries are checked in each round, R4 and then R6, so that the other
+* register always has the entry before.
 NAMEFIND_CHECK_ENTRY
-       LI   R3,PAD_FAC                               ;2312 R3 = address of PAD_FAC
-       MOV  R4,R7                                    ;2316 copy R4 to R7
-       MOV  *R4+,R5                                  ;2318 copy the value at R4 (then step R4) to R5
-       MOV  *R4+,R6                                  ;231A copy the value at R4 (then step R4) to R6
-       MOVB *R4+,R0                                  ;231C copy the byte at R4 (then step R4) to R0
-       SRL  R0,8                                     ;231E shift R0 right by 8 bits
-       JEQ  NAMEFIND_NEXT_ENTRY                      ;2320 if equal (or zero), go to NAMEFIND_NEXT_ENTRY
-       MOVB *R3+,R2                                  ;2322 copy the byte at R3 (then step R3) to R2
-       SRL  R2,8                                     ;2324 shift R2 right by 8 bits
-       JEQ  NAMEFIND_NEXT_ENTRY                      ;2326 if equal (or zero), go to NAMEFIND_NEXT_ENTRY
-       C    R0,R2                                    ;2328 compare R0 with R2
-       JNE  NAMEFIND_NEXT_ENTRY                      ;232A if not equal (or not zero), go to NAMEFIND_NEXT_ENTRY
-NAMEFIND_COMPARE_NAME_LOOP
-       CB   *R4+,*R3+                                ;232C compare the byte at R4 (then step R4) with the value at R3 (then step R3)
-       JNE  NAMEFIND_NEXT_ENTRY                      ;232E if not equal (or not zero), go to NAMEFIND_NEXT_ENTRY
-       DEC  R0                                       ;2330 subtract 1 from R0
-       JNE  NAMEFIND_COMPARE_NAME_LOOP               ;2332 if not equal (or not zero), go to NAMEFIND_COMPARE_NAME_LOOP
-       LI   R0,PAD_FAC                               ;2334 R0 = address of PAD_FAC
-       MOV  R5,*R0+                                  ;2338 copy R5 to the value at R0 (then step R0)
-       CLR  *R0+                                     ;233A the value at R0 (then step R0) = 0
-       MOV  R7,*R0+                                  ;233C copy R7 to the value at R0 (then step R0)
-       CLR  *R0                                      ;233E the value at R0 = 0
-       CLR  R0                                       ;2340 R0 = 0
-NAMEFIND_RETURN
-       B    @BANKRETURN_TO_BANK_3                    ;2342 go to BANKRETURN_TO_BANK_3
+       C    @>0004(R4),R1                            ; compare length and first letter in one go
+       JEQ  NAMEFIND_COMPARE_REST                    ; if they match, compare the rest of the name
 *
 * --- NAMEFIND_NEXT_ENTRY
 NAMEFIND_NEXT_ENTRY
-       MOV  R6,R4                                    ;2346 copy R6 to R4
-       JNE  NAMEFIND_CHECK_ENTRY                     ;2348 if not equal (or not zero), go to NAMEFIND_CHECK_ENTRY
+       MOV  @>0002(R4),R6                            ; R6 = next entry
+       JEQ  NAMEFIND_NOT_FOUND                       ; if there is none, stop
+       C    @>0004(R6),R1                            ; compare length and first letter
+       JEQ  NAMEFIND_EXCHANGE                        ; if they match, compare the rest of the name
+       MOV  @>0002(R6),R4                            ; R4 = next entry
+       JNE  NAMEFIND_CHECK_ENTRY                     ; if there is one, check it
 *
 * --- NAMEFIND_NOT_FOUND
 NAMEFIND_NOT_FOUND
-       SETO R0                                       ;234A R0 = >FFFF (all bits on)
-       JMP  NAMEFIND_RETURN                          ;234C go to NAMEFIND_RETURN
+       SETO R0                                       ; R0 = >FFFF: not found
+       B    *R5                                      ; go back
+NAMEFIND_EXCHANGE
+       MOV  R6,R0                                    ; exchange R4 and R6:
+       MOV  R4,R6                                    ; R6 = the entry before
+       MOV  R0,R4                                    ; R4 = the entry that matches
+NAMEFIND_COMPARE_REST
+       MOV  R1,R0                                    ; get the length
+       SRL  R0,8                                     ; as a number in R0
+       JEQ  NAMEFIND_NEXT_ENTRY                      ; an empty name never matches
+       DEC  R0                                       ; the first letter is already compared
+       JEQ  NAMEFIND_FOUND                           ; if that was the whole name, it is found
+       MOV  R4,R7                                    ; R7 = start of the entry
+       AI   R7,>0006                                 ; R7 = second letter of the stored name
+       LI   R3,PAD_FAC+2                             ; R3 = second letter of the wanted name
+NAMEFIND_COMPARE_NAME_LOOP
+       CB   *R7+,*R3+                                ; compare one letter
+       JNE  NAMEFIND_NEXT_ENTRY                      ; if it differs, try the next entry
+       DEC  R0                                       ; one letter less to compare
+       JNE  NAMEFIND_COMPARE_NAME_LOOP               ; if there are more, compare the next letter
+*
+* --- NAMEFIND_FOUND
+* R0 is 0 here, R4 = the entry, R6 = the one before it. Move a variable to the
+* second place, unless it is there or in the first place already.
+NAMEFIND_FOUND
+       CI   R5,PROGREAD_SELECT_BANK_3                ; is this a variable?
+       JNE  NAMEFIND_RETURN_ENTRY                    ; subprograms stay where they are
+       MOV  @PAD_VARIABLE_LIST,R3                    ; R3 = first entry
+       C    R3,R6                                    ; is the found one the first or the second?
+       JEQ  NAMEFIND_RETURN_ENTRY                    ; if so, leave it there
+       MOV  @>0002(R4),@>0002(R6)                    ; take it out: the one before points to the next one
+       MOV  @>0002(R3),@>0002(R4)                    ; it points to the old second entry
+       MOV  R4,@>0002(R3)                            ; and the first entry points to it
+NAMEFIND_RETURN_ENTRY
+       MOV  *R4,@PAD_FAC                             ; FAC = type bits of the entry
+       MOV  R0,@PAD_FAC+2                            ; FAC+2 = 0
+       MOV  R4,@PAD_FAC+4                            ; FAC+4 = address of the entry
+       MOV  R0,@PAD_FAC+6                            ; FAC+6 = 0
+       B    *R5                                      ; go back with R0 = 0

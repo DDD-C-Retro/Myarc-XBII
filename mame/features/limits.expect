@@ -1,0 +1,125 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 DEFINT I
+  >110 N=0::FOR I=32760 TO 327
+  67::N=N+1::NEXT I::PRINT N;I
+
+  >120 N=0::FOR I=-32760 TO -3
+  2768 STEP -1::N=N+1::NEXT I:
+  :PRINT N;I
+  >130 N=0::FOR I=1 TO 30000 S
+  TEP 20000::N=N+1::NEXT I::PR
+  INT N;I
+  >RUN
+   8  32767
+   9 -32768
+   2  20001
+
+  * READY *
+  >_
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 N=0
+  >110 N=N+1::GOSUB 110
+  >RUN
+
+  STACK OVERFLOW IN 110
+
+  >
+== PRINT N
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 N=0
+  >110 N=N+1::GOSUB 110
+  >RUN
+
+  STACK OVERFLOW IN 110
+
+  >PRINT N
+   308
+
+  >

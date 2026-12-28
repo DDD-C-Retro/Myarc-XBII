@@ -16,6 +16,7 @@
 *   EDITOR_SHOW_LINE_ERROR
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- EDITOR_ENTER_LINE
@@ -43,9 +44,7 @@ EDITOR_ENTER_LINE_LOOP
 EDITOR_ENTER_LINE_C2C2
        MOV  @PAD_LINE_COUNT,R0                       ;C2C2 copy PAD_LINE_COUNT to R0
        JEQ  EDITOR_ENTER_LINE_ERR_NO_PROGRAM_PRESENT ;C2C6 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_NO_PROGRAM_PRESENT
-       BL   @BANKCALL_INDEXED                        ;C2C8 call BANKCALL_INDEXED
-       DATA >1705                                    ;C2CC inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;C2CE copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND     ;C2D2 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND
 EDITOR_ENTER_LINE_LOOP2
        BL   @EDITOR_SHOW_LINE                        ;C2D4 call EDITOR_SHOW_LINE
@@ -93,9 +92,7 @@ EDITOR_EDIT_COMMAND
        BL   @INTTEXT_FROM_DIGITS                     ;C33C call INTTEXT_FROM_DIGITS
        MOV  @PAD_LINE_COUNT,R0                       ;C340 copy PAD_LINE_COUNT to R0
        JEQ  EDITOR_EDIT_COMMAND_C380                 ;C344 if equal (or zero), go to EDITOR_EDIT_COMMAND_C380
-       BL   @BANKCALL_INDEXED                        ;C346 call BANKCALL_INDEXED
-       DATA >1705                                    ;C34A inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;C34C copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND     ;C350 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND
 EDITOR_EDIT_COMMAND_LOOP
        BL   @EDITOR_SHOW_LINE                        ;C352 call EDITOR_SHOW_LINE
@@ -108,8 +105,7 @@ EDITOR_EDIT_COMMAND_C35E
        JEQ  EDITOR_EDIT_COMMAND_C378                 ;C362 if equal (or zero), go to EDITOR_EDIT_COMMAND_C378
        MOV  @PAD_LINE_TABLE_START,R0                 ;C364 copy PAD_LINE_TABLE_START to R0
        MOV  R0,@PAD_LINE_PTR                         ;C368 copy R0 to PAD_LINE_PTR
-       BL   @BANKCALL_INDEXED                        ;C36C call BANKCALL_INDEXED
-       DATA >1024                                    ;C370 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C36C R1 = word at R0 in bank 0
        MOV  R1,@PAD_FAC                              ;C372 copy R1 to PAD_FAC
        JMP  EDITOR_EDIT_COMMAND_LOOP                 ;C376 go to EDITOR_EDIT_COMMAND_LOOP
 EDITOR_EDIT_COMMAND_C378
@@ -125,12 +121,10 @@ EDITOR_SHOW_LINE
        DECT R10                                      ;C386 make room on the return stack
        MOV  R11,*R10                                 ;C388 save the return address
        CLR  @PAD_FILE_ENTRY                          ;C38A PAD_FILE_ENTRY = 0
-       BL   @BANKCALL_INDEXED                        ;C38E call BANKCALL_INDEXED
-       DATA >110C                                    ;C392 inline: call LISTLINE_EXPAND_LINE in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;C38E call the routine named next, in bank 1
+       DATA LISTLINE_EXPAND_LINE                     ;C392 inline: routine to call
        LI   R0,CARTVARS_ARGUMENTS                    ;C394 R0 = address of CARTVARS_ARGUMENTS
-       DECT R9                                       ;C398 make room on the data stack
-       MOV  R0,*R9                                   ;C39A push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_TEXT                   ;C39C call SCREENTEXT_PRINT_TEXT
+       BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0
        BL   @EDITOR_GET_NUMBER_WIDTH                 ;C3A0 call EDITOR_GET_NUMBER_WIDTH
        JMP  EDITOR_PREPARE_RETURN                    ;C3A4 go to EDITOR_PREPARE_RETURN
 *
@@ -177,8 +171,7 @@ EDITOR_GET_NUMBER_WIDTH
        MOV  @PAD_CURSOR,@CARTVARS_NUMBER_WIDTH       ;C3F6 copy PAD_CURSOR to CARTVARS_NUMBER_WIDTH
 EDITOR_GET_NUMBER_WIDTH_LOOP
        MOV  @PAD_CURSOR,R0                           ;C3FC copy PAD_CURSOR to R0
-       BL   @BANKCALL_INDEXED                        ;C400 call BANKCALL_INDEXED
-       DATA >1613                                    ;C404 inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;C400 call VDP_READ_BYTE
        CB   R1,@SYSDATA_SCREEN_BLANK+1               ;C406 compare byte R1 with SYSDATA_SCREEN_BLANK+1
        JEQ  EDITOR_GET_NUMBER_WIDTH_STEP_CURSOR      ;C40A if equal (or zero), go to EDITOR_GET_NUMBER_WIDTH_STEP_CURSOR
        INC  @PAD_CURSOR                              ;C40C add 1 to PAD_CURSOR

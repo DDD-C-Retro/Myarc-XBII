@@ -17,13 +17,14 @@
 *   LINPUT_SWAP_VALUE_STACK
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LINPUT_LINPUT_STATEMENT
 * Used for: statement LINPUT
 LINPUT_LINPUT_STATEMENT
        BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;2ECE call DISPLAYOPT_SET_SCREEN_OUTPUT
-       CB   R8,@FILEIO_DATA_2164                     ;2ED2 compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       CB   R8,@TOKENS_FILE_NUMBER                   ;2ED2 is the token # ?
        JNE  LINPUT_LINPUT_STATEMENT_CALL_PRINT_PROMPT ;2ED6 if not equal (or not zero), go to LINPUT_LINPUT_STATEMENT_CALL_PRINT_PROMPT
        BL   @FILEIO_READ_FILE_NUMBER                 ;2ED8 call FILEIO_READ_FILE_NUMBER
        ABS  @PAD_FAC                                 ;2EDC make PAD_FAC positive
@@ -65,10 +66,9 @@ LINPUT_LINPUT_STATEMENT_GET_PAB_RECORD_LENGTH
 LINPUT_LINPUT_STATEMENT_CALL_READ_KEYBOARD_LINE
        BL   @LINPUT_READ_KEYBOARD_LINE               ;2F4C call LINPUT_READ_KEYBOARD_LINE
        BL   @SCREENTEXT_READ_WHOLE_LINE              ;2F50 call SCREENTEXT_READ_WHOLE_LINE
-       BL   @BANKCALL_INDEXED                        ;2F54 call BANKCALL_INDEXED
-       DATA >1611                                    ;2F58 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;2F54 call VDP_SCROLL_SCREEN
        BL   @LINPUT_MAKE_STRING_FROM_LINE            ;2F5A call LINPUT_MAKE_STRING_FROM_LINE
-       B    @PARSE_EXPRESSION_GET_CHAT               ;2F5E go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;2F5E go to PARSE_EXPRESSION_CONTINUE
 *
 * --- LINPUT_MAKE_STRING_FROM_LINE
 * Make a string of the line that was typed
@@ -89,8 +89,7 @@ LINPUT_MAKE_STRING_VALUE
        MOV  @PAD_STRING_PTR,R1                       ;2F82 copy PAD_STRING_PTR to R1
        MOV  @PAD_FAC+6,R2                            ;2F86 copy PAD_FAC+6 to R2
        JEQ  LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN     ;2F8A if equal (or zero), go to LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN
-       BL   @BANKCALL_INDEXED                        ;2F8C call BANKCALL_INDEXED
-       DATA >1223                                    ;2F90 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2F8C copy R2 bytes from R0 to R1 with bank 2 selected
 LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN
        BL   @VARIABLE_ASSIGN                         ;2F92 call VARIABLE_ASSIGN
        JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;2F96 go to LINPUT_READ_FILE_NUMBER_RETURN
@@ -118,12 +117,12 @@ LINPUT_READ_FILE_NUMBER_RETURN
 *
 * --- LINPUT_CALL_FILE_ROUTINE
 * Call file routine R0 and report an error if there is one
-* Called from 11 places
+* Called from 9 places
 LINPUT_CALL_FILE_ROUTINE
        DECT R10                                      ;2FC0 make room on the return stack
        MOV  R11,*R10                                 ;2FC2 save the return address
-       BL   @BANKCALL_INDEXED                        ;2FC4 call BANKCALL_INDEXED
-       DATA >1203                                    ;2FC8 inline: call FILE_OPERATION in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;2FC4 call the routine named next, in bank 2
+       DATA FILE_OPERATION                           ;2FC8 inline: routine to call
        MOV  R0,R0                                    ;2FCA test R0 against zero
        JNE  LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR     ;2FCC if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR
        JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;2FCE go to LINPUT_READ_FILE_NUMBER_RETURN
@@ -146,7 +145,7 @@ LINPUT_PRINT_PROMPT
 LINPUT_PRINT_PROMPT_LOOP
        BL   @LINPUT_SKIP_TOKEN                       ;2FEE call LINPUT_SKIP_TOKEN
        JEQ  LINPUT_PRINT_PROMPT_SET_PROGRAM_PTR      ;2FF2 if equal (or zero), go to LINPUT_PRINT_PROMPT_SET_PROGRAM_PTR
-       CB   R8,@PRINT_DATA_23AE                      ;2FF4 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       CB   R8,@TOKENS_COLON                         ;2FF4 is the token : ?
        JNE  LINPUT_PRINT_PROMPT_LOOP                 ;2FF8 if not equal (or not zero), go to LINPUT_PRINT_PROMPT_LOOP
        MOV  @CARTVARS_PROMPT_START,@PAD_PROGRAM_PTR  ;2FFA copy CARTVARS_PROMPT_START to PAD_PROGRAM_PTR
        BL   @TOKEN_FETCH_NEXT                        ;3000 call TOKEN_FETCH_NEXT
@@ -185,8 +184,8 @@ LINPUT_PRINT_QUESTION_MARK
 LINPUT_READ_KEYBOARD_LINE
        DECT R10                                      ;304A make room on the return stack
        MOV  R11,*R10                                 ;304C save the return address
-       BL   @BANKCALL_INDEXED                        ;304E call BANKCALL_INDEXED
-       DATA >1100                                    ;3052 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;304E call the routine named next, in bank 1
+       DATA CARDROM_BEEP                             ;3052 inline: sound the input tone (card ROM function 0)
        MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_6082       ;3054 copy PAD_PROGRAM_PTR to SYSDATA_VAR_6082
        MOV  @PAD_STATEMENT_PTR,@PAD_PROGRAM_PTR      ;305A copy PAD_STATEMENT_PTR to PAD_PROGRAM_PTR
        BL   @LINPUT_SWAP_VALUE_STACK                 ;3060 call LINPUT_SWAP_VALUE_STACK
@@ -205,9 +204,9 @@ LINPUT_SKIP_TOKEN
        MOV  R11,*R10                                 ;307A save the return address
        BL   @VALUE_TEST_STATEMENT_END                ;307C call VALUE_TEST_STATEMENT_END
        JEQ  LINPUT_SKIP_TOKEN_30AC                   ;3080 if equal (or zero), go to LINPUT_SKIP_TOKEN_30AC
-       CB   R8,@FILEIO_DATA_22D4+1                   ;3082 compare byte R8 with FILEIO_DATA_22D4+1 [>C7]
+       CB   R8,@TOKENS_QUOTED_TEXT_2                 ;3082 is the token a text in quotation marks ?
        JEQ  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT        ;3086 if equal (or zero), go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT
-       CB   R8,@FILEIO_DATA_2164                     ;3088 compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       CB   R8,@TOKENS_FILE_NUMBER                   ;3088 is the token # ?
        JNE  LINPUT_SKIP_TOKEN_309C                   ;308C if not equal (or not zero), go to LINPUT_SKIP_TOKEN_309C
 LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;308E call TOKEN_FETCH_NEXT
@@ -216,7 +215,7 @@ LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT
        A    R6,@PAD_PROGRAM_PTR                      ;3096 add R6 to PAD_PROGRAM_PTR
        JMP  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2       ;309A go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2
 LINPUT_SKIP_TOKEN_309C
-       CB   R8,@FILEIO_DATA_2206+1                   ;309C compare byte R8 with FILEIO_DATA_2206+1 [>C9]
+       CB   R8,@TOKENS_LINE_NUMBER_2                 ;309C is the token a line number ?
        JNE  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2       ;30A0 if not equal (or not zero), go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2
        INCT @PAD_PROGRAM_PTR                         ;30A2 add 2 to PAD_PROGRAM_PTR
 LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2

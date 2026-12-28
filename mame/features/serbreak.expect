@@ -1,0 +1,206 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+  ERR 130  1  110
+  NEXT
+
+  * READY *
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >_
+== RUN
+
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+== OLD "RS232.BA=9600"
+  >
+  >
+  >
+  >
+  >OLD "RS232.BA=9600"
+  I/O ERROR 56
+
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >_
+== LIST
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >LIST
+  100 OPEN #1: "RS232.BA=9600.
+  DA=8.PA=N" :: LINPUT #1: A$
+  110 PRINT "NOT HERE"
+  120 PRINT "NEXT" :: CLOSE #1
+
+  890 END
+  900 FOR I=1 TO 300 :: NEXT I
+   :: CALL ERR(E,F,G,L) :: PRI
+  NT "ERR";E;F;L :: ON ERROR 9
+  00 :: RETURN NEXT
+  >_
+== RUN "RS232.BA=9600"
+   :: CALL ERR(E,F,G,L) :: PRI
+  NT "ERR";E;F;L :: ON ERROR 9
+  00 :: RETURN NEXT
+  >RUN "RS232.BA=9600"
+
+  I/O ERROR 56
+
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >_
+== RUN
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >100 PRINT "ALIVE"
+  >RUN
+  ALIVE
+  NOT HERE
+  NEXT
+
+  FILE ERROR IN 120
+
+  >_
+== OLD "DSK3.X"
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >
+  >100 PRINT "ALIVE"
+  >RUN
+  ALIVE
+  NOT HERE
+  NEXT
+
+  FILE ERROR IN 120
+
+  >OLD "DSK3.X"
+  I/O ERROR 56
+
+  >_
+RS232/1
+\x16\x16
+RS232/2
+
+PIO
+\x00

@@ -1,47 +1,73 @@
 * ======================================================================
 * Module BANKCALL - Call a routine in any memory bank
-* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6200
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank
 *
-* BANKCALL_INDEXED reads the word after the call: the low digit of its
-* high byte is the bank, and its low byte is an index into
-* SYSDATA_CALL_TABLE. This is used all over the interpreter and is the
-* largest single cost in ordinary statements.
+* How to call a routine that lives in another bank:
+*        BL   @BANKCALL_TO_BANK_1        use _0, _1 or _2 for the bank
+*        DATA NAMEFIND_VARIABLE          the routine to call
+* The routine returns to its caller through BANKRETURN, which also restores
+* the bank. R12 and R13 are changed; every other register is passed through.
+* Routines in cartridge RAM that never change bank need none of this: use a
+* plain BL. To read, write or copy in another bank use BANKCOPY.
+*
+* Version 2.12 sent every call through one routine, BANKCALL_INDEXED, that
+* unpacked a bank number and looked the address up in a table. It was the
+* largest single cost in ordinary statements, so it was replaced.
 *
 * Routines:
-*   BANKCALL_INDEXED
+*   BANKCALL_TO_BANK_0
+*   BANKCALL_TO_BANK_2
+*   BANKCALL_SAME_BANK
+*   BANKCALL_TO_BANK_1
 *   BANKCALL_SELECT_BANK
 *   BANKCALL_SWITCH
 *   BANKCALL_SUBPROGRAM
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
-* --- BANKCALL_INDEXED
-* Called from 291 places
-BANKCALL_INDEXED
-       MOV  *R11+,R12                                ;6200 copy the value at R11 (then step R11) to R12
-       DECT R10                                      ;6202 make room on the return stack
-       MOV  R11,*R10                                 ;6204 save the return address
-       MOV  R12,R13                                  ;6206 copy R12 to R13
-       ANDI R13,>0F00                                ;6208 keep only bits >0F00 of R13
-       CI   R13,>0300                                ;620C compare R13 with >0300 (768)
-       JH   BANKCALL_INDEXED_GET_CALL_TABLE          ;6210 if higher, unsigned, go to BANKCALL_INDEXED_GET_CALL_TABLE
-       DECT R9                                       ;6212 make room on the data stack
-       MOV  R12,*R9                                  ;6214 push R12 on the data stack
-       SWPB R13                                      ;6216 swap the two bytes of R13
-       BL   @BANKCALL_SWITCH                         ;6218 call BANKCALL_SWITCH
-       MOV  *R9+,R12                                 ;621C pop from the data stack to R12
-BANKCALL_INDEXED_GET_CALL_TABLE
-       ANDI R12,>00FF                                ;621E keep only bits >00FF of R12
-       SLA  R12,1                                    ;6222 shift R12 left by 1 bit
-       MOV  @SYSDATA_CALL_TABLE(R12),R11             ;6224 copy entry R12 of SYSDATA_CALL_TABLE to R11
-       BL   *R11                                     ;6228 call the routine at R11
-BANKCALL_INDEXED_RETURN
-       MOV  *R10+,R11                                ;622A restore the return address
-       B    *R11                                     ;622C return to the caller
+* --- BANKCALL_TO_BANK_0
+BANKCALL_TO_BANK_0
+       MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
+       CLR  @SYSDATA_CURRENT_BANK                    ; bank 0 is now the current bank
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       JMP  BANKCALL_ENTER                           ; save the return address and call
+*
+* --- BANKCALL_TO_BANK_2
+BANKCALL_TO_BANK_2
+       MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
+       MOV  @SYSDATA_CONST_0002,@SYSDATA_CURRENT_BANK ; bank 2 is now the current bank
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       JMP  BANKCALL_ENTER                           ; save the return address and call
+*
+* --- BANKCALL_SAME_BANK
+* For cartridge routines that take their return address from the return stack.
+BANKCALL_SAME_BANK
+       MOV  *R11+,R13                                ; R13 = routine to call
+       JMP  BANKCALL_ENTER                           ; save the return address and call
+*
+* --- BANKCALL_TO_BANK_1
+BANKCALL_TO_BANK_1
+       MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
+       MOV  @SYSDATA_CONST_0001,@SYSDATA_CURRENT_BANK ; bank 1 is now the current bank
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1
+BANKCALL_ENTER
+       DECT R10                                      ; make room on the return stack
+       MOV  R11,*R10                                 ; save the return address
+       BL   *R13                                     ; call the routine
+BANKCALL_RETURN
+       MOV  *R10+,R11                                ; restore the return address (used when the routine returns with B *R11)
+       B    *R11                                     ; return to the caller
 *
 * --- BANKCALL_SELECT_BANK
-* Called from 17 places
+* Called from 18 places
 BANKCALL_SELECT_BANK
        MOV  *R11+,R13                                ;622E copy the value at R11 (then step R11) to R13
        ANDI R13,>00FF                                ;6230 keep only bits >00FF of R13
@@ -50,7 +76,7 @@ BANKCALL_SELECT_BANK
        JEQ  BANKCALL_SWITCH_RETURN                   ;623A if equal (or zero), go to BANKCALL_SWITCH_RETURN
 *
 * --- BANKCALL_SWITCH
-* Called from 2 places
+* Called from 1 place
 BANKCALL_SWITCH
        MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ;623C copy SYSDATA_CURRENT_BANK to SYSDATA_PREVIOUS_BANK
        MOV  R13,@SYSDATA_CURRENT_BANK                ;6242 copy R13 to SYSDATA_CURRENT_BANK
@@ -60,7 +86,7 @@ BANKCALL_SWITCH_RETURN
        B    *R11                                     ;624E return to the caller
 *
 * --- BANKCALL_SUBPROGRAM
-* Called from 6 places
+* Called from 5 places
 BANKCALL_SUBPROGRAM
        DECT R10                                      ;6250 make room on the return stack
        MOV  R11,*R10                                 ;6252 save the return address

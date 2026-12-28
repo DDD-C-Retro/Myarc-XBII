@@ -1,0 +1,100 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+  F H$(X$)="<"&X$&">"
+  >110 PRINT H$(X$)::PRINT H$(
+  X$&"A")::PRINT H$("A"&X$);X$
+
+  >120 PRINT H$(H$(X$));X$::PR
+  INT H$(X$&H$(X$));X$::PRINT
+  H$(H$(X$)&X$);X$
+  >130 PRINT H$(X$)&H$(A$)&X$:
+  :X$=H$(X$)::PRINT X$
+  >140 X$=""::PRINT H$(X$);LEN
+  (X$)
+  >RUN
+  <GLOB>
+  <GLOBA>
+  <AGLOB>GLOB
+  <<GLOB>>GLOB
+  <GLOB<GLOB>>GLOB
+  <<GLOB>GLOB>GLOB
+  <GLOB><ABC>GLOB
+  <GLOB>
+  <> 0
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+  "
+  >160 FOR I=1 TO 110::S$(I)=R
+  PT$("S",200)::NEXT I
+  >170 FOR I=1 TO 150::T$=I$(I
+  $(A$&X$)&I$(X$))::IF (T$<>"A
+  BCGLOBALGLOBAL")AND(E=0)THEN
+   E=I::PRINT T$
+  >180 IF (X$<>"GLOBAL")OR(A$<
+  >"ABC")THEN PRINT "BAD";I
+  >190 NEXT I::PRINT T$;X$;A$
+  >RUN
+  ABCGLOBABC
+  GLOBGLOB
+  LITGLOB
+  LGLOBGLOB
+  ABCGLOBGLOB
+  ABCABCGLOB
+   3  7  7  8  7
+  ABC 0
+   0
+  ABCGLOBALGLOBALGLOBALABC
+
+  * READY *
+  >

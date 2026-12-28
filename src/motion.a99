@@ -2,19 +2,26 @@
 * Module MOTION - Move the sprites
 * Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >7580
 *
-* Runs 60 times a second as the user interrupt routine of the console.
+* Runs 60 times a second as the user interrupt routine of the console. Passes
+* over sprites that stand still.
 *
 * Routines:
 *   MOTION_INTERRUPT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 MOTION_VDP_ADDRESS
        DATA >0300                                    ;7580 video memory address used by the routine below
 *
 * --- MOTION_INTERRUPT
-* Move each sprite by its speed. The table has 4 bytes for a sprite: row speed, column speed, and the parts of a pixel left over
+* Move the sprites. The console runs this 60 times a second, in its own workspace
+* at >83E0, as the user interrupt routine. The table at CARTVARS_USER_INTERRUPT+2 has
+* four bytes for each sprite: row speed, column speed (pixels in 16 screens), and
+* the parts of a pixel that are left of the last row and column step.
+* PAD_MOTION_COUNT = highest sprite number that was set in motion. Sprites without
+* speed are passed over; 2.12 did the whole calculation for them, too.
 MOTION_INTERRUPT
        MOVB @PAD_MOTION_COUNT,R12                    ;7582 R12 = number of sprites that can be in motion
        JEQ  MOTION_INTERRUPT_7600                    ;7586 if there are none, only call the routine of the user
@@ -23,11 +30,13 @@ MOTION_INTERRUPT
        LI   R3,>8C00                                 ;758E R3 = address for writing video memory
        MOV  @MOTION_VDP_ADDRESS,R1                   ;7592 R1 = video address of the first sprite
        LI   R8,CARTVARS_USER_INTERRUPT+2             ;7596 R8 = speeds of the first sprite
+       LI   R0,PAD_GPL_WORKSPACE+3                   ; R0 = address of the low byte of R1
 MOTION_INTERRUPT_LOOP
-       CLR  R4                                       ;759A no old bits below the speeds
-       CLR  R6                                       ;759C the same for the column
-       MOVB *R8+,R4                                  ;759E R4 = row speed
-       MOVB *R8+,R6                                  ;75A0 R6 = column speed
+       MOV  *R8+,R6                                  ; R6 = row speed and column speed
+       JEQ  MOTION_INTERRUPT_STILL                   ; if both are 0, the sprite stands still
+       CLR  R4                                       ; no old bits below the row speed
+       MOVB R6,R4                                    ; R4 = row speed in the high byte
+       SLA  R6,8                                     ; R6 = column speed in the high byte
        MOVB *R8+,R5                                  ;75A2 R5 = part of a row that was left over
        MOVB *R8,R7                                   ;75A4 R7 = part of a column that was left over
        SRA  R4,4                                     ;75A6 speeds are in 1/16 pixel for each screen
@@ -36,7 +45,7 @@ MOTION_INTERRUPT_LOOP
        SRA  R7,4                                     ;75AC and its rest
        A    R4,R5                                    ;75AE R5 = rows to move, with a new rest in the low bits
        A    R6,R7                                    ;75B0 R7 = columns to move
-       MOVB @PAD_GPL_WORKSPACE+3,*R15                ;75B2 send low byte of the video address
+       MOVB *R0,*R15                                 ; low byte of the video address
        MOVB R1,*R15                                  ;75B6 send high byte
        CLR  R4                                       ;75B8 no old bits below the row
        MOVB *R2,R4                                   ;75BA R4 = row of the sprite
@@ -54,7 +63,7 @@ MOTION_INTERRUPT_75D6
        CLR  R6                                       ;75D6 no old bits below the column
        MOVB *R2,R6                                   ;75D8 R6 = column of the sprite
        ORI  R1,>4000                                 ;75DA now set the address for writing
-       MOVB @PAD_GPL_WORKSPACE+3,*R15                ;75DE send low byte of the video address
+       MOVB *R0,*R15                                 ; low byte of the video address
        MOVB R1,*R15                                  ;75E2 send high byte
        A    R7,R6                                    ;75E4 R6 = new column; it wraps around by itself
        MOVB R4,*R3                                   ;75E6 write the row
@@ -69,6 +78,12 @@ MOTION_INTERRUPT_75D6
        MOVB R7,*R8+                                  ;75FA store the rest of the column
        DEC  R12                                      ;75FC one sprite less
        JNE  MOTION_INTERRUPT_LOOP                    ;75FE if some are left, go on
+       JMP  MOTION_INTERRUPT_7600                    ; all sprites are done
+MOTION_INTERRUPT_STILL
+       INCT R8                                       ; step over the parts of a pixel
+       AI   R1,>0004                                 ; video address of the next sprite
+       DEC  R12                                      ; one sprite less
+       JNE  MOTION_INTERRUPT_LOOP                    ; if some are left, go on
 MOTION_INTERRUPT_7600
        MOV  @CARTVARS_USER_INTERRUPT,R7              ;7600 R7 = interrupt routine of the user, set through CALL LOAD
        JEQ  MOTION_INTERRUPT_RETURN                  ;7604 if there is none, return

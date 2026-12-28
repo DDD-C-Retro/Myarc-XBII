@@ -1,0 +1,131 @@
+* ======================================================================
+* Module SCROLL - Scroll the screen window up one line
+* Myarc Extended BASIC II, added after v2.12.  Segment bank3hi: bank 3, high half
+*
+* Copies every row of the window to the row above it and blanks the last
+* row. Columns outside the margins are left alone. PRINT spends more time
+* here than anywhere else, so the byte copies are written out sixteen
+* times and entered part way for the bytes that do not fill sixteen.
+* The row buffer is scratchpad RAM at >8300, which is faster than card or
+* cartridge RAM. Its contents are kept at >7D9C and put back at the end,
+* so interrupts must be off; VDP_RUN_IN_BANK_3 turns them off.
+*
+* Call VDP_SCROLL_SCREEN, not this module: it selects bank 3, workspace
+* >8380 and calls CLEARSCREEN_GET_WINDOW first.
+*
+* Routines:
+*   SCROLL_WINDOW
+*
+* All of this was added after 2.12.
+* ======================================================================
+*
+* --- SCROLL_WINDOW
+* In:  R6 = video address of the first window row, R7 = bytes in a row,
+*      R8 = number of rows to move up (0 = only blank the row)
+* Out: PAD_PRINT_POS = start of the blanked row. R0-R9 and R12-R15 change.
+SCROLL_WINDOW
+       MOV  @SYSDATA_SCREEN_WIDTH,R5                 ; R5 = distance from one row to the next
+       LI   R14,CONSOLE_VDP_ADDRESS                  ; R14 = where the video address is sent
+       LI   R13,CONSOLE_VDP_WRITE                    ; R13 = where bytes for video memory are written
+       MOV  R6,R0                                    ; R0 = address of the row to write
+       ORI  R0,>4000                                 ; mark it as a write address for the video chip
+       MOV  R8,R8                                    ; test the number of rows to move
+       JEQ  SCROLL_BLANK_ROW                         ; if there are none, only blank the row
+       LI   R12,CONSOLE_VDP_READ                     ; R12 = where bytes from video memory are read
+       LI   R9,PAD_VAR_8300                          ; R9 = buffer for one row
+       MOV  R9,R1                                    ; R1 = the fast scratchpad memory used as buffer
+       LI   R2,>7D9C                                 ; R2 = where its contents are kept meanwhile
+       MOV  R7,R3                                    ; R3 = bytes to keep
+SCROLL_KEEP_LOOP
+       MOV  *R1+,*R2+                                ; keep one word
+       DECT R3                                       ; two bytes done
+       JGT  SCROLL_KEEP_LOOP                         ; if there are more, keep the next word
+       MOV  R7,R3                                    ; R3 = bytes in a row
+       NEG  R3                                       ; the lowest four bits are now the number of copies to skip
+       ANDI R3,>000F                                 ; R3 = copies to skip on the first time round
+       MOV  R7,R4                                    ; R4 = bytes in a row
+       A    R3,R4                                    ; add the skipped copies
+       SRL  R4,4                                     ; R4 = times round each loop of sixteen
+       SLA  R3,1                                     ; each copy is one word: R3 = bytes of code to skip
+       MOV  R3,R15                                   ; R15 = the same for the write loop
+       AI   R3,SCROLL_READ_LOOP                      ; R3 = where to enter the read loop
+       AI   R15,SCROLL_WRITE_LOOP                    ; R15 = where to enter the write loop
+SCROLL_ROW_LOOP
+       A    R5,R6                                    ; R6 = address of the next row down
+       SWPB R6                                       ; low byte first
+       MOVB R6,*R14                                  ; send the low byte of the read address
+       SWPB R6                                       ; then the high byte
+       MOVB R6,*R14                                  ; send the high byte of the read address
+       MOV  R9,R1                                    ; R1 = start of the buffer
+       MOV  R4,R2                                    ; R2 = times round the read loop
+       B    *R3                                      ; start reading, part way into the loop
+SCROLL_READ_LOOP
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       MOVB *R12,*R1+                                ; copy a byte from the screen to the buffer
+       DEC  R2                                       ; one block of sixteen done
+       JNE  SCROLL_READ_LOOP                         ; if there are more, read the next sixteen
+       SWPB R0                                       ; low byte first
+       MOVB R0,*R14                                  ; send the low byte of the write address
+       SWPB R0                                       ; then the high byte
+       MOVB R0,*R14                                  ; send the high byte of the write address
+       MOV  R9,R1                                    ; R1 = start of the buffer
+       MOV  R4,R2                                    ; R2 = times round the write loop
+       B    *R15                                     ; start writing, part way into the loop
+SCROLL_WRITE_LOOP
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       MOVB *R1+,*R13                                ; copy a byte from the buffer to the screen
+       DEC  R2                                       ; one block of sixteen done
+       JNE  SCROLL_WRITE_LOOP                        ; if there are more, write the next sixteen
+       A    R5,R0                                    ; the next row to write is one row down
+       DEC  R8                                       ; one row done
+       JNE  SCROLL_ROW_LOOP                          ; if there are more, move the next row
+       LI   R2,>7D9C                                 ; R2 = the kept scratchpad contents
+       MOV  R7,R3                                    ; R3 = bytes to put back
+SCROLL_RESTORE_LOOP
+       MOV  *R2+,*R9+                                ; put one word back
+       DECT R3                                       ; two bytes done
+       JGT  SCROLL_RESTORE_LOOP                      ; if there are more, put the next word back
+SCROLL_BLANK_ROW
+       SWPB R0                                       ; low byte first
+       MOVB R0,*R14                                  ; send the low byte of the address of the last row
+       SWPB R0                                       ; then the high byte
+       MOVB R0,*R14                                  ; send the high byte
+       MOVB @SYSDATA_SCREEN_BLANK+1,R1               ; R1 = the blank character
+SCROLL_BLANK_LOOP
+       MOVB R1,*R13                                  ; write one blank
+       DEC  R7                                       ; one column done
+       JNE  SCROLL_BLANK_LOOP                        ; if there are more, write the next blank
+       MOVB @SYSDATA_MARGINS,R0                      ; get the left margin
+       SRL  R0,8                                     ; as a number in R0
+       A    @SYSDATA_VAR_60B2,R0                     ; add the start of the last row
+       MOV  R0,@PAD_PRINT_POS                        ; output continues at the start of the blanked row
+       B    *R11                                     ; return to VDP_RUN_IN_BANK_3
+*

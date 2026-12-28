@@ -1,0 +1,227 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+  T "ERR";E;F;L::ON ERROR 900:
+  :RETURN NEXT
+  >RUN
+  ERR 130  1  100
+  ERR 130  1  110
+  ERR 130  1  120
+  ERR 130  1  130
+  ERR 130  1  140
+  ERR 130  1  150
+  APPEND
+  ERR 130  1  190
+  ERR 130  1  200
+  ERR 109 -1  220
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >
+== LIST "RS232.XX"
+  ERR 130  1  100
+  ERR 130  1  110
+  ERR 130  1  120
+  ERR 130  1  130
+  ERR 130  1  140
+  ERR 130  1  150
+  APPEND
+  ERR 130  1  190
+  ERR 130  1  200
+  ERR 109 -1  220
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >
+== LIST "RS232/9"
+  ERR 130  1  130
+  ERR 130  1  140
+  ERR 130  1  150
+  APPEND
+  ERR 130  1  190
+  ERR 130  1  200
+  ERR 109 -1  220
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >LIST "RS232/9"
+  I/O ERROR 00
+
+  >
+== LIST "RS232.BA=9600.DA=8.PA=N",890,900
+  ERR 130  1  150
+  APPEND
+  ERR 130  1  190
+  ERR 130  1  200
+  ERR 109 -1  220
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >LIST "RS232/9"
+  I/O ERROR 00
+
+  >LIST "RS232.BA=9600.DA=8.PA
+  =N",890,900
+  >_
+== OPEN #1:"RS232.BA=9600.DA=8.PA=N"
+  ERR 130  1  200
+  ERR 109 -1  220
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >LIST "RS232/9"
+  I/O ERROR 00
+
+  >LIST "RS232.BA=9600.DA=8.PA
+  =N",890,900
+  >OPEN #1:"RS232.BA=9600.DA=8
+  .PA=N"
+
+  >
+== PRINT #1:"COMMAND"
+  REC 0
+  ERR 130  1  230
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >LIST "RS232/9"
+  I/O ERROR 00
+
+  >LIST "RS232.BA=9600.DA=8.PA
+  =N",890,900
+  >OPEN #1:"RS232.BA=9600.DA=8
+  .PA=N"
+
+  >PRINT #1:"COMMAND"
+
+  >
+== CLOSE #1
+  ERR 130  1  250
+  ERR 109 -1  260
+  ERR 130  2  290
+  ERR 109 -1  300
+  ERR 109 -1  310
+  DONE
+
+  * READY *
+  >LIST "RS232.XX"
+  I/O ERROR 02
+
+  >LIST "RS232/9"
+  I/O ERROR 00
+
+  >LIST "RS232.BA=9600.DA=8.PA
+  =N",890,900
+  >OPEN #1:"RS232.BA=9600.DA=8
+  .PA=N"
+
+  >PRINT #1:"COMMAND"
+
+  >CLOSE #1
+
+  >
+RS232/1
+APPENDED\r\n
+AFTER RESTORE\r\n
+BEFORE AFTER EOF\r\n
+OPEN AGAIN\r\n
+TWICE\r\n
+STILL\r\n
+OUT\r\n
+MIX 1 \r\n
+MIX 2 \r\n
+MIX 3 \r\n
+MIX 4 \r\n
+MIX 5 \r\n
+DISK 1  0 \r\n
+DISK 2  0 \r\n
+DISK 3  0 \r\n
+DISK 4  0 \r\n
+DISK 5  1 \r\n
+\r\n
+890 END \r\n
+900 CALL ERR(E,F,G,L) :: PRINT "ERR";E;F;L :: ON ERROR 900 :: RETURN NEXT \r\n
+COMMAND\r\n
+
+RS232/2
+
+PIO
+\x00

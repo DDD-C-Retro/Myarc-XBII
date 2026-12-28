@@ -21,12 +21,13 @@
 *   FILEOP_READ_RECORD_NUMBER
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 FILEOP_LOW_MEMORY_DATA_6CC0
-       BYTE >07,>09                                  ;6CC0 opcodes: delete, status
+       SETO R9                                       ;6CC0 opcodes: delete, status
 FILEOP_LOW_MEMORY_DATA_6CC2
-       BYTE >05,>06                                  ;6CC2 opcodes: load, save
+       NEG  R6                                       ;6CC2 opcodes: load, save
 *
 * --- FILEOP_OPEN
 * Open a file (opcode 0)
@@ -72,7 +73,7 @@ FILEOP_WRITE_PAB
 *
 * --- FILEOP_WRITE_PAB_FROM_R1
 * Write the file record at R1 to R0 in video memory
-* Called from 2 places
+* Called from 1 place
 FILEOP_WRITE_PAB_FROM_R1
        AI   R0,>0009                                 ;6D2C add >0009 (9) to R0
        MOV  R0,@PAD_FAC12                            ;6D30 copy R0 to PAD_FAC12
@@ -82,7 +83,6 @@ FILEOP_WRITE_PAB_FROM_R1
        BL   @VDP_WRITE_BLOCK                         ;6D3E call VDP_WRITE_BLOCK
 FILEOP_WRITE_PAB_FROM_R1_6D42
        B    *R12                                     ;6D42 go to the address in R12
-       LI   R0,>0B03                                 ;6D44 error number: MEMORY FULL
 FILEOP_WRITE_PAB_FROM_R1_LOOP
        JMP  FILEOP_OPEN_LOOP                         ;6D48 go to FILEOP_OPEN_LOOP
 *
@@ -98,7 +98,7 @@ FILEOP_CLOSE_6D4E
        JNE  FILEOP_CLOSE_6D6C                        ;6D60 if not equal (or not zero), go to FILEOP_CLOSE_6D6C
        MOVB @>0003(R1),R7                            ;6D62 copy the byte at R1+3 to R7
        JEQ  FILEOP_CLOSE_6D6C                        ;6D66 if equal (or zero), go to FILEOP_CLOSE_6D6C
-       B    @FILEOP_WRITE_6E36                       ;6D68 go to FILEOP_WRITE_6E36
+       JMP  FILEOP_WRITE_6E36                        ;6D68 go to FILEOP_WRITE_6E36
 FILEOP_CLOSE_6D6C
        B    *R3                                      ;6D6C go to the address in R3
 FILEOP_CLOSE_6D6E
@@ -137,6 +137,8 @@ FILEOP_READ_6DA2
        AI   R0,>0005                                 ;6DBE add >0005 (5) to R0
        BL   @VDP_READ_BYTE                           ;6DC2 call VDP_READ_BYTE
        LI   R3,SYSDATA_FILE_RECORD                   ;6DC6 R3 = address of SYSDATA_FILE_RECORD
+* Start at the first item, also if the record is empty (2.12 forgot that)
+       MOVB @SYSDATA_CONST_0001,@>0003(R3)           ;6DEC copy byte SYSDATA_CONST_0001 to the field at R3+3 [>00]
        MOVB R1,@>0013(R3)                            ;6DCA copy byte R1 to the field at R3+19
        JEQ  FILEOP_READ_6DF2                         ;6DCE if equal (or zero), go to FILEOP_READ_6DF2
        MOV  R1,R2                                    ;6DD0 copy R1 to R2
@@ -145,10 +147,6 @@ FILEOP_READ_6DA2
        SRL  R2,8                                     ;6DD8 shift R2 right by 8 bits
        MOV  @>0010(R3),R0                            ;6DDA copy the field at R3+16 to R0
        BL   @VDP_READ_BLOCK                          ;6DDE call VDP_READ_BLOCK
-       MOV  @>0013(R3),R1                            ;6DE2 copy the field at R3+19 to R1
-       SRL  R1,8                                     ;6DE6 shift R1 right by 8 bits
-       MOV  R1,@PAD_FAC                              ;6DE8 copy R1 to PAD_FAC
-       MOVB @SYSDATA_CONST_0001,@>0003(R3)           ;6DEC copy byte SYSDATA_CONST_0001 to the field at R3+3 [>00]
 FILEOP_READ_6DF2
        JMP  FILEOP_OPEN_6D0A                         ;6DF2 go to FILEOP_OPEN_6D0A
 *
@@ -177,7 +175,7 @@ FILEOP_SET_BUFFER_ADDRESS_6E14
 FILEOP_WRITE
        CLR  @CARTVARS_VAR_7A40                       ;6E1E CARTVARS_VAR_7A40 = 0
 FILEOP_WRITE_LOOP
-       ABS  @CARTVARS_VAR_7A20+22                    ;6E22 make CARTVARS_VAR_7A20+22 positive
+       ABS  @CARTVARS_PRINT_PENDING                  ;6E22 make CARTVARS_PRINT_PENDING positive
        JEQ  FILEOP_WRITE_6E36                        ;6E26 if equal (or zero), go to FILEOP_WRITE_6E36
        ABS  @CARTVARS_VAR_7A40                       ;6E28 make CARTVARS_VAR_7A40 positive
        JNE  FILEOP_WRITE_6E36                        ;6E2C if not equal (or not zero), go to FILEOP_WRITE_6E36
@@ -229,7 +227,7 @@ FILEOP_WRITE_6E9E
        BL   @DEVICE_CALL_FOR_OPEN_FILE               ;6EA8 call DEVICE_CALL_FOR_OPEN_FILE
        JNE  FILEOP_WRITE_6EB2                        ;6EAC if not equal (or not zero), go to FILEOP_WRITE_6EB2
 FILEOP_WRITE_LOOP3
-       B    @FILEOP_SET_BUFFER_ADDRESS_6E08          ;6EAE go to FILEOP_SET_BUFFER_ADDRESS_6E08
+       JMP  FILEOP_SET_BUFFER_ADDRESS_6E08           ;6EAE go to FILEOP_SET_BUFFER_ADDRESS_6E08
 FILEOP_WRITE_6EB2
        BL   @FILEOP_READ_RECORD_NUMBER               ;6EB2 call FILEOP_READ_RECORD_NUMBER
        LI   R1,SYSDATA_FILE_RECORD                   ;6EB6 R1 = address of SYSDATA_FILE_RECORD
@@ -281,9 +279,7 @@ FILEOP_LOAD
        S    R7,R3                                    ;6F2A subtract R7 from R3
        MOV  R3,@>0014(R1)                            ;6F2C copy R3 to the field at R1+20
        MOV  R7,@>0010(R1)                            ;6F30 copy R7 to the field at R1+16
-       BL   @FILEOP_WRITE_PAB_FROM_R1                ;6F34 call FILEOP_WRITE_PAB_FROM_R1
-       BL   @DEVICE_CALL_DEVICE                      ;6F38 call DEVICE_CALL_DEVICE
-       JMP  FILEOP_RESTORE_LOOP5                     ;6F3C go to FILEOP_RESTORE_LOOP5
+       JMP  FILEOP_SET_BUFFER_ADDRESS_CALL_DEVICE    ; do the file operation
 *
 * --- FILEOP_SAVE
 * Save a memory image (opcode 6)
@@ -292,6 +288,7 @@ FILEOP_SAVE
        MOV  @>0006(R1),R2                            ;6F44 copy the field at R1+6 to R2
        MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F48 copy CARTVARS_FREE_VIDEO_MEMORY to R0
        A    @>0014(R1),R0                            ;6F4C add the field at R1+20 to R0
+FILEOP_SET_BUFFER_ADDRESS_CALL_DEVICE
        BL   @FILEOP_WRITE_PAB_FROM_R1                ;6F50 call FILEOP_WRITE_PAB_FROM_R1
        BL   @DEVICE_CALL_DEVICE                      ;6F54 call DEVICE_CALL_DEVICE
        JMP  FILEOP_RESTORE_LOOP5                     ;6F58 go to FILEOP_RESTORE_LOOP5

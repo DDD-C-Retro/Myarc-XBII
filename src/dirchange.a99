@@ -8,16 +8,15 @@
 *   DIRCHANGE_CHANGE_DIRECTORY
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- DIRCHANGE_CHANGE_DIRECTORY
 * Set the directory for CHDIR through the disk card (call index >1C)
-* Used for: call index >1C
-* Called from 1 place
 DIRCHANGE_CHANGE_DIRECTORY
        LI   R0,>000C                                 ;760A R0 = >000C (12)
-       BL   @BANKCALL_INDEXED                        ;760E call BANKCALL_INDEXED
-       DATA >1603                                    ;7612 inline: call FILE_OPERATION (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;760E call the routine named next, keeping the bank
+       DATA FILE_OPERATION                           ;7612 inline: routine to call
        BL   @BANKCALL_SELECT_BANK                    ;7614 call BANKCALL_SELECT_BANK
        DATA >1001                                    ;7618 inline: select bank 0
        LI   R5,>0116                                 ;761A R5 = >0116 (278)

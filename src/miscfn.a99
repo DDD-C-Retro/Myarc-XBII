@@ -11,10 +11,13 @@
 *   MISCFN_MIN_FUNCTION
 *   MISCFN_READ_TWO_NUMBERS
 *   MISCFN_FAC_TO_INTEGER
+*   MISCFN_CALL_VERSION
 *   MISCFN_ERR_STRING_NUMBER_EXIT
+*   MISCFN_CALL_INIT
 *   MISCFN_ERR_SYNTAX_EXIT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- MISCFN_PI_FUNCTION
@@ -23,7 +26,7 @@ MISCFN_PI_FUNCTION
        BL   @MOVE_CONSTANT_TO_FAC                    ;ECAA call MOVE_CONSTANT_TO_FAC
        DATA MISCFN_PI_FUNCTION_ECB4                  ;ECAE inline: argument for the call above
 MISCFN_PI_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;ECB0 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;ECB0 go to PARSE_EXPRESSION_CONTINUE
 MISCFN_PI_FUNCTION_ECB4
        SZC  R3,R0                                    ;ECB4 turn off bits of R3 in R0
        DATA >0E0F                                    ;ECB6 constant, bytes 14 and 15
@@ -53,7 +56,7 @@ MISCFN_MAX_FUNCTION_LOOP
        BL   @MOVE_CONSTANT_TO_FAC                    ;ECDC call MOVE_CONSTANT_TO_FAC
        DATA >835C                                    ;ECE0 inline: argument for the call above
 MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;ECE2 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;ECE2 go to PARSE_EXPRESSION_CONTINUE
 *
 * --- MISCFN_MIN_FUNCTION
 * Used for: function MIN
@@ -77,9 +80,8 @@ MISCFN_READ_TWO_NUMBERS
        JEQ  MISCFN_FAC_TO_INTEGER_ED36               ;ED06 if equal (or zero), go to MISCFN_FAC_TO_INTEGER_ED36
        BL   @MOVE_CONSTANT_TO_ARG                    ;ED08 call MOVE_CONSTANT_TO_ARG
        DATA >834A                                    ;ED0C inline: argument for the call above
-       BL   @VALUE_POP_TO_FAC                        ;ED0E call VALUE_POP_TO_FAC
-       MOV  *R10+,R11                                ;ED12 restore the return address
-       B    *R11                                     ;ED14 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @VALUE_POP_TO_FAC                        ; go there; it returns to the caller
 *
 * --- MISCFN_FAC_TO_INTEGER
 * Called from 8 places
@@ -101,7 +103,10 @@ MISCFN_FAC_TO_INTEGER_ED36
        BL   @STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH ;ED36 call STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH
 MISCFN_DATA_ED3A
        DATA >0028                                    ;ED3A constant 40
-MISCFN_FAC_TO_INTEGER_EXPECT_OPEN_PAREN
+*
+* --- MISCFN_CALL_VERSION
+* CALL VERSION: 300 for version 3.00
+MISCFN_CALL_VERSION
        BL   @VALUE_EXPECT_TOKEN                      ;ED3C call VALUE_EXPECT_TOKEN
        DATA >B700                                    ;ED40 inline: require token >B7 (()
        BL   @VARIABLE_FIND                           ;ED42 call VARIABLE_FIND
@@ -109,7 +114,7 @@ MISCFN_FAC_TO_INTEGER_EXPECT_OPEN_PAREN
        JEQ  MISCFN_ERR_STRING_NUMBER_EXIT            ;ED4C if equal (or zero), go to MISCFN_ERR_STRING_NUMBER_EXIT
        BL   @VALUE_PUSH_FAC                          ;ED4E call VALUE_PUSH_FAC
        LI   R0,PAD_FAC                               ;ED52 R0 = address of PAD_FAC
-       LI   R1,>00D4                                 ;ED56 R1 = >00D4 (212)
+       LI   R1,300                                   ;ED56 the version for CALL VERSION: 3.00 times 100
        MOV  R1,*R0+                                  ;ED5A copy R1 to the value at R0 (then step R0)
        MOV  @SYSDATA_TYPE_INTEGER,*R0+               ;ED5C copy SYSDATA_TYPE_INTEGER to the value at R0 (then step R0) [>6400]
        BL   @VARIABLE_ASSIGN                         ;ED60 call VARIABLE_ASSIGN
@@ -125,12 +130,14 @@ MISCFN_DATA_ED6E
        DATA >5FFE                                    ;ED6E constant, bytes 95 and 254
 MISCFN_DATA_ED70
        DATA >7FFE                                    ;ED70 constant, bytes 127 and 254
-MISCFN_ERR_STRING_NUMBER_EXIT_CALL_TEST_STATEMENT_END
+*
+* --- MISCFN_CALL_INIT
+* CALL INIT, before the test for the end of the statement
+MISCFN_CALL_INIT
        BL   @VALUE_TEST_STATEMENT_END                ;ED72 call VALUE_TEST_STATEMENT_END
        JEQ  PEEKLOAD_CALL_INIT                       ;ED76 if equal (or zero), go to PEEKLOAD_CALL_INIT
 *
 * --- MISCFN_ERR_SYNTAX_EXIT
 * Called from 2 places
 MISCFN_ERR_SYNTAX_EXIT
-       LI   R0,>0303                                 ;ED78 error number: SYNTAX ERROR
-       JMP  MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR ;ED7C go to MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR

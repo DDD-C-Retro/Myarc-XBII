@@ -9,10 +9,11 @@
 *   INTTEXT_FROM_DIGITS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- INTTEXT_TO_DIGITS
-* Called from 12 places
+* Called from 5 places
 INTTEXT_TO_DIGITS
        LWPI PAD_GPL_WORKSPACE                        ;787A use workspace PAD_GPL_WORKSPACE
        CLR  R5                                       ;787E R5 = 0
@@ -59,7 +60,7 @@ INTTEXT_DATA_78CC
        DATA >0001                                    ;78CC constant 1
 *
 * --- INTTEXT_FROM_DIGITS
-* Called from 5 places
+* Called from 4 places
 INTTEXT_FROM_DIGITS
        CLR  @PAD_FAC                                 ;78CE PAD_FAC = 0
        CLR  @PAD_LENGTH                              ;78D2 PAD_LENGTH = 0
@@ -93,9 +94,7 @@ INTTEXT_FROM_DIGITS_LOOP
 INTTEXT_FROM_DIGITS_791C
        CLR  R0                                       ;791C R0 = 0
 INTTEXT_FROM_DIGITS_LOOP2
-       LWPI PAD_XB_WORKSPACE                         ;791E use workspace PAD_XB_WORKSPACE
-       MOV  @PAD_GPL_WORKSPACE,R0                    ;7922 copy PAD_GPL_WORKSPACE to R0
-       B    *R11                                     ;7926 return to the caller
+       B    @ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE ; return with the answer in R0
 INTTEXT_FROM_DIGITS_7928
        SETO R0                                       ;7928 R0 = >FFFF (all bits on)
        JMP  INTTEXT_FROM_DIGITS_LOOP2                ;792A go to INTTEXT_FROM_DIGITS_LOOP2

@@ -17,6 +17,7 @@
 *   DISPLAYOPT_READ_COLUMN_ARG
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- DISPLAYOPT_SET_SCREEN_OUTPUT
@@ -26,7 +27,7 @@ DISPLAYOPT_SET_SCREEN_OUTPUT
        CLR  @PAD_KEY_MODE                            ;2644 PAD_KEY_MODE = 0
        MOVB @FILEIO_DATA_2000+1,@PAD_SCREEN_OUTPUT+1 ;2648 copy byte FILEIO_DATA_2000+1 to PAD_SCREEN_OUTPUT+1 [>FF]
        MOVB @FILEIO_DATA_2000+1,@SYSDATA_VAR_60B0    ;264E copy byte FILEIO_DATA_2000+1 to SYSDATA_VAR_60B0 [>FF]
-       MOVB @FILEIO_DATA_2000,@CARTVARS_VAR_7A20+14  ;2654 copy byte FILEIO_DATA_2000 to CARTVARS_VAR_7A20+14 [>00]
+       MOVB @FILEIO_DATA_2000,@CARTVARS_ACCEPT_OPTIONS;2654 copy byte FILEIO_DATA_2000 to CARTVARS_ACCEPT_OPTIONS [>00]
        MOV  @SYSDATA_SCREEN_WIDTH,R7                 ;265A copy SYSDATA_SCREEN_WIDTH to R7
        SWPB R7                                       ;265E swap the two bytes of R7
        SB   @SYSDATA_MARGINS,R7                      ;2660 subtract byte SYSDATA_MARGINS from R7
@@ -69,7 +70,7 @@ DISPLAYOPT_READ_ALL
        DECT R10                                      ;269A make room on the return stack
        MOV  R11,*R10                                 ;269C save the return address
        BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;269E call DISPLAYOPT_SET_SCREEN_OUTPUT
-       MOV  @FILEIO_DATA_2000,@CARTVARS_VAR_7A20+20  ;26A2 copy FILEIO_DATA_2000 to CARTVARS_VAR_7A20+20 [>00FF]
+       MOV  @FILEIO_DATA_2000,@CARTVARS_ACCEPT_SIZE  ;26A2 copy FILEIO_DATA_2000 to CARTVARS_ACCEPT_SIZE [>00FF]
 DISPLAYOPT_READ_ALL_26A8
        CLR  R6                                       ;26A8 R6 = 0
        MOVB R8,R6                                    ;26AA copy byte R8 to R6
@@ -86,10 +87,9 @@ DISPLAYOPT_OPTION_ERASE
        BL   @VALUE_EXPECT_TOKEN                      ;26C6 call VALUE_EXPECT_TOKEN
        DATA >EC00                                    ;26CA inline: require token >EC (ALL)
        MOV  @PAD_DISPLAY_POSITION+1,@PAD_FAC         ;26CC copy PAD_DISPLAY_POSITION+1 to PAD_FAC
-       BL   @BANKCALL_INDEXED                        ;26D2 call BANKCALL_INDEXED
-       DATA >1616                                    ;26D6 inline: call VDP_CLEAR_LINES (no bank change)
+       BL   @VDP_CLEAR_LINES                         ;26D2 call VDP_CLEAR_LINES
        MOV  @PAD_FAC,@PAD_DISPLAY_POSITION+1         ;26D8 copy PAD_FAC to PAD_DISPLAY_POSITION+1
-       MOVB @CARTVARS_VAR_7A20+14,R7                 ;26DE copy byte CARTVARS_VAR_7A20+14 to R7
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R7              ;26DE copy byte CARTVARS_ACCEPT_OPTIONS to R7
        SRL  R7,11                                    ;26E2 shift R7 right by 11 bits
        JOC  DISPLAYOPT_READ_ALL_26EA                 ;26E4 if carry is set, go to DISPLAYOPT_READ_ALL_26EA
        MOVB R7,@PAD_DISPLAY_POSITION                 ;26E6 copy byte R7 to PAD_DISPLAY_POSITION
@@ -99,8 +99,8 @@ DISPLAYOPT_OPTION_BEEP
        BL   @DISPLAYOPT_MARK_OPTION                  ;26EC call DISPLAYOPT_MARK_OPTION
 DISPLAYOPT_DATA_26F0
        DATA >0200                                    ;26F0 inline: option bit for the call above
-       BL   @BANKCALL_INDEXED                        ;26F2 call BANKCALL_INDEXED
-       DATA >1100                                    ;26F6 inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;26F2 call the routine named next, in bank 1
+       DATA CARDROM_BEEP                             ;26F6 inline: sound the input tone (card ROM function 0)
 DISPLAYOPT_READ_ALL_26F8
        JMP  DISPLAYOPT_READ_ALL_26A8                 ;26F8 go to DISPLAYOPT_READ_ALL_26A8
 DISPLAYOPT_OPTION_AT
@@ -126,11 +126,11 @@ DISPLAYOPT_OPTION_SIZE
        ABS  @PAD_FAC                                 ;2734 make PAD_FAC positive
        JEQ  DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT  ;2738 if equal (or zero), go to DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT
        JGT  DISPLAYOPT_READ_ALL_GET_FAC              ;273A if greater, signed, go to DISPLAYOPT_READ_ALL_GET_FAC
-       SOCB @USING_DATA_29B2+1,@CARTVARS_VAR_7A20+14 ;273C turn on bits of byte USING_DATA_29B2+1 in CARTVARS_VAR_7A20+14 [>80]
+       SOCB @USING_DATA_29B2+1,@CARTVARS_ACCEPT_OPTIONS;273C turn on bits of byte USING_DATA_29B2+1 in CARTVARS_ACCEPT_OPTIONS [>80]
 DISPLAYOPT_READ_ALL_GET_FAC
        MOVB @PAD_FAC,R0                              ;2742 copy byte PAD_FAC to R0
        JNE  DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT  ;2746 if not equal (or not zero), go to DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT
-       MOV  @PAD_FAC,@CARTVARS_VAR_7A20+20           ;2748 copy PAD_FAC to CARTVARS_VAR_7A20+20
+       MOV  @PAD_FAC,@CARTVARS_ACCEPT_SIZE           ;2748 copy PAD_FAC to CARTVARS_ACCEPT_SIZE
        JMP  DISPLAYOPT_READ_ALL_LOOP                 ;274E go to DISPLAYOPT_READ_ALL_LOOP
 DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN
        MOVB @PAD_DISPLAY_POSITION,R1                 ;2750 copy byte PAD_DISPLAY_POSITION to R1
@@ -138,17 +138,17 @@ DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN
        BL   @DISPLAYOPT_SAVE_COLUMN                  ;2756 call DISPLAYOPT_SAVE_COLUMN
        DEC  R0                                       ;275A subtract 1 from R0
        MOV  R0,R2                                    ;275C copy R0 to R2
-       A    @CARTVARS_VAR_7A20+20,R0                 ;275E add CARTVARS_VAR_7A20+20 to R0
+       A    @CARTVARS_ACCEPT_SIZE,R0                 ;275E add CARTVARS_ACCEPT_SIZE to R0
        MOVB @SYSDATA_PAB_RECORD_LENGTH,R1            ;2762 copy byte SYSDATA_PAB_RECORD_LENGTH to R1
        SRL  R1,8                                     ;2766 shift R1 right by 8 bits
        C    R0,R1                                    ;2768 compare R0 with R1
        JLE  DISPLAYOPT_READ_ALL_276E                 ;276A if lower or same, unsigned, go to DISPLAYOPT_READ_ALL_276E
        MOV  R1,R0                                    ;276C copy R1 to R0
 DISPLAYOPT_READ_ALL_276E
-       MOVB @CARTVARS_VAR_7A20+14,R1                 ;276E copy byte CARTVARS_VAR_7A20+14 to R1
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R1              ;276E copy byte CARTVARS_ACCEPT_OPTIONS to R1
        SLA  R1,5                                     ;2772 shift R1 left by 5 bits
        JNC  DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH ;2774 if carry is clear, go to DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH
-       MOV  @CARTVARS_VAR_7A20+20,R0                 ;2776 copy CARTVARS_VAR_7A20+20 to R0
+       MOV  @CARTVARS_ACCEPT_SIZE,R0                 ;2776 copy CARTVARS_ACCEPT_SIZE to R0
        S    R2,@PAD_COLUMN                           ;277A subtract R2 from PAD_COLUMN
 DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH
        SWPB R0                                       ;277E swap the two bytes of R0
@@ -165,10 +165,10 @@ DISPLAYOPT_READ_ALL_LOOP3
 DISPLAYOPT_MARK_OPTION
        MOV  *R11+,R7                                 ;278E copy the value at R11 (then step R11) to R7
        MOV  R11,R5                                   ;2790 copy R11 to R5
-       MOVB @CARTVARS_VAR_7A20+14,R6                 ;2792 copy byte CARTVARS_VAR_7A20+14 to R6
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R6              ;2792 copy byte CARTVARS_ACCEPT_OPTIONS to R6
        COC  R7,R6                                    ;2796 test that all bits of R7 are on in R6
        JEQ  DISPLAYOPT_READ_ALL_LOOP2                ;2798 if equal (or zero), go to DISPLAYOPT_READ_ALL_LOOP2
-       SOCB R7,@CARTVARS_VAR_7A20+14                 ;279A turn on bits of byte R7 in CARTVARS_VAR_7A20+14
+       SOCB R7,@CARTVARS_ACCEPT_OPTIONS              ;279A turn on bits of byte R7 in CARTVARS_ACCEPT_OPTIONS
        BL   @TOKEN_FETCH_NEXT                        ;279E call TOKEN_FETCH_NEXT
        B    *R5                                      ;27A2 go to the address in R5
 DISPLAYOPT_OPTION_TABLE

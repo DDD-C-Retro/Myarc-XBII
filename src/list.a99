@@ -2,7 +2,8 @@
 * Module LIST - LIST command
 * Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A838
 *
-* Lists program lines to the screen or a device.
+* Lists program lines to the screen or a device. The line numbers may be
+* separated by a comma, or by a minus sign (module LISTRANGE).
 *
 * Routines:
 *   LIST_LIST_COMMAND
@@ -10,6 +11,7 @@
 *   LIST_SET_OUTPUT_DEVICE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LIST_LIST_COMMAND
@@ -28,6 +30,7 @@ LIST_LIST_COMMAND_A854
        DEC  @CARTVARS_WORD_COUNT                     ;A854 subtract 1 from CARTVARS_WORD_COUNT
        JEQ  LIST_LIST_COMMAND_GET_LINE_TABLE_START   ;A858 if equal (or zero), go to LIST_LIST_COMMAND_GET_LINE_TABLE_START
        LI   R15,>0002                                ;A85A R15 = >0002 (2)
+       BL   @LISTRANGE_CONVERT                       ; accept 100-200 as well as 100,200
        DECT R9                                       ;A85E make room on the data stack
        MOV  @CARTVARS_WORD_1(R15),*R9                ;A860 push entry R15 of CARTVARS_WORD_1 on the data stack
        BL   @COMMAND_TEST_ALL_DIGITS                 ;A864 call COMMAND_TEST_ALL_DIGITS
@@ -37,11 +40,9 @@ LIST_LIST_COMMAND_LOOP
        JMP  LIST_LIST_COMMAND_A91A                   ;A86E go to LIST_LIST_COMMAND_A91A
        MOV  @PAD_LENGTH,R0                           ;A870 copy PAD_LENGTH to R0
        JEQ  LIST_LIST_COMMAND_GET_LINE_TABLE_START   ;A874 if equal (or zero), go to LIST_LIST_COMMAND_GET_LINE_TABLE_START
-       BL   @BANKCALL_INDEXED                        ;A876 call BANKCALL_INDEXED
-       DATA >1705                                    ;A87A inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;A87C copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JNE  LIST_LIST_COMMAND_A886                   ;A880 if not equal (or not zero), go to LIST_LIST_COMMAND_A886
-       MOV  @CARTVARS_VAR_7960,R0                    ;A882 copy CARTVARS_VAR_7960 to R0
+       MOV  @CARTVARS_FOUND_LINE_HIGH,R0             ;A882 copy CARTVARS_FOUND_LINE_HIGH to R0
 LIST_LIST_COMMAND_A886
        MOV  R0,@PAD_LINE_NUMBER                      ;A886 copy R0 to PAD_LINE_NUMBER
        JMP  LIST_LIST_COMMAND_A8DA                   ;A88A go to LIST_LIST_COMMAND_A8DA
@@ -58,19 +59,16 @@ LIST_LIST_COMMAND_A88C
        AI   R2,>000A                                 ;A8A8 add >000A (10) to R2
        MOV  R2,@SYSDATA_VAR_60E6                     ;A8AC copy R2 to SYSDATA_VAR_60E6
        LI   R0,>0002                                 ;A8B0 R0 = >0002 (2)
-       BL   @BANKCALL_INDEXED                        ;A8B4 call BANKCALL_INDEXED
-       DATA >1203                                    ;A8B8 inline: call FILE_OPERATION in bank 2
-       MOV  R0,R0                                    ;A8BA test R0 against zero
+       BL   @PROGFILE_FILE_OPERATION                 ; do file operation R0; status = its error code
        JNE  LIST_LIST_COMMAND_RAISE_ERROR            ;A8BC if not equal (or not zero), go to LIST_LIST_COMMAND_RAISE_ERROR
        CLR  @CARTVARS_ARGUMENTS                      ;A8BE CARTVARS_ARGUMENTS = 0
        LI   R0,>0004                                 ;A8C2 R0 = >0004 (4)
-       BL   @BANKCALL_INDEXED                        ;A8C6 call BANKCALL_INDEXED
-       DATA >1203                                    ;A8CA inline: call FILE_OPERATION in bank 2
-       MOV  R0,R0                                    ;A8CC test R0 against zero
+       BL   @PROGFILE_FILE_OPERATION                 ; do file operation R0; status = its error code
        JNE  LIST_LIST_COMMAND_RAISE_ERROR            ;A8CE if not equal (or not zero), go to LIST_LIST_COMMAND_RAISE_ERROR
        DEC  @CARTVARS_WORD_COUNT                     ;A8D0 subtract 1 from CARTVARS_WORD_COUNT
        JEQ  LIST_LIST_COMMAND_GET_LINE_TABLE_START   ;A8D4 if equal (or zero), go to LIST_LIST_COMMAND_GET_LINE_TABLE_START
        INCT R15                                      ;A8D6 add 2 to R15
+       BL   @LISTRANGE_CONVERT                       ; accept 100-200 as well as 100,200
        JMP  LIST_LIST_COMMAND_LOOP                   ;A8D8 go to LIST_LIST_COMMAND_LOOP
 LIST_LIST_COMMAND_A8DA
        DEC  @CARTVARS_WORD_COUNT                     ;A8DA subtract 1 from CARTVARS_WORD_COUNT
@@ -80,18 +78,15 @@ LIST_LIST_COMMAND_A8DA
        JMP  LIST_LIST_COMMAND_GET_LINE_TABLE_END     ;A8E6 go to LIST_LIST_COMMAND_GET_LINE_TABLE_END
        MOV  @PAD_LENGTH,R0                           ;A8E8 copy PAD_LENGTH to R0
        JEQ  LIST_LIST_COMMAND_GET_LINE_TABLE_END     ;A8EC if equal (or zero), go to LIST_LIST_COMMAND_GET_LINE_TABLE_END
-       BL   @BANKCALL_INDEXED                        ;A8EE call BANKCALL_INDEXED
-       DATA >1705                                    ;A8F2 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;A8F4 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JNE  LIST_LIST_COMMAND_A8FE                   ;A8F8 if not equal (or not zero), go to LIST_LIST_COMMAND_A8FE
-       MOV  @CARTVARS_VAR_795E,R0                    ;A8FA copy CARTVARS_VAR_795E to R0
+       MOV  @CARTVARS_FOUND_LINE_LOW,R0              ;A8FA copy CARTVARS_FOUND_LINE_LOW to R0
 LIST_LIST_COMMAND_A8FE
        MOV  R0,@PAD_LINE_STEP                        ;A8FE copy R0 to PAD_LINE_STEP
        JMP  LIST_LIST_COMMAND_SET_LINE_PTR           ;A902 go to LIST_LIST_COMMAND_SET_LINE_PTR
 LIST_LIST_COMMAND_LOOP2
        MOV  R0,@PAD_LINE_STEP                        ;A904 copy R0 to PAD_LINE_STEP
-       BL   @BANKCALL_INDEXED                        ;A908 call BANKCALL_INDEXED
-       DATA >1024                                    ;A90C inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;A908 R1 = word at R0 in bank 0
        C    R1,@PAD_FAC                              ;A90E compare R1 with PAD_FAC
        JH   LIST_LIST_COMMAND_SET_LINE_PTR           ;A912 if higher, unsigned, go to LIST_LIST_COMMAND_SET_LINE_PTR
        S    @SYSDATA_CONST_0004,R0                   ;A914 subtract SYSDATA_CONST_0004 from R0 [>0004]
@@ -100,8 +95,6 @@ LIST_LIST_COMMAND_A91A
        LI   R0,>3300                                 ;A91A error number: ARGUMENT NOT NUMERIC
 LIST_LIST_COMMAND_RAISE_ERROR
        BL   @ERROR_REPORT                            ;A91E call ERROR_REPORT
-       LI   R0,>1603                                 ;A922 error number: LINE NOT FOUND
-       JMP  LIST_LIST_COMMAND_RAISE_ERROR            ;A926 go to LIST_LIST_COMMAND_RAISE_ERROR
 LIST_LIST_COMMAND_A928
        BL   @RESEQUENCE_ERR_NO_PROGRAM_PRESENT       ;A928 call RESEQUENCE_ERR_NO_PROGRAM_PRESENT
 LIST_LIST_COMMAND_A92C
@@ -113,26 +106,26 @@ LIST_LIST_COMMAND_GET_LINE_TABLE_END
        MOV  @PAD_LINE_TABLE_END,@PAD_LINE_STEP       ;A93A copy PAD_LINE_TABLE_END to PAD_LINE_STEP
 LIST_LIST_COMMAND_SET_LINE_PTR
        MOV  @PAD_LINE_NUMBER,@PAD_LINE_PTR           ;A940 copy PAD_LINE_NUMBER to PAD_LINE_PTR
-       BL   @BANKCALL_INDEXED                        ;A946 call BANKCALL_INDEXED
-       DATA >110C                                    ;A94A inline: call LISTLINE_EXPAND_LINE in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;A946 call the routine named next, in bank 1
+       DATA LISTLINE_EXPAND_LINE                     ;A94A inline: routine to call
        MOV  @PAD_FILE_ENTRY,R0                       ;A94C copy PAD_FILE_ENTRY to R0
        JEQ  LIST_LIST_COMMAND_CALL_PRINT_TEXT        ;A950 if equal (or zero), go to LIST_LIST_COMMAND_CALL_PRINT_TEXT
        MOVB @CARTVARS_ARGUMENTS,@SYSDATA_FILE_NUMBER+1 ;A952 copy byte CARTVARS_ARGUMENTS to SYSDATA_FILE_NUMBER+1
        LI   R0,>0004                                 ;A958 R0 = >0004 (4)
-       CLR  @CARTVARS_VAR_7A20+22                    ;A95C CARTVARS_VAR_7A20+22 = 0
-       BL   @BANKCALL_INDEXED                        ;A960 call BANKCALL_INDEXED
-LIST_DATA_A964
-       DATA >1203                                    ;A964 inline: call FILE_OPERATION in bank 2
-       MOV  R0,R0                                    ;A966 test R0 against zero
+       CLR  @CARTVARS_PRINT_PENDING                  ;A95C CARTVARS_PRINT_PENDING = 0
+       BL   @PROGFILE_FILE_OPERATION                 ; do file operation R0; status = its error code
        JNE  LIST_LIST_COMMAND_A9B0                   ;A968 if not equal (or not zero), go to LIST_LIST_COMMAND_A9B0
+* CLEAR stops a listing to a device, too. 2.12 looked at the keyboard only when it listed to the screen
+       BL   @BANKCALL_TO_BANK_1                      ; run a routine in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ; inline: scan the keyboard (card ROM function 2)
+       CB   @PAD_KEY_VALUE,@COMMAND_DATA_A6F6+1      ; is CLEAR pressed (>02)?
+       JEQ  LIST_LIST_COMMAND_LOOP3                  ; yes: close the device and stop
        JMP  LIST_LIST_COMMAND_A984                   ;A96A go to LIST_LIST_COMMAND_A984
 LIST_LIST_COMMAND_CALL_PRINT_TEXT
        LI   R0,CARTVARS_ARGUMENTS                    ;A96C R0 = address of CARTVARS_ARGUMENTS
-       DECT R9                                       ;A970 make room on the data stack
-       MOV  R0,*R9                                   ;A972 push R0 on the data stack
-       BL   @SCREENTEXT_PRINT_TEXT                   ;A974 call SCREENTEXT_PRINT_TEXT
-       BL   @BANKCALL_INDEXED                        ;A978 call BANKCALL_INDEXED
-       DATA >1102                                    ;A97C inline: call CARDROM_ENTER in bank 1
+       BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0
+       BL   @BANKCALL_TO_BANK_1                      ;A978 call the routine named next, in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ;A97C inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;A97E copy byte PAD_GPL_STATUS to R0
 LIST_LIST_COMMAND_A982
        JNE  LIST_LIST_COMMAND_CHECK_KEY_VALUE        ;A982 if not equal (or not zero), go to LIST_LIST_COMMAND_CHECK_KEY_VALUE
@@ -144,9 +137,7 @@ LIST_LIST_COMMAND_LOOP3
        MOV  @PAD_FILE_ENTRY,R0                       ;A992 copy PAD_FILE_ENTRY to R0
        JEQ  LIST_LIST_COMMAND_A9A6                   ;A996 if equal (or zero), go to LIST_LIST_COMMAND_A9A6
        LI   R0,>0003                                 ;A998 R0 = >0003 (3)
-       BL   @BANKCALL_INDEXED                        ;A99C call BANKCALL_INDEXED
-       DATA >1203                                    ;A9A0 inline: call FILE_OPERATION in bank 2
-       MOV  R0,R0                                    ;A9A2 test R0 against zero
+       BL   @PROGFILE_FILE_OPERATION                 ; do file operation R0; status = its error code
        JNE  LIST_LIST_COMMAND_A9B0                   ;A9A4 if not equal (or not zero), go to LIST_LIST_COMMAND_A9B0
 LIST_LIST_COMMAND_A9A6
        CLR  R0                                       ;A9A6 R0 = 0
@@ -160,8 +151,8 @@ LIST_LIST_COMMAND_CHECK_KEY_VALUE
        CB   @PAD_KEY_VALUE,@COMMAND_DATA_A6F6+1      ;A9B2 compare byte PAD_KEY_VALUE with COMMAND_DATA_A6F6+1 [>02]
        JEQ  LIST_LIST_COMMAND_LOOP3                  ;A9B8 if equal (or zero), go to LIST_LIST_COMMAND_LOOP3
 LIST_LIST_COMMAND_LOOP4
-       BL   @BANKCALL_INDEXED                        ;A9BA call BANKCALL_INDEXED
-       DATA >1102                                    ;A9BE inline: call CARDROM_ENTER in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;A9BA call the routine named next, in bank 1
+       DATA CARDROM_SCAN_KEYBOARD                    ;A9BE inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;A9C0 copy byte PAD_GPL_STATUS to R0
 LIST_LIST_COMMAND_A9C4
        JEQ  LIST_LIST_COMMAND_LOOP4                  ;A9C4 if equal (or zero), go to LIST_LIST_COMMAND_LOOP4
