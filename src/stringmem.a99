@@ -31,18 +31,30 @@ STRINGMEM_ALLOCATE_LOOP
        AI   R0,>003A                                 ; keep some space for work
        C    R1,R0                                    ; is there room?
        JLE  STRINGMEM_ALLOCATE_CLEAN_UP              ; if not, clean up first
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .ifdef SAMS
+       MOV  @PAD_STRING_NEXT,R0                      ; R0 = highest free address
+       AI   R1,-6                                    ; make room for the three words in front of it
+       .memcard_map_copy 2                           ; select memory bank 2 at both ends of the string
+       MOV  @PAD_LENGTH,R2                           ; R2 = length
+       MOV  R2,*R0                                   ; store the length behind the string
+       .else
+       .memcard_map_data 2                           ; select memory bank 2
        MOV  @PAD_STRING_NEXT,R0                      ; R0 = highest free address
        MOV  @PAD_LENGTH,R2                           ; R2 = length
        MOV  R2,*R0                                   ; store the length behind the string
        AI   R1,-6                                    ; make room for the three words in front of it
+       .endif
        MOV  R1,@PAD_STRING_NEXT                      ; this is the highest free address now
        CLR  *R1+                                     ; mark the end of free memory
        CLR  *R1+                                     ; the string has no owner yet
        MOV  R2,*R1+                                  ; store the length in front of the string
        MOV  R1,@PAD_STRING_PTR                       ; the string starts here
+       .ifdef SAMS
+       B    @BANKCOPY_RESTORE_COPY                   ; select bank 3 and return to the caller
+       .else
        B    @PROGREAD_SELECT_BANK_3                  ; select bank 3 and return to the caller
+       .endif
 STRINGMEM_ALLOCATE_RETURN
        B    *R11                                     ; return to the caller
 STRINGMEM_ALLOCATE_CLEAN_UP
@@ -52,6 +64,7 @@ STRINGMEM_ALLOCATE_CLEAN_UP
        MOV  R11,*R10                                 ; save the return address
        BL   @BANKCALL_SELECT_BANK                    ; select the bank given next
        DATA >1003                                    ; inline: memory bank 2
+       .memcard_keep_data 2                          ; and the strings
        BL   @STRINGMEM_COLLECT_GARBAGE               ; pack the strings
        SETO R6                                       ; remember that this is done
        BL   @BANKCALL_SELECT_BANK                    ; select the bank given next
@@ -112,9 +125,11 @@ STRINGMEM_COLLECT_GARBAGE_6530
        CI   R0,>3650                                 ;6548 compare R0 with >3650
        JL   STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ;654C if lower, unsigned, go to STRINGMEM_ALLOCATE_CALL_SELECT_BANK
        BL   @BANKCOPY_WRITE_WORD_BANK_3              ;654E store word R1 at R0 in bank 3
+       .memcard_keep_page 2                          ; the page of bank 2 again
        JMP  STRINGMEM_COLLECT_GARBAGE_655C           ;6554 go to STRINGMEM_COLLECT_GARBAGE_655C
 STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD
        BL   @BANKCOPY_WRITE_WORD_BANK_1              ;6556 store word R1 at R0 in bank 1
+       .memcard_keep_page 2                          ; the page of bank 2 again
 STRINGMEM_COLLECT_GARBAGE_655C
        LWPI >8380                                    ;655C use workspace >8380
        DECT R5                                       ;6560 subtract 2 from R5

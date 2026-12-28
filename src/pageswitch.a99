@@ -1,0 +1,113 @@
+* ======================================================================
+* Module PAGESWITCH - Show whole banks on the SAMS card
+*
+* Only for the SAMS build, in cartridge RAM. Has the page numbers of the four
+* banks, and the routines behind the longer macros of memcard-sams.a99. That file
+* explains how the banks are made of pages.
+*
+* Each routine is called with BLWP, so no register and no status bit of the
+* caller changes, whatever its workspace is.
+*
+* Routines:
+*   PAGESWITCH_ALL_0
+*   PAGESWITCH_ALL_1
+*   PAGESWITCH_ALL_3
+*   PAGESWITCH_ALL_OF
+*   PAGESWITCH_DATA_2
+*   PAGESWITCH_DATA_3
+* ======================================================================
+*
+* --- PAGESWITCH_BANK_0
+* The page registers for each bank: one word for each first digit of an address,
+* 0 to F. Register 0 must stay 0: a search through the cards takes >AA there for
+* the ROM of a card. Registers 4 to 9 do nothing. The word behind the last table is
+* for "the next page" after >Fxxx: that is register 0 once more.
+PAGESWITCH_BANK_0
+       DATA >0000,>0000,>0200,>0300,>0000,>0000,>0000,>0000 ; bank 0, >0000->7FFF
+       DATA >0000,>0000,>0A00,>0B00,>0C00,>0D00,>0E00,>0F00 ; bank 0, >8000->FFFF
+PAGESWITCH_BANK_1
+       DATA >0000,>0000,>1200,>1300,>0000,>0000,>0000,>0000 ; bank 1, >0000->7FFF
+       DATA >0000,>0000,>1A00,>1B00,>1C00,>1D00,>1E00,>1F00 ; bank 1, >8000->FFFF
+PAGESWITCH_BANK_2
+       DATA >0000,>0000,>2200,>2300,>0000,>0000,>0000,>0000 ; bank 2, >0000->7FFF
+       DATA >0000,>0000,>2A00,>2B00,>2C00,>2D00,>2E00,>2F00 ; bank 2, >8000->FFFF
+PAGESWITCH_BANK_3
+       DATA >0000,>0000,>3200,>3300,>0000,>0000,>0000,>0000 ; bank 3, >0000->7FFF
+       DATA >0000,>0000,>3A00,>3B00,>3C00,>3D00,>3E00,>3F00 ; bank 3, >8000->FFFF
+       DATA >0000                                    ; register 0 again
+PAGESWITCH_FILES
+       DATA >1000                                    ; page of the file routines, shown at >E000
+*
+* --- PAGESWITCH_ALL_0
+* The addresses to call: workspace and routine
+PAGESWITCH_ALL_0
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_ALL_0 ; all of bank 0
+PAGESWITCH_ALL_1
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_ALL_1 ; all of bank 1
+PAGESWITCH_ALL_3
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_ALL_3 ; all of bank 3
+PAGESWITCH_ALL_OF
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_ALL_OF ; what the bank in our R0 needs to run
+PAGESWITCH_DATA_2
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_DATA_2 ; high pages of bank 2
+PAGESWITCH_DATA_3
+       DATA PAGESWITCH_WORKSPACE,PAGESWITCH_SHOW_DATA_3 ; high pages of bank 3
+*
+* --- PAGESWITCH_SHOW_ALL_OF
+* The most used one makes the registers of the card their workspace: R2 is then the
+* register for >2000, R10 that for >A000 and so on. LI takes half the time of MOV.
+PAGESWITCH_SHOW_ALL_OF
+       MOV  R0,R0                                    ; which bank?
+       JEQ  PAGESWITCH_SHOW_ALL_0                    ; bank 0
+       DEC  R0                                       ; one less
+       JEQ  PAGESWITCH_SHOW_ALL_1                    ; bank 1
+       DEC  R0                                       ; one less
+       JNE  PAGESWITCH_SHOW_ALL_3                    ; bank 3
+       LWPI MEMCARD_REGISTERS                        ; bank 2: it runs with the high pages of bank 3
+       LI   R2,>2200                                 ; >2000->2FFF
+       LI   R3,>2300                                 ; >3000->3FFF
+       JMP  PAGESWITCH_SHOW_DATA_3                   ; the high pages
+PAGESWITCH_SHOW_ALL_3
+       LWPI MEMCARD_REGISTERS                        ; the registers of the card
+       LI   R2,>3200                                 ; >2000->2FFF
+       LI   R3,>3300                                 ; >3000->3FFF
+PAGESWITCH_SHOW_DATA_3
+       LWPI MEMCARD_REGISTERS                        ; the registers of the card
+       LI   R10,>3A00                                ; >A000->AFFF
+       LI   R11,>3B00                                ; >B000->BFFF
+       LI   R12,>3C00                                ; >C000->CFFF
+       LI   R13,>3D00                                ; >D000->DFFF
+       LI   R14,>3E00                                ; >E000->EFFF
+       LI   R15,>3F00                                ; >F000->FFFF
+PAGESWITCH_DONE
+       LWPI PAGESWITCH_WORKSPACE                     ; R13 to R15 tell the way back
+       RTWP                                          ; back to the caller
+*
+* --- PAGESWITCH_SHOW_ALL_0
+* Less used, so short rather than fast
+PAGESWITCH_SHOW_ALL_1
+       LI   R1,PAGESWITCH_BANK_1+4                   ; R1 = pages of bank 1
+       JMP  PAGESWITCH_SHOW_BOTH                     ; show them
+PAGESWITCH_SHOW_ALL_0
+       LI   R1,PAGESWITCH_BANK_0+4                   ; R1 = pages of bank 0
+PAGESWITCH_SHOW_BOTH
+       MOV  *R1+,@MEMCARD_REGISTERS+4                ; >2000->2FFF
+       MOV  *R1,@MEMCARD_REGISTERS+6                 ; >3000->3FFF
+       AI   R1,14                                    ; R1 = high pages of that bank
+       JMP  PAGESWITCH_SHOW_DATA                     ; show them
+PAGESWITCH_SHOW_DATA_2
+       LI   R1,PAGESWITCH_BANK_2+20                  ; R1 = high pages of bank 2
+PAGESWITCH_SHOW_DATA
+       LI   R2,MEMCARD_REGISTERS+20                  ; R2 = register for >A000
+       MOV  *R1+,*R2+                                ; >A000->AFFF
+       MOV  *R1+,*R2+                                ; >B000->BFFF
+       MOV  *R1+,*R2+                                ; >C000->CFFF
+       MOV  *R1+,*R2+                                ; >D000->DFFF
+       MOV  *R1+,*R2+                                ; >E000->EFFF
+       MOV  *R1+,*R2+                                ; >F000->FFFF
+       RTWP                                          ; back to the caller
+*
+* --- PAGESWITCH_WORKSPACE
+* The caller of PAGESWITCH_ALL_OF puts the bank number in R0
+PAGESWITCH_WORKSPACE
+       BSS  32                                       ; 16 registers

@@ -1,0 +1,213 @@
+* ======================================================================
+* Module MEMCARD - Hardware layer for the SAMS memory card
+*
+* Everything that depends on the memory card is in this file: its addresses,
+* and one macro for each thing the program asks of the card. The other modules
+* use only these names. memcard-myarc.a99 has the same names for the Myarc card.
+* The longer routines and the tables are in module PAGESWITCH.
+*
+* The card shows a page of 4K at each 4K of >2000->3FFF and >A000->FFFF. The
+* register for the address >x000 is the word at >4000 + 2 * x. Its high byte is
+* the number of the page; the low byte must be 0. The registers are there only
+* while CRU bit 0 of the card is on. They hide the ROM of any other card, so they
+* are switched off before another card is used. The pages stay as they are then.
+*
+* The four banks of the Myarc card are made of pages: page = 16 * bank + x.
+*   0  the BASIC program, and low memory for assembly programs
+*   1  tokenizer and other routines, and the variables
+*   2  graphics and file routines, and the strings
+*   3  the interpreter and the value stack
+* Page >10 holds the file routines. Bank 0 has the pages that a plain 32K has.
+*
+* Only pages that are needed are switched. SYSDATA_CURRENT_BANK tells whose
+* pages are at >2000->3FFF. At >A000->FFFF are those of the same bank, but for
+* bank 2 those of bank 3: its routines rarely need the strings, and those that do
+* ask for them with memcard_keep_data 2, and memcard_keep_data 3 when done.
+* Routines that borrow a page for a moment always put back the one of bank 3.
+* A caller in another bank uses memcard_keep_page after that.
+*
+* Where the page is known, PROGREAD and PAGESWITCH make the registers their workspace
+* with LWPI MEMCARD_REGISTERS: Rx is then the register for >x000, and LI is twice as
+* fast as MOV. No interrupt may come in between; the interpreter has them off.
+*
+* R12 and R13 may change in a macro where the Myarc version uses R12.
+* After memcard_map_page and the like, R12 must stay as it is up to the
+* memcard_restore_page. b is a number, 0 to 3.
+*   memcard_file_mark                   the bytes that show that a file is for this card
+*   memcard_begin                       before the others: Myarc needs the CRU address of the card in R12
+*   memcard_map_page b,Rn               the memory at the address in Rn, up to a word
+*   memcard_map_two_pages b,Rn          at most 256 bytes from the address in Rn up
+*   memcard_point_page b,a,Rn           Rn = word at a; then as map_page b,Rn
+*   memcard_point_two_pages b,a,Rn      Rn = word at a; then as map_two_pages b,Rn
+*   memcard_map_copy b                  at most 256 bytes from R0 up and from R1 up
+*   memcard_map_code b                  the routines at >2000->3FFF
+*   memcard_map_data b                  the data at >A000->FFFF
+*   memcard_map_all b                   the whole bank
+*   memcard_restore_page b              back to bank b after map_page or point_page
+*   memcard_restore_two_pages b         back to bank b after map_two_pages or point_two_pages
+*   memcard_map_code_of Rn              as map_code, for the bank in Rn
+*   memcard_map_all_of Rn               the memory in which bank Rn runs, see below
+*   memcard_keep_page b                 for a caller in bank b other than 3, after a routine that put back a page of bank 3
+*   memcard_keep_two_pages b            the same for two pages
+*   memcard_keep_data b                 the high pages, for a routine in bank 2 or for all of bank 3 again
+*   memcard_map_files                   the file routines at >E000, where they are not in cartridge RAM
+*   memcard_leave_files b               bank b at >E000 again
+*   memcard_hide                        before other cards or assembly programs run; R12 changes
+*   memcard_show                        after that; R12 must still be as memcard_hide left it, and the status stays
+*   memcard_show_again                  the same, if R12 was changed; R12 and the status change
+*   memcard_rom_on                      card ROM on
+*   memcard_rom_off                     card ROM off
+*
+* A comment behind a macro call does not reach the listing.
+* ======================================================================
+MEMCARD_CRU              EQU  >1E00  ; CRU address of the card: bit 0 shows the registers, bit 1 uses them
+MEMCARD_REGISTERS        EQU  >4000  ; the page registers
+MEMCARD_BASIC_ENTRY      EQU  >7C0A  ; the loader starts here when it comes from TI BASIC
+MEMCARD_FILE_MARK_SIZE   EQU  8      ; length of memcard_file_mark
+MEMCARD_BUILD            EQU  2      ; one higher for each release of the SAMS files
+*
+* --- memcard_file_mark
+       .defm memcard_file_mark
+       TEXT 'XBSAMS'                                 ; name of the files
+       DATA MEMCARD_BUILD                            ; number of the build
+       .endm
+*
+* --- memcard_begin
+       .defm memcard_begin
+       .endm
+*
+* --- memcard_map_page
+       .defm memcard_map_page
+       MOV  #2,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page; the lowest bit does not count for words
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show that page of bank #1
+       .endm
+*
+* --- memcard_map_two_pages
+       .defm memcard_map_two_pages
+       MOV  #2,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page; the lowest bit does not count for words
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show that page of bank #1
+       MOV  @PAGESWITCH_BANK_#1+2(R12),@MEMCARD_REGISTERS+2(R12) ; and the next one
+       .endm
+*
+* --- memcard_point_page
+       .defm memcard_point_page
+       MOV  #2,#3                                    ; get the address
+       MOV  #3,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page; the lowest bit does not count for words
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show that page of bank #1
+       .endm
+*
+* --- memcard_point_two_pages
+       .defm memcard_point_two_pages
+       MOV  #2,#3                                    ; get the address
+       MOV  #3,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page; the lowest bit does not count for words
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show that page of bank #1
+       MOV  @PAGESWITCH_BANK_#1+2(R12),@MEMCARD_REGISTERS+2(R12) ; and the next one
+       .endm
+*
+* --- memcard_map_copy
+       .defm memcard_map_copy
+       MOV  R0,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page; the lowest bit does not count for words
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show that page of bank #1
+       MOV  @PAGESWITCH_BANK_#1+2(R12),@MEMCARD_REGISTERS+2(R12) ; and the next one
+       MOV  R1,R13                                   ; the other address
+       SRL  R13,11                                   ; register of its page
+       MOV  @PAGESWITCH_BANK_#1(R13),@MEMCARD_REGISTERS(R13) ; show that page of bank #1
+       MOV  @PAGESWITCH_BANK_#1+2(R13),@MEMCARD_REGISTERS+2(R13) ; and the next one
+       .endm
+*
+* --- memcard_map_code
+       .defm memcard_map_code
+       MOV  @PAGESWITCH_BANK_#1+4,@MEMCARD_REGISTERS+4 ; show the page of bank #1 at >2000
+       MOV  @PAGESWITCH_BANK_#1+6,@MEMCARD_REGISTERS+6 ; and at >3000
+       .endm
+*
+* --- memcard_map_data
+       .defm memcard_map_data
+       BLWP @PAGESWITCH_DATA_#1                      ; show the six high pages of bank #1
+       .endm
+*
+* --- memcard_map_all
+       .defm memcard_map_all
+       BLWP @PAGESWITCH_ALL_#1                       ; show the eight pages of bank #1
+       .endm
+*
+* --- memcard_restore_page
+       .defm memcard_restore_page
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show the page of bank #1 again
+       .endm
+*
+* --- memcard_restore_two_pages
+       .defm memcard_restore_two_pages
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show the page of bank #1 again
+       MOV  @PAGESWITCH_BANK_#1+2(R12),@MEMCARD_REGISTERS+2(R12) ; and the next one
+       .endm
+*
+* --- memcard_map_code_of
+       .defm memcard_map_code_of
+       MOV  #1,R12                                   ; bank number
+       SLA  R12,5                                    ; place of its pages in the table
+       MOV  @PAGESWITCH_BANK_0+4(R12),@MEMCARD_REGISTERS+4 ; show its page at >2000
+       MOV  @PAGESWITCH_BANK_0+6(R12),@MEMCARD_REGISTERS+6 ; and at >3000
+       .endm
+*
+* --- memcard_map_all_of
+       .defm memcard_map_all_of
+       MOV  #1,@PAGESWITCH_WORKSPACE                 ; bank number, for the routine
+       BLWP @PAGESWITCH_ALL_OF                       ; show the pages in which that bank runs
+       .endm
+*
+* --- memcard_keep_page
+       .defm memcard_keep_page
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show the page of bank #1 again
+       .endm
+*
+* --- memcard_keep_two_pages
+       .defm memcard_keep_two_pages
+       MOV  @PAGESWITCH_BANK_#1(R12),@MEMCARD_REGISTERS(R12) ; show the page of bank #1 again
+       MOV  @PAGESWITCH_BANK_#1+2(R12),@MEMCARD_REGISTERS+2(R12) ; and the next one
+       .endm
+*
+* --- memcard_keep_data
+       .defm memcard_keep_data
+       BLWP @PAGESWITCH_DATA_#1                      ; show the six high pages of bank #1
+       .endm
+*
+* --- memcard_map_files
+       .defm memcard_map_files
+       MOV  @PAGESWITCH_FILES,@MEMCARD_REGISTERS+28  ; show the file routines at >E000
+       .endm
+*
+* --- memcard_leave_files
+       .defm memcard_leave_files
+       MOV  @PAGESWITCH_BANK_#1+28,@MEMCARD_REGISTERS+28 ; show bank #1 at >E000 again
+       .endm
+*
+* --- memcard_hide
+       .defm memcard_hide
+       LI   R12,MEMCARD_CRU                          ; CRU address of the card
+       SBZ  0                                        ; hide the registers; the pages stay as they are
+       .endm
+*
+* --- memcard_show
+       .defm memcard_show
+       SBO  0                                        ; show the registers again
+       .endm
+*
+* --- memcard_show_again
+       .defm memcard_show_again
+       LI   R12,MEMCARD_CRU                          ; CRU address of the card
+       SBO  0                                        ; show the registers
+       .endm
+*
+* --- memcard_rom_on
+       .defm memcard_rom_on
+       .endm
+*
+* --- memcard_rom_off
+       .defm memcard_rom_off
+       .endm

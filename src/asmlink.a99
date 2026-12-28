@@ -50,6 +50,7 @@ ASMLINK_NUMREF_SET_VALUE_STACK
        MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;768E copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
        BL   @BANKCALL_SELECT_BANK                    ;7694 call BANKCALL_SELECT_BANK
        DATA >1001                                    ;7698 inline: select bank 0
+       .memcard_hide                                 ; the assembly program goes on
        LWPI >2038                                    ;769A use workspace >2038
        RTWP                                          ;769E return and restore the caller workspace
 ASMLINK_NUMREF_ERR_STRING_NUMBER_MISMATCH
@@ -89,6 +90,10 @@ ASMLINK_SELECT_ARGUMENT
        MOV  @>0004(R13),@CARTVARS_LINK_STRING        ;7700 copy the field at R13+4 to CARTVARS_LINK_STRING
        MOV  R11,@PAD_XB_WORKSPACE+22                 ;7706 copy R11 to PAD_XB_WORKSPACE+22
        LWPI PAD_XB_WORKSPACE                         ;770A use workspace PAD_XB_WORKSPACE
+       .ifdef SAMS
+       LIMI >0000                                    ; no interrupts; RTWP brings back the setting of the caller
+       .memcard_show_again                           ; the card registers are needed
+       .endif
        DECT R10                                      ;770E make room on the return stack
        MOV  R11,*R10                                 ;7710 save the return address
        BL   @BANKCALL_SELECT_BANK                    ;7712 call BANKCALL_SELECT_BANK

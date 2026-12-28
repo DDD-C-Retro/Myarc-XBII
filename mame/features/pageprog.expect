@@ -1,0 +1,1650 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >
+== DELETE "DSK1.OLOAD"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >DELETE "DSK1.OLOAD"
+
+  >_
+== DELETE "DSK1.DEMO3M"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >DELETE "DSK1.OLOAD"
+
+  >DELETE "DSK1.DEMO3M"
+
+  >_
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >
+== SAVE "DSK1.T",MERGE
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >101 N=N+123::IF N>500 THEN
+  N=N-400 ELSE IF N>300 THEN N
+  =N+7 ELSE N=N+1
+  >102 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY"::L=L+LEN(A$)+POS(A$,
+  "Y",1)
+  >103 GOSUB 30000::READ Q,Q$,
+  Q1,R$::S=S+Q+Q1+LEN(Q$&R$)
+  >104 DATA 12,"HELLO",-3.5,WO
+  RLD
+  >105 ON 2 GOTO 106,107
+  >106 X=X+1
+  >107 FOR I=1 TO 2::S=S+I::NE
+  XT I::IF S<0 THEN 106
+  >108 ! COMMENT
+  >SAVE "DSK1.T",MERGE
+  >_
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >
+== RUN
+  DISPLAY,VARIABLE 163
+  >30 FOR B=0 TO 43::FOR J=1 T
+  O 8::N=1000+B*10+J::U$=T$(J)
+
+  >35 IF J<>5 AND J<>7 THEN 70
+
+  >40 FOR K=106 TO 107::P=POS(
+  U$,CHR$(201)&CHR$(0)&CHR$(K)
+  ,1)::IF P=0 THEN 60
+  >50 M=N-J+K-100::U$=SEG$(U$,
+  1,P)&CHR$(INT(M/256))&CHR$(M
+  -256*INT(M/256))&SEG$(U$,P+3
+  ,255)
+  >60 NEXT K
+  >70 PRINT #1:CHR$(INT(N/256)
+  )&CHR$(N-256*INT(N/256))&U$
+  >80 NEXT J::NEXT B::PRINT #1
+  :CHR$(255)&CHR$(255)::CLOSE
+  #1::PRINT "MADE"
+  >RUN
+  MADE
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >_
+== MERGE "DSK1.B"
+  >27 !
+  >28 !
+  >29 !
+  >30 !
+  >31 !
+  >32 !
+  >33 !
+  >34 !
+  >35 !
+  >36 !
+  >37 !
+  >38 !
+  >39 !
+  >40 !
+  >41 !
+  >42 !
+  >43 !
+  >44 !
+  >900 N,L,S,X=0::RESTORE 1004
+
+  >30000 L=L+1::RETURN
+  >29000 PRINT N;L;S;X::STOP
+  >MERGE "DSK1.B"
+  >
+== SIZE
+  >31 !
+  >32 !
+  >33 !
+  >34 !
+  >35 !
+  >36 !
+  >37 !
+  >38 !
+  >39 !
+  >40 !
+  >41 !
+  >42 !
+  >43 !
+  >44 !
+  >900 N,L,S,X=0::RESTORE 1004
+
+  >30000 L=L+1::RETURN
+  >29000 PRINT N;L;S;X::STOP
+  >MERGE "DSK1.B"
+  >SIZE
+  STRING   FREE . 24552
+  VARIABLE FREE . 24552
+  PROGRAM  FREE . 11830
+  >
+== RUN
+  >35 !
+  >36 !
+  >37 !
+  >38 !
+  >39 !
+  >40 !
+  >41 !
+  >42 !
+  >43 !
+  >44 !
+  >900 N,L,S,X=0::RESTORE 1004
+
+  >30000 L=L+1::RETURN
+  >29000 PRINT N;L;S;X::STOP
+  >MERGE "DSK1.B"
+  >SIZE
+  STRING   FREE . 24552
+  VARIABLE FREE . 24552
+  PROGRAM  FREE . 11830
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+  >40 !
+  >41 !
+  >42 !
+  >43 !
+  >44 !
+  >900 N,L,S,X=0::RESTORE 1004
+
+  >30000 L=L+1::RETURN
+  >29000 PRINT N;L;S;X::STOP
+  >MERGE "DSK1.B"
+  >SIZE
+  STRING   FREE . 24552
+  VARIABLE FREE . 24552
+  PROGRAM  FREE . 11830
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >1
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+  >900 N,L,S,X=0::RESTORE 1004
+
+  >30000 L=L+1::RETURN
+  >29000 PRINT N;L;S;X::STOP
+  >MERGE "DSK1.B"
+  >SIZE
+  STRING   FREE . 24552
+  VARIABLE FREE . 24552
+  PROGRAM  FREE . 11830
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >1
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >2
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+  >SIZE
+  STRING   FREE . 24552
+  VARIABLE FREE . 24552
+  PROGRAM  FREE . 11830
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >1
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >2
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >3
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >1
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >2
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >3
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >4
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >2
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >3
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >4
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >5
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >3
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >4
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >5
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >6
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >4
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >5
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >6
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >7
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >5
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >6
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >7
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >8
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >6
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >7
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >8
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >9
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >7
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >8
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >9
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >10
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >8
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >9
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >10
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >11
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >9
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >10
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >11
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >12
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >10
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >11
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >12
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >13
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >11
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >12
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >13
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >14
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >12
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >13
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >14
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >15
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >13
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >14
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >15
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >16
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >14
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >15
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >16
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >17
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >15
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >16
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >17
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >18
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >16
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >17
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >18
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >19
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >17
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >18
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >19
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >20
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >18
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >19
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >20
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >21
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >19
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >20
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >21
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >22
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >20
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >21
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >22
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >23
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >21
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >22
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >23
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >24
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >22
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >23
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >24
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >25
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >23
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >24
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >25
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >26
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >24
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >25
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >26
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >27
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >25
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >26
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >27
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >28
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >26
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >27
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >28
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >29
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >27
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >28
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >29
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >30
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >28
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >29
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >30
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >31
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >29
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >30
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >31
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >32
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >30
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >31
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >32
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >33
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >31
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >32
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >33
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >34
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >32
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >33
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >34
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >35
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >33
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >34
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >35
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >36
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >34
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >35
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >36
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >37
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >35
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >36
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >37
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >38
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >36
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >37
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >38
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >39
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >37
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >38
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >39
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >40
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >38
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >39
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >40
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >41
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >39
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >40
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >41
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >42
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >40
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >41
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >42
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >43
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== RUN
+   369  572  946  0
+
+  * READY *
+  >41
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >42
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >43
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >44
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== LIST 1150,1183
+   N=N+7 ELSE N=N+1
+  1172 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1173 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  1174 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1175 ON 2 GOTO 1176,1177
+  1176 X=X+1
+  1177 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1176
+  1178 ! COMMENT
+  1181 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1182 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1183 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  >
+== LIST 1330,1363
+   N=N+7 ELSE N=N+1
+  1352 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1353 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  1354 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1355 ON 2 GOTO 1356,1357
+  1356 X=X+1
+  1357 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1356
+  1358 ! COMMENT
+  1361 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1362 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1363 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  >
+== RES 100,10
+  1352 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1353 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  1354 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1355 ON 2 GOTO 1356,1357
+  1356 X=X+1
+  1357 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1356
+  1358 ! COMMENT
+  1361 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1362 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1363 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  >RES 100,10
+  >_
+== RUN
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  1354 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1355 ON 2 GOTO 1356,1357
+  1356 X=X+1
+  1357 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1356
+  1358 ! COMMENT
+  1361 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1362 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1363 GOSUB 30000 :: READ Q,Q
+  $,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R
+  $)
+  >RES 100,10
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >
+== LIST 1000,1200
+  1090 GOSUB 3640 :: READ Q,Q$
+  ,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R$
+  )
+  1100 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1110 ON 2 GOTO 1120,1130
+  1120 X=X+1
+  1130 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1120
+  1140 ! COMMENT
+  1150 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1160 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1170 GOSUB 3640 :: READ Q,Q$
+  ,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R$
+  )
+  1180 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1190 ON 2 GOTO 1200,1210
+  1200 X=X+1
+  >_
+== DELETE "DSK1.B"
+  )
+  1100 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1110 ON 2 GOTO 1120,1130
+  1120 X=X+1
+  1130 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1120
+  1140 ! COMMENT
+  1150 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1160 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1170 GOSUB 3640 :: READ Q,Q$
+  ,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R$
+  )
+  1180 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1190 ON 2 GOTO 1200,1210
+  1200 X=X+1
+  >DELETE "DSK1.B"
+
+  >
+== SAVE "DSK1.C"
+  1100 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1110 ON 2 GOTO 1120,1130
+  1120 X=X+1
+  1130 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 1120
+  1140 ! COMMENT
+  1150 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  1160 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  1170 GOSUB 3640 :: READ Q,Q$
+  ,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R$
+  )
+  1180 DATA 12,"HELLO",-3.5,WO
+  RLD
+  1190 ON 2 GOTO 1200,1210
+  1200 X=X+1
+  >DELETE "DSK1.B"
+
+  >SAVE "DSK1.C"
+  >_
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >_
+== OLD "DSK1.C"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >OLD "DSK1.C"
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >OLD "DSK1.C"
+  >RUN
+   369  572  946  0
+
+  * READY *
+  >_
+== LIST 2000,2200
+  2100 ! COMMENT
+  2110 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  2120 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  2130 GOSUB 3640 :: READ Q,Q$
+  ,Q1,R$ :: S=S+Q+Q1+LEN(Q$&R$
+  )
+  2140 DATA 12,"HELLO",-3.5,WO
+  RLD
+  2150 ON 2 GOTO 2160,2170
+  2160 X=X+1
+  2170 FOR I=1 TO 2 :: S=S+I :
+  : NEXT I :: IF S<0 THEN 2160
+  2180 ! COMMENT
+  2190 N=N+123 :: IF N>500 THE
+  N N=N-400 ELSE IF N>300 THEN
+   N=N+7 ELSE N=N+1
+  2200 A$=SEG$("ABCDEFGHIJ",3,
+  4)&"XY" :: L=L+LEN(A$)+POS(A
+  $,"Y",1)
+  >_

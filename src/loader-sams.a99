@@ -1,0 +1,457 @@
+* ======================================================================
+* Module LOADER - Load XB II from disk, SAMS version
+*
+* Goes to >7C00. Two programs bring it there: XBSAMS, which starts from TI BASIC
+* (module BASICSTART), and XBSAMSEA, which is this module with the header words of a
+* program file, for Editor/Assembler option 5.
+*
+* It checks the memory, reads XBSAM1 to XBSAM8 from disk into the pages of the SAMS
+* card and into cartridge RAM, and starts the interpreter. XBSAM1 starts with 8 bytes
+* that show that it belongs to this version; without them nothing is loaded.
+* The Myarc card has all of this in its ROM and in loader-myarc.a99.
+*
+* The console ROM does not call devices for us, so the usual search through the cards
+* is here, too. R9 and R10 keep return addresses.
+*
+* Routines:
+*   LOADER_START_EA
+*   LOADER_START_BASIC
+*   LOADER_CHECK_RAM
+*   LOADER_CHECK_CARD
+*   LOADER_FIND_DISK
+*   LOADER_LOAD_FILES
+*   LOADER_READ_FIRST_FILE
+*   LOADER_READ_FILE
+*   LOADER_CALL_DEVICE
+*   LOADER_WAIT_FOR_KEY
+*   LOADER_CLEAR_SCREEN
+*   LOADER_SHOW_TEXT
+*   LOADER_SET_READ_ADDRESS
+*   LOADER_READ_BLOCK
+* ======================================================================
+       DATA >0000,LOADER_END-LOADER_START_EA+6,LOADER_START_EA ; header: last file, length, address
+*
+* --- LOADER_START_EA
+* The Editor/Assembler starts here. Its characters are where they belong.
+LOADER_START_EA
+       CLR  R9                                       ; nothing to add to a character
+       LI   R8,>1000                                 ; free video memory
+       JMP  LOADER_START                             ; the rest is the same
+*
+* --- LOADER_START_BASIC
+* BASICSTART goes here. TI BASIC has the character patterns >60 characters higher.
+       BSS  MEMCARD_BASIC_ENTRY-$                    ; that module knows the address by this name
+LOADER_START_BASIC
+       LI   R9,>6000                                 ; add >60 to a character
+       LI   R8,>0800                                 ; free video memory, below the disk buffers
+LOADER_START
+       LIMI 0                                        ; no interrupts
+       MOV  R9,@LOADER_CHARACTER_BASE                ; keep what to add
+       MOV  R8,@LOADER_VIDEO_BUFFER                  ; and the video address
+       LWPI PAD_XB_WORKSPACE                         ; our workspace
+       CLR  @PAD_INTERRUPT_HOOK                      ; no interrupt routine of the program before us
+       BL   @LOADER_CLEAR_SCREEN                     ; clear the screen
+       JMP  LOADER_CHECK_RAM                         ; pass over the file block
+*
+* --- LOADER_FILE_BLOCK
+* What the device gets: read a program file of at most 8K. The name behind it, and
+* the variables, take the place of code that has run by then and is not used again.
+LOADER_FILE_BLOCK
+       DATA >0500                                    ; operation: load
+       DATA >0000                                    ; address of the data in video memory
+       DATA >0000                                    ; not used
+       DATA >2000                                    ; at most 8K
+       BYTE >00                                      ; characters as they are
+LOADER_NAME_LENGTH
+       BYTE 11                                       ; length of the name
+LOADER_NAME              EQU  $                      ; the name, up to 38 characters
+LOADER_NUMBER_PLACE      EQU  $+38                   ; address of the digit in the name
+LOADER_WRONG_FILE        EQU  $+40                   ; not 0: there was an XBSAM1 of another version
+LOADER_CHARACTER_BASE    EQU  LOADER_START_EA        ; high byte: what to add to a character
+LOADER_VIDEO_BUFFER      EQU  LOADER_START_EA+2      ; video memory for the file block; the data goes behind it
+*
+* --- LOADER_CHECK_RAM
+* We run in cartridge RAM, so there is some. Is >6000 there, and different from >7000?
+LOADER_CHECK_RAM
+       LI   R1,LOADER_TEXT_NO_RAM                    ; message if not
+       LI   R0,>5AA5                                 ; a pattern
+       MOV  R0,@>6000                                ; at the start of the cartridge
+       INV  R0                                       ; another one
+       MOV  R0,@>7000                                ; 4K higher
+       INV  R0                                       ; the first one again
+       C    R0,@>6000                                ; is it still there?
+       JNE  LOADER_GIVE_UP                           ; if not, stop
+*
+* --- LOADER_CHECK_CARD
+* Show four pages at >A000, one of each bank, and write a different word in each.
+* They must all keep it: that needs a SAMS card with 256K.
+LOADER_CHECK_CARD
+       LI   R1,LOADER_TEXT_NO_CARD                   ; message if there is none
+       LI   R12,MEMCARD_CRU                          ; CRU address of the card
+       SBO  0                                        ; show the registers
+       CLR  R0                                       ; page 0
+       LI   R2,MEMCARD_REGISTERS                     ; first register
+LOADER_CHECK_CARD_REGISTER
+       MOV  R0,*R2+                                  ; the page that a plain 32K has there
+       AI   R0,>0100                                 ; next page
+       CI   R0,>1000                                 ; are all 16 done?
+       JNE  LOADER_CHECK_CARD_REGISTER               ; if not, go on
+       SBO  1                                        ; use the pages
+       LI   R0,>3A00                                 ; page of bank 3
+LOADER_CHECK_CARD_WRITE
+       MOV  R0,@MEMCARD_REGISTERS+20                 ; show it at >A000
+       MOV  R0,@>A000                                ; write its number in it
+       AI   R0,->1000                                ; the same page of the bank before
+       JGT  LOADER_CHECK_CARD_WRITE                  ; as long as there is one
+       LI   R0,>0A00                                 ; page of bank 0
+LOADER_CHECK_CARD_READ
+       MOV  R0,@MEMCARD_REGISTERS+20                 ; show it at >A000
+       C    R0,@>A000                                ; is its number still there?
+       JNE  LOADER_GIVE_UP                           ; if not, this is no SAMS card, or too small
+       AI   R0,>1000                                 ; the same page of the next bank
+       CI   R0,>4A00                                 ; are all four done?
+       JNE  LOADER_CHECK_CARD_READ                   ; if not, go on
+       SBZ  0                                        ; hide the registers
+*
+* --- LOADER_FIND_DISK
+* Editor/Assembler left the name of its file in video memory: use that disk. Otherwise,
+* or if it has no XBSAM1, try DSK1 to DSK5.
+LOADER_FIND_DISK
+       MOV  @LOADER_CHARACTER_BASE,R0                ; was it TI BASIC?
+       JNE  LOADER_FIND_DISK_FIRST                   ; if so, the name is lost
+       MOV  @PAD_FAC12,R0                            ; R0 = address behind the device name
+       S    @PAD_FAC_ERROR,R0                        ; minus the length of that name
+       DEC  R0                                       ; R0 = address of the length of the whole name
+       BL   @LOADER_SET_READ_ADDRESS                 ; read there
+       CLR  R2                                       ; clear the low byte
+       MOVB @CONSOLE_VDP_READ,R2                     ; R2 = length
+       SRL  R2,8                                     ; as a word
+       JEQ  LOADER_FIND_DISK_FIRST                   ; 0 is not a name
+       CI   R2,32                                    ; is it too long for us?
+       JH   LOADER_FIND_DISK_FIRST                   ; then it is not a name either
+       LI   R1,LOADER_NAME                           ; R1 = where it goes
+       MOV  R1,R3                                    ; R3 = where our name goes; not known yet
+LOADER_FIND_DISK_NAME
+       MOVB @CONSOLE_VDP_READ,*R1                    ; copy one character
+       CB   *R1+,@LOADER_TEXT_PERIOD                 ; is it a period?
+       JNE  LOADER_FIND_DISK_NAME_NEXT               ; if not, go on
+       MOV  R1,R3                                    ; our name goes behind the last one
+LOADER_FIND_DISK_NAME_NEXT
+       DEC  R2                                       ; one character less
+       JNE  LOADER_FIND_DISK_NAME                    ; are there more?
+       CI   R3,LOADER_NAME                           ; was there a period at all?
+       JEQ  LOADER_FIND_DISK_FIRST                   ; if not, it is not the name of a file
+       BL   @LOADER_READ_FIRST_FILE                  ; is our first file there?
+       JEQ  LOADER_LOAD_FILES                        ; if so, load all
+LOADER_FIND_DISK_FIRST
+       CLR  @LOADER_WRONG_FILE                       ; no wrong file was seen yet
+       LI   R0,LOADER_TEXT_DSK1                      ; start with DSK1.
+       LI   R3,LOADER_NAME                           ; R3 = where it goes
+LOADER_FIND_DISK_COPY
+       MOVB *R0+,*R3+                                ; copy one character
+       CI   R3,LOADER_NAME+5                         ; is all of it there?
+       JNE  LOADER_FIND_DISK_COPY                    ; if not, go on; then R3 = where our name goes
+LOADER_FIND_DISK_TRY
+       BL   @LOADER_READ_FIRST_FILE                  ; is our first file there?
+       JEQ  LOADER_LOAD_FILES                        ; if so, load all
+       LI   R3,LOADER_NAME+5                         ; R3 = where our name goes
+       AB   @LOADER_TEXT_ONE,@LOADER_NAME+3          ; next drive
+       CB   @LOADER_NAME+3,@LOADER_TEXT_SIX          ; was that the last one?
+       JNE  LOADER_FIND_DISK_TRY                     ; if not, try it
+       LI   R1,LOADER_TEXT_CANNOT_READ               ; there is no such file
+       MOV  @LOADER_WRONG_FILE,R0                    ; or was there one of another version?
+       JEQ  LOADER_FIND_DISK_FAILED                  ; if not, that is the message
+       LI   R1,LOADER_TEXT_WRONG_FILE                ; otherwise it is this one
+LOADER_FIND_DISK_FAILED
+       BL   @LOADER_WAIT_FOR_KEY                     ; show it and wait for a key
+       JMP  LOADER_FIND_DISK_FIRST                   ; start again from the first drive
+LOADER_GIVE_UP
+       BL   @LOADER_WAIT_FOR_KEY                     ; show the message and wait for a key
+       LI   R12,MEMCARD_CRU                          ; CRU address of the card
+       SBZ  1                                        ; pages off
+       SBZ  0                                        ; hide the registers
+       BLWP @>0000                                   ; go to the title screen
+*
+* --- LOADER_LOAD_FILES
+* The first file is in video memory. Copy it to its place, read the next one, and so on.
+LOADER_LOAD_FILES
+       LI   R7,LOADER_TABLE                          ; R7 = where the files go
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; R0 = file in video memory
+       AI   R0,MEMCARD_FILE_MARK_SIZE                ; the first one has the mark in front
+LOADER_LOAD_FILES_COPY
+       AI   R0,LOADER_BUFFER_OFFSET                  ; the data is behind the name
+       MOV  *R7+,R1                                  ; R1 = address
+       MOV  *R7+,R2                                  ; R2 = length
+       MOV  *R7+,R3                                  ; R3 = page
+       MOV  R1,R4                                    ; the address again
+       SRL  R4,11                                    ; R4 = place of its register
+       LI   R12,MEMCARD_CRU                          ; CRU address of the card
+       SBO  0                                        ; show the registers
+       MOV  R3,@MEMCARD_REGISTERS(R4)                ; show the page
+       AI   R3,>0100                                 ; and the next one
+       MOV  R3,@MEMCARD_REGISTERS+2(R4)              ; behind it
+       SBZ  0                                        ; hide the registers
+       BL   @LOADER_READ_BLOCK                       ; copy the file
+       CI   R7,LOADER_TABLE_END                      ; was that the last one?
+       JEQ  LOADER_RUN                               ; if so, start
+       MOV  @LOADER_NUMBER_PLACE,R0                  ; R0 = place of the digit in the name
+       AB   @LOADER_TEXT_ONE,*R0                     ; next file
+LOADER_LOAD_FILES_READ
+       BL   @LOADER_READ_FILE                        ; read it
+       JNE  LOADER_LOAD_FILES_FAILED                 ; did that work?
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; R0 = file in video memory
+       JMP  LOADER_LOAD_FILES_COPY                   ; copy it
+LOADER_LOAD_FILES_FAILED
+       LI   R1,LOADER_TEXT_CANNOT_READ               ; message
+       BL   @LOADER_WAIT_FOR_KEY                     ; show it and wait for a key
+       JMP  LOADER_LOAD_FILES_READ                   ; try again
+LOADER_RUN
+       SBO  0                                        ; show the registers: the interpreter needs them
+       BLWP @PAGESWITCH_ALL_3                        ; memory bank 3; this routine is there now
+       B    @STARTUP_ENTRY                           ; start XB II
+*
+* --- LOADER_READ_FIRST_FILE
+* R3 = where our name goes in LOADER_NAME. Sets EQ if XBSAM1 is there and is ours.
+LOADER_READ_FIRST_FILE
+       MOV  R11,R9                                   ; keep the return address
+       LI   R0,LOADER_TEXT_FILE                      ; name of the first file
+LOADER_READ_FIRST_FILE_NAME
+       MOVB *R0+,*R3+                                ; copy one character
+       CI   R0,LOADER_TEXT_FILE+6                    ; is all of it there?
+       JNE  LOADER_READ_FIRST_FILE_NAME              ; if not, go on
+       MOV  R3,R0                                    ; end of the name
+       AI   R0,-LOADER_NAME                          ; R0 = length of the name
+       SWPB R0                                       ; as a byte
+       MOVB R0,@LOADER_NAME_LENGTH                   ; store it in front of the name
+       DEC  R3                                       ; the digit is the last character
+       MOV  R3,@LOADER_NUMBER_PLACE                  ; keep its place
+       BL   @LOADER_READ_FILE                        ; read the file
+       JNE  LOADER_READ_FIRST_FILE_RETURN            ; if there is none, return
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; R0 = file in video memory
+       AI   R0,LOADER_BUFFER_OFFSET                  ; the data is behind the name
+       BL   @LOADER_SET_READ_ADDRESS                 ; read there
+       LI   R1,LOADER_MARK                           ; R1 = the mark of our files
+       LI   R2,MEMCARD_FILE_MARK_SIZE                ; R2 = its length
+LOADER_READ_FIRST_FILE_COMPARE
+       CB   @CONSOLE_VDP_READ,*R1+                   ; is this byte right?
+       JNE  LOADER_READ_FIRST_FILE_WRONG             ; if not, it is another version
+       DEC  R2                                       ; one byte less
+       JNE  LOADER_READ_FIRST_FILE_COMPARE           ; are there more? If not, EQ is set
+LOADER_READ_FIRST_FILE_RETURN
+       B    *R9                                      ; return
+LOADER_READ_FIRST_FILE_WRONG
+       SETO @LOADER_WRONG_FILE                       ; remember it for the message
+       B    *R9                                      ; return without EQ
+*
+* --- LOADER_READ_FILE
+* Read the file LOADER_NAME into video memory. Sets EQ if that worked.
+LOADER_READ_FILE
+       MOV  R11,R10                                  ; keep the return address
+       MOV  @LOADER_NUMBER_PLACE,R1                  ; the digit in the name
+       MOVB *R1,@LOADER_TEXT_LOADING_DIGIT           ; show which file it is
+       MOVB *R1,@LOADER_TEXT_CANNOT_READ_DIGIT       ; also in the error message
+       LI   R1,LOADER_TEXT_LOADING                   ; what happens
+       BL   @LOADER_SHOW_TEXT                        ; show it
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; R0 = place of the file block in video memory
+       MOV  R0,R1                                    ; the same
+       AI   R1,LOADER_BUFFER_OFFSET                  ; the data goes behind the name
+       MOV  R1,@LOADER_FILE_BLOCK+2                  ; store that in the block
+       ORI  R0,>4000                                 ; write there
+       BL   @LOADER_SET_READ_ADDRESS                 ; set the address
+       LI   R1,LOADER_FILE_BLOCK                     ; R1 = the block
+LOADER_READ_FILE_BLOCK
+       MOVB *R1+,@CONSOLE_VDP_WRITE                  ; write one byte
+       CI   R1,LOADER_NAME+32                        ; is all of it there?
+       JNE  LOADER_READ_FILE_BLOCK                   ; if not, go on
+       CLR  R1                                       ; R1 = length of the device name
+LOADER_READ_FILE_PERIOD
+       CB   @LOADER_NAME(R1),@LOADER_TEXT_PERIOD     ; is this the period?
+       JEQ  LOADER_READ_FILE_CALL                    ; if so, the device name ends here
+       INC  R1                                       ; next character
+       JMP  LOADER_READ_FILE_PERIOD                  ; go on
+LOADER_READ_FILE_CALL
+       MOV  R1,@PAD_FAC_ERROR                        ; the device wants the length here
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; place of the file block
+       AI   R0,10                                    ; its name
+       A    R1,R0                                    ; behind the device name
+       MOV  R0,@PAD_FAC12                            ; the device wants that here
+       BL   @LOADER_CALL_DEVICE                      ; call it; EQ if it is there
+       JNE  LOADER_READ_FILE_RETURN                  ; if not, return
+       MOV  @LOADER_VIDEO_BUFFER,R0                  ; place of the file block
+       INC  R0                                       ; its second byte has the result
+       BL   @LOADER_SET_READ_ADDRESS                 ; read there
+       MOVB @CONSOLE_VDP_READ,R0                     ; R0 = result
+       ANDI R0,>E000                                 ; the error number; EQ if it is 0
+LOADER_READ_FILE_RETURN
+       B    *R10                                     ; return
+*
+* --- LOADER_CALL_DEVICE
+* Look for the device in the ROMs of all cards and call it. Sets EQ if it was found.
+LOADER_CALL_DEVICE
+       MOV  R11,R8                                   ; keep the return address
+       LWPI PAD_GPL_WORKSPACE                        ; devices use this workspace
+       CLR  R1                                       ; the device counts its calls here
+       LI   R12,>0F00                                ; CRU address before the first card
+LOADER_CALL_DEVICE_NEXT_CARD
+       SBZ  0                                        ; ROM of this card off
+       AI   R12,>0100                                ; next card
+       CLR  @PAD_DEVICE_CRU                          ; no card
+       CI   R12,>2000                                ; was that the last one?
+       JEQ  LOADER_CALL_DEVICE_NOT_FOUND             ; if so, there is no such device
+       MOV  R12,@PAD_DEVICE_CRU                      ; tell the device where it is
+       SBO  0                                        ; ROM on
+       LI   R2,>4000                                 ; start of the ROM
+       CB   *R2,@LOADER_CARD_MARK                    ; is there a ROM?
+       JNE  LOADER_CALL_DEVICE_NEXT_CARD             ; if not, try the next card
+       AI   R2,8                                     ; list of device names
+LOADER_CALL_DEVICE_NEXT_NAME
+       MOV  *R2,R2                                   ; next name
+       JEQ  LOADER_CALL_DEVICE_NEXT_CARD             ; if there is none, try the next card
+       MOV  R2,@PAD_DEVICE_LINK                      ; the device wants to know it
+       MOV  R2,R3                                    ; R3 = the entry
+       INCT R3                                       ; behind the link to the next one
+       MOV  *R3+,R9                                  ; R9 = routine
+       MOVB @PAD_FAC_ERROR+1,R5                      ; R5 = length of our name
+       CB   R5,*R3+                                  ; is this name as long?
+       JNE  LOADER_CALL_DEVICE_AGAIN                 ; if not, take the next one
+       SRL  R5,8                                     ; as a word
+       LI   R6,LOADER_NAME                           ; R6 = our name
+LOADER_CALL_DEVICE_COMPARE
+       CB   *R6+,*R3+                                ; is this character the same?
+       JNE  LOADER_CALL_DEVICE_AGAIN                 ; if not, take the next name
+       DEC  R5                                       ; one less
+       JNE  LOADER_CALL_DEVICE_COMPARE               ; are there more?
+       INC  R1                                       ; one call
+       BL   *R9                                      ; call the device
+       JMP  LOADER_CALL_DEVICE_AGAIN                 ; it returns here if the file is not for it
+       SBZ  0                                        ; and here if all is done: ROM off
+       LWPI PAD_XB_WORKSPACE                         ; our workspace
+       C    R8,R8                                    ; set EQ
+       B    *R8                                      ; return
+LOADER_CALL_DEVICE_AGAIN
+       MOV  @PAD_DEVICE_LINK,R2                      ; the entry that did not fit
+       JMP  LOADER_CALL_DEVICE_NEXT_NAME             ; go to the next one
+LOADER_CALL_DEVICE_NOT_FOUND
+       LWPI PAD_XB_WORKSPACE                         ; our workspace
+       MOV  R8,R8                                    ; an address is not 0: EQ is off
+       B    *R8                                      ; return
+*
+* --- LOADER_WAIT_FOR_KEY
+* Show the text at R1 and wait until a key is pressed
+LOADER_WAIT_FOR_KEY
+       MOV  R11,R9                                   ; keep the return address
+       BL   @LOADER_SHOW_TEXT                        ; show the message
+       CLR  @PAD_KEY_MODE                            ; scan the whole keyboard
+LOADER_WAIT_FOR_KEY_SCAN
+       LWPI PAD_GPL_WORKSPACE                        ; the console uses this workspace
+       BL   @CONSOLE_KEY_SCAN                        ; scan the keyboard
+       LWPI PAD_XB_WORKSPACE                         ; our workspace
+       MOVB @PAD_GPL_STATUS,R0                       ; R0 = GPL status
+       ANDI R0,>2000                                 ; is a new key pressed?
+       JEQ  LOADER_WAIT_FOR_KEY_SCAN                 ; if not, go on
+       B    *R9                                      ; return
+*
+* --- LOADER_CLEAR_SCREEN
+LOADER_CLEAR_SCREEN
+       MOV  R11,R6                                   ; keep the return address
+       LI   R0,>4000                                 ; write to the start of video memory
+       BL   @LOADER_SET_READ_ADDRESS                 ; set the address
+       LI   R0,>2000                                 ; a blank
+       AB   @LOADER_CHARACTER_BASE,R0                ; as it is on this screen
+       LI   R2,768                                   ; 24 rows of 32
+LOADER_CLEAR_SCREEN_NEXT
+       MOVB R0,@CONSOLE_VDP_WRITE                    ; write it
+       DEC  R2                                       ; one less
+       JNE  LOADER_CLEAR_SCREEN_NEXT                 ; are there more?
+       B    *R6                                      ; return
+*
+* --- LOADER_SHOW_TEXT
+* Show the text at R1, 22 characters, in the middle of the screen
+LOADER_SHOW_TEXT
+       MOV  R11,R6                                   ; keep the return address
+       LI   R0,>4000+325                             ; row 11, column 6
+       BL   @LOADER_SET_READ_ADDRESS                 ; set the address
+       LI   R2,22                                    ; R2 = length
+LOADER_SHOW_TEXT_NEXT
+       MOVB *R1+,R0                                  ; get a character
+       AB   @LOADER_CHARACTER_BASE,R0                ; as it is on this screen
+       MOVB R0,@CONSOLE_VDP_WRITE                    ; write it
+       DEC  R2                                       ; one less
+       JNE  LOADER_SHOW_TEXT_NEXT                    ; are there more?
+       B    *R6                                      ; return
+*
+* --- LOADER_SET_READ_ADDRESS
+* R0 = address in video memory; add >4000 to write there
+LOADER_SET_READ_ADDRESS
+       SWPB R0                                       ; low byte first
+       MOVB R0,@CONSOLE_VDP_ADDRESS                  ; send it
+       SWPB R0                                       ; then the high byte
+       MOVB R0,@CONSOLE_VDP_ADDRESS                  ; send it
+       B    *R11                                     ; return
+*
+* --- LOADER_READ_BLOCK
+* Copy R2 bytes from R0 in video memory to R1
+LOADER_READ_BLOCK
+       MOV  R11,R8                                   ; keep the return address
+       BL   @LOADER_SET_READ_ADDRESS                 ; set the address
+LOADER_READ_BLOCK_NEXT
+       MOVB @CONSOLE_VDP_READ,*R1+                   ; copy one byte
+       DEC  R2                                       ; one less
+       JNE  LOADER_READ_BLOCK_NEXT                   ; are there more?
+       B    *R8                                      ; return
+*
+* --- LOADER_TABLE
+* For each file: address, length and first page, as the card wants it
+LOADER_TABLE
+       DATA >2300,>1D00,>1200                        ; XBSAM1: bank 1, tokenizer and other routines
+       DATA >2000,>2000,>2200                        ; XBSAM2: bank 2, graphics
+       DATA >2000,>2000,>3200                        ; XBSAM3: bank 3, low half
+       DATA >A000,>2000,>3A00                        ; XBSAM4: bank 3
+       DATA >C000,>2000,>3C00                        ; XBSAM5: bank 3
+       DATA >E000,>2000,>3E00                        ; XBSAM6: bank 3
+       DATA >6000,>1C00,>0600                        ; XBSAM7: cartridge RAM; these registers do nothing
+       DATA >E000,>0400,>1000                        ; XBSAM8: file routines
+LOADER_TABLE_END
+LOADER_MARK
+       .memcard_file_mark                            ; XBSAM1 must start with this
+*
+* --- LOADER_TEXT_LOADING
+* Texts of 22 characters
+LOADER_TEXT_LOADING
+       TEXT 'LOADING XBSAM'                          ; shown while a file is read
+LOADER_TEXT_LOADING_DIGIT
+       TEXT '1        '                              ; number of the file
+LOADER_TEXT_CANNOT_READ
+       TEXT 'CANNOT READ XBSAM'                      ; disk error
+LOADER_TEXT_CANNOT_READ_DIGIT
+       TEXT '1    '                                  ; number of the file
+LOADER_TEXT_WRONG_FILE
+       TEXT 'NOT AN XB II SAMS FILE'                 ; XBSAM1 without the mark
+LOADER_TEXT_NO_RAM
+       TEXT 'NO 8K CARTRIDGE RAM   '                 ; the interpreter needs >6000->7FFF
+LOADER_TEXT_NO_CARD
+       TEXT 'NO SAMS CARD WITH 256K'                 ; or it is too small
+LOADER_TEXT_DSK1
+       TEXT 'DSK'                                    ; first disk to try
+LOADER_TEXT_FIRST_DIGIT
+       TEXT '1'                                      ; its number
+LOADER_TEXT_PERIOD
+       TEXT '.'                                      ; between device and file
+LOADER_TEXT_FILE
+       TEXT 'XBSAM1'                                 ; name of the first file
+LOADER_TEXT_SIX
+       TEXT '6'                                      ; behind the last disk to try
+LOADER_TEXT_ONE
+       BYTE 1                                        ; to count in names
+LOADER_CARD_MARK
+       BYTE >AA                                      ; first byte of the ROM of a card
+       EVEN                                          ; back to a word boundary
+LOADER_BUFFER_OFFSET EQU 64                          ; the block is shorter than this
+*
+* --- LOADER_FREE_SPACE
+* The file must have a fixed length: module BASICSTART depends on it. The loader must
+* end at >7FFA: the Editor/Assembler copies 6 bytes more, and scratchpad is behind >7FFF.
+LOADER_FREE_SPACE
+       BSS  >7FF8-$                                  ; free space
+       DATA >0000                                    ; last word of the file
+LOADER_END

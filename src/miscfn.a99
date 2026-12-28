@@ -105,7 +105,7 @@ MISCFN_DATA_ED3A
        DATA >0028                                    ;ED3A constant 40
 *
 * --- MISCFN_CALL_VERSION
-* CALL VERSION: 300 for version 3.00
+* CALL VERSION: 301 for version 3.01
 MISCFN_CALL_VERSION
        BL   @VALUE_EXPECT_TOKEN                      ;ED3C call VALUE_EXPECT_TOKEN
        DATA >B700                                    ;ED40 inline: require token >B7 (()
@@ -114,7 +114,7 @@ MISCFN_CALL_VERSION
        JEQ  MISCFN_ERR_STRING_NUMBER_EXIT            ;ED4C if equal (or zero), go to MISCFN_ERR_STRING_NUMBER_EXIT
        BL   @VALUE_PUSH_FAC                          ;ED4E call VALUE_PUSH_FAC
        LI   R0,PAD_FAC                               ;ED52 R0 = address of PAD_FAC
-       LI   R1,300                                   ;ED56 the version for CALL VERSION: 3.00 times 100
+       LI   R1,301                                   ;ED56 the version for CALL VERSION: 3.01 times 100
        MOV  R1,*R0+                                  ;ED5A copy R1 to the value at R0 (then step R0)
        MOV  @SYSDATA_TYPE_INTEGER,*R0+               ;ED5C copy SYSDATA_TYPE_INTEGER to the value at R0 (then step R0) [>6400]
        BL   @VARIABLE_ASSIGN                         ;ED60 call VARIABLE_ASSIGN

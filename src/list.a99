@@ -116,7 +116,7 @@ LIST_LIST_COMMAND_SET_LINE_PTR
        BL   @PROGFILE_FILE_OPERATION                 ; do file operation R0; status = its error code
        JNE  LIST_LIST_COMMAND_A9B0                   ;A968 if not equal (or not zero), go to LIST_LIST_COMMAND_A9B0
 * CLEAR stops a listing to a device, too. 2.12 looked at the keyboard only when it listed to the screen
-       BL   @BANKCALL_TO_BANK_1                      ; run a routine in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ; run a routine in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ; inline: scan the keyboard (card ROM function 2)
        CB   @PAD_KEY_VALUE,@COMMAND_DATA_A6F6+1      ; is CLEAR pressed (>02)?
        JEQ  LIST_LIST_COMMAND_LOOP3                  ; yes: close the device and stop
@@ -124,7 +124,7 @@ LIST_LIST_COMMAND_SET_LINE_PTR
 LIST_LIST_COMMAND_CALL_PRINT_TEXT
        LI   R0,CARTVARS_ARGUMENTS                    ;A96C R0 = address of CARTVARS_ARGUMENTS
        BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0
-       BL   @BANKCALL_TO_BANK_1                      ;A978 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;A978 call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;A97C inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;A97E copy byte PAD_GPL_STATUS to R0
 LIST_LIST_COMMAND_A982
@@ -151,7 +151,7 @@ LIST_LIST_COMMAND_CHECK_KEY_VALUE
        CB   @PAD_KEY_VALUE,@COMMAND_DATA_A6F6+1      ;A9B2 compare byte PAD_KEY_VALUE with COMMAND_DATA_A6F6+1 [>02]
        JEQ  LIST_LIST_COMMAND_LOOP3                  ;A9B8 if equal (or zero), go to LIST_LIST_COMMAND_LOOP3
 LIST_LIST_COMMAND_LOOP4
-       BL   @BANKCALL_TO_BANK_1                      ;A9BA call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;A9BA call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;A9BE inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;A9C0 copy byte PAD_GPL_STATUS to R0
 LIST_LIST_COMMAND_A9C4

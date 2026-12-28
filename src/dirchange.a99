@@ -16,8 +16,8 @@
 DIRCHANGE_CHANGE_DIRECTORY
        LI   R0,>000C                                 ;760A R0 = >000C (12)
        BL   @BANKCALL_SAME_BANK                      ;760E call the routine named next, keeping the bank
-       DATA FILE_OPERATION                           ;7612 inline: routine to call
-       BL   @BANKCALL_SELECT_BANK                    ;7614 call BANKCALL_SELECT_BANK
+       DATA FILECALL_OPERATION                       ;7612 inline: routine to call
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1001                                    ;7618 inline: select bank 0
        LI   R5,>0116                                 ;761A R5 = >0116 (278)
        MOVB R5,@PAD_FAC+2                            ;761E copy byte R5 to PAD_FAC+2
@@ -27,9 +27,11 @@ DIRCHANGE_CHANGE_DIRECTORY
        MOV  R0,@PAD_FAC12                            ;762C copy R0 to PAD_FAC12
        LI   R2,>0002                                 ;7630 R2 = >0002 (2)
        BL   @VDP_WRITE_BLOCK                         ;7634 call VDP_WRITE_BLOCK
-       BLWP @FILEOP_DATA_6F72                        ;7638 call FILEOP_DATA_6F72 with its own workspace
+       .memcard_hide                                 ; make room for the ROM of the disk card
+       BLWP @VECTORS_DSRLNK                          ;7638 call VECTORS_DSRLNK with its own workspace
        DATA >000A                                    ;763C inline: argument for the call above
-       BL   @BANKCALL_SELECT_BANK                    ;763E call BANKCALL_SELECT_BANK
+       .memcard_show                                 ; the registers of the card are needed again
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1003                                    ;7642 inline: select bank 2
        MOV  *R10+,R11                                ;7644 restore the return address
        B    *R11                                     ;7646 return to the caller

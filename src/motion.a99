@@ -3,7 +3,8 @@
 * Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >7580
 *
 * Runs 60 times a second as the user interrupt routine of the console. Passes
-* over sprites that stand still.
+* over sprites that stand still. Also lets a collision that CALL COINC(ALL,...)
+* remembers grow old.
 *
 * Routines:
 *   MOTION_INTERRUPT
@@ -12,8 +13,6 @@
 * Lines without a number were added after 2.12.
 * ======================================================================
 *
-MOTION_VDP_ADDRESS
-       DATA >0300                                    ;7580 video memory address used by the routine below
 *
 * --- MOTION_INTERRUPT
 * Move the sprites. The console runs this 60 times a second, in its own workspace
@@ -22,7 +21,9 @@ MOTION_VDP_ADDRESS
 * the parts of a pixel that are left of the last row and column step.
 * PAD_MOTION_COUNT = highest sprite number that was set in motion. Sprites without
 * speed are passed over; 2.12 did the whole calculation for them, too.
+* First CARTVARS_COLLISION_SEEN is doubled: its one bit is gone after two screens.
 MOTION_INTERRUPT
+       A    @CARTVARS_COLLISION_SEEN,@CARTVARS_COLLISION_SEEN  ; a remembered collision is one screen older
        MOVB @PAD_MOTION_COUNT,R12                    ;7582 R12 = number of sprites that can be in motion
        JEQ  MOTION_INTERRUPT_7600                    ;7586 if there are none, only call the routine of the user
        SRL  R12,8                                    ;7588 as a number
@@ -76,12 +77,11 @@ MOTION_INTERRUPT_75D6
        DEC  R8                                       ;75F6 go back to the place of the rests
        MOVB R5,*R8+                                  ;75F8 store the rest of the row
        MOVB R7,*R8+                                  ;75FA store the rest of the column
-       DEC  R12                                      ;75FC one sprite less
-       JNE  MOTION_INTERRUPT_LOOP                    ;75FE if some are left, go on
-       JMP  MOTION_INTERRUPT_7600                    ; all sprites are done
+       JMP  MOTION_INTERRUPT_NEXT_SPRITE             ; go on with the next sprite
 MOTION_INTERRUPT_STILL
        INCT R8                                       ; step over the parts of a pixel
        AI   R1,>0004                                 ; video address of the next sprite
+MOTION_INTERRUPT_NEXT_SPRITE
        DEC  R12                                      ; one sprite less
        JNE  MOTION_INTERRUPT_LOOP                    ; if some are left, go on
 MOTION_INTERRUPT_7600

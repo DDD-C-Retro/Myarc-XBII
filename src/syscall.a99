@@ -483,7 +483,7 @@ SYSCALL_CALL_JOYST
        DATA >0002                                    ;E828 constant 2
        SWPB R1                                       ;E82A swap the two bytes of R1
        MOVB R1,@PAD_KEY_MODE                         ;E82C copy byte R1 to PAD_KEY_MODE
-       BL   @BANKCALL_TO_BANK_1                      ;E830 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;E830 call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;E834 inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_EXPONENT+1,R2                       ;E836 copy byte PAD_EXPONENT+1 to R2
 SYSCALL_CALL_JOYST_EXTEND_SIGNS
@@ -508,7 +508,7 @@ SYSCALL_CALL_KEY
        DATA >0000                                    ;E86A inline: argument for the call above
        DATA >0005                                    ;E86C constant 5
        MOVB @PAD_XB_WORKSPACE+3,@PAD_KEY_MODE        ;E86E copy byte PAD_XB_WORKSPACE+3 to PAD_KEY_MODE
-       BL   @BANKCALL_TO_BANK_1                      ;E874 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;E874 call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;E878 inline: scan the keyboard (card ROM function 2)
        CLR  R3                                       ;E87A R3 = 0
        SETO R2                                       ;E87C R2 = >FFFF (all bits on)

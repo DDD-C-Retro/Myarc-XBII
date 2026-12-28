@@ -14,14 +14,35 @@
 * --- LINEFIND_SEARCH
 * Called from 15 places
 LINEFIND_SEARCH
-       MOV  @CARD_CRU_BASE,R12                       ;6656 copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS,4                        ;665A select memory bank 0
+       .memcard_begin                                ;6656 copy MEMCARD_CRU_BASE to R12
+       .ifdef SAMS
+       .else
+       .memcard_map_data 0                           ;665A select memory bank 0
+       .endif
        LWPI >8380                                    ;665E use workspace >8380
+       .ifdef SAMS
+       CLR  R9                                       ; no page is shown yet: R9 = the last one plus 2
+       CLR  R12                                      ; and R12 = the first one
+       .endif
        MOV  @PAD_FAC,R8                              ;6662 copy PAD_FAC to R8
        MOV  @PAD_LINE_TABLE_START,R5                 ;6666 copy PAD_LINE_TABLE_START to R5
        JEQ  LINEFIND_SEARCH_66D6                     ;666A if equal (or zero), go to LINEFIND_SEARCH_66D6
        MOV  @PAD_LINE_TABLE_END,R4                   ;666C copy PAD_LINE_TABLE_END to R4
        JEQ  LINEFIND_SEARCH_66D6                     ;6670 if equal (or zero), go to LINEFIND_SEARCH_66D6
+       .ifdef SAMS
+       MOV  R4,R9                                    ; R9 = last line, at the low end of the table
+       SRL  R9,12                                    ; number of its page
+       SLA  R9,1                                     ; as the place of the register
+       MOV  R9,R12                                   ; keep it
+       MOV  R5,R10                                   ; R10 = first line, at the high end
+       SRL  R10,12                                   ; number of its page
+       SLA  R10,1                                    ; as the place of the register
+LINEFIND_SEARCH_MAP
+       MOV  @PAGESWITCH_BANK_0(R9),@MEMCARD_REGISTERS(R9) ; show one page of the table
+       INCT R9                                       ; the next page
+       C    R9,R10                                   ; is that behind the last one?
+       JLE  LINEFIND_SEARCH_MAP                      ; if not, show it, too
+       .endif
        S    R4,R5                                    ;6672 subtract R4 from R5
        SRL  R5,2                                     ;6674 shift R5 right by 2 bits
        MOV  R5,R3                                    ;6676 copy R5 to R3
@@ -70,7 +91,18 @@ LINEFIND_SEARCH_66C8
 LINEFIND_SEARCH_SET_LINE_PTR
        MOV  R5,@PAD_LINE_PTR                         ;66D2 copy R5 to PAD_LINE_PTR
 LINEFIND_SEARCH_66D6
+       .ifdef SAMS
+       C    R9,R12                                   ; are all pages of bank 3 back?
+       JEQ  LINEFIND_SEARCH_RETURN                   ; if so, return
+       DECT R9                                       ; one page back
+       MOV  @PAGESWITCH_BANK_3(R9),@MEMCARD_REGISTERS(R9) ; show that of bank 3
+       JMP  LINEFIND_SEARCH_66D6                     ; go on
+LINEFIND_SEARCH_RETURN
+       .endif
        LWPI PAD_XB_WORKSPACE                         ;66D6 use workspace PAD_XB_WORKSPACE
-       LDCR @>7FFF,4                                 ; switch bank 3 back in
+       .ifdef SAMS
+       .else
+       .memcard_map_all 3                            ; switch bank 3 back in
+       .endif
        MOV  @PAD_LINE_PTR,R0                         ; R0 = place of the line; also sets the status
        B    *R11                                     ; return

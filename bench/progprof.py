@@ -14,7 +14,7 @@ for f in MOD:
         m=re.match(r'\* --- (\w+)',l)
         if m: names.add(m[1])
 for l in open(A+'/build/xbii.lst',errors='replace'):
-    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+)',l)
+    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+\.a99)',l)
     if m: k=MOD.get(m[1]); mod=m[1]; continue
     m=re.match(r'\d{4}\s+([A-Z]\w+)\s*$',l)
     if m and m[1] in names: pend=m[1]

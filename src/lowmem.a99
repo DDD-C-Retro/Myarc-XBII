@@ -19,7 +19,7 @@ LOWMEM_LOAD_LOW_MEMORY
        LI   R0,LOWMEM_LOW_MEMORY_DATA                ;6B98 R0 = address of LOWMEM_LOW_MEMORY_DATA
 LOWMEM_LOAD_LOW_MEMORY_LOOP
        MOV  *R0+,R1                                  ;6B9C copy the value at R0 (then step R0) to R1
-       JEQ  FILE_OPERATION_RETURN                    ;6B9E if equal (or zero), go to FILE_OPERATION_RETURN
+       JEQ  FILECALL_OPERATION_RETURN                ;6B9E if equal (or zero), go to FILECALL_OPERATION_RETURN
        MOV  *R0+,R2                                  ;6BA0 copy the value at R0 (then step R0) to R2
 LOWMEM_LOAD_LOW_MEMORY_LOOP2
        MOV  *R0+,*R1+                                ;6BA2 copy the value at R0 (then step R0) to the value at R1 (then step R1)
@@ -95,9 +95,9 @@ LOWMEM_TEXT_PAD
        BYTE >1C                                      ;6C67 byte value 28
        TEXT 'VSBW    VMBW   $VSBR   (VMBR   ,VWTR   0' ;6C68 text
        TEXT 'DSRLNK'                                 ;6C90 text
-       DATA FILEOP_DATA_6F72                         ;6C96 address of FILEOP_DATA_6F72
+       DATA VECTORS_DSRLNK                           ;6C96 address of VECTORS_DSRLNK
        TEXT 'LOADER'                                 ;6C98 text
-       DATA FILEOP_DATA_6F76                         ;6C9E address of FILEOP_DATA_6F76
+       DATA VECTORS_LOADER                           ;6C9E address of VECTORS_LOADER
        TEXT 'NUMASG '                                ;6CA0 text
        BYTE >08                                      ;6CA7 byte value 8
        TEXT 'NUMREF '                                ;6CA8 text
@@ -106,3 +106,4 @@ LOWMEM_TEXT_PAD
        BYTE >10                                      ;6CB7 byte value 16
        TEXT 'STRREF '                                ;6CB8 text
        BYTE >14                                      ;6CBF byte value 20
+LOWMEM_TEXT_END

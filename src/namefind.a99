@@ -18,8 +18,9 @@
 *      address of the entry, FAC+2 and FAC+6 = 0. R1 and R3-R7 change.
 *
 * Routines:
-*   NAMEFIND_SUBPROGRAM
-*   NAMEFIND_VARIABLE
+*   NAMEFIND_SUBPROGRAM   (not in the SAMS version)
+*   NAMEFIND_VARIABLE     (not in the SAMS version)
+*   NAMEFIND_SEARCH       (SAMS version only)
 *   NAMEFIND_SEARCH_LIST
 *   NAMEFIND_CHECK_ENTRY
 *   NAMEFIND_NEXT_ENTRY
@@ -29,6 +30,17 @@
 * All of this was added after 2.12.
 * ======================================================================
 *
+       .ifdef SAMS
+* --- NAMEFIND_SEARCH
+* For the variables and the subprograms. Entered only from PROGREAD_SEARCH_NAMES, which
+* shows this page and the first page with names. Goes back through cartridge RAM, so R11
+* stays the address of the caller in bank 3.
+* In: R4 = PAD_VARIABLE_LIST and R12 not 0, or R4 = PAD_SUBPROGRAM_LIST and R12 = 0
+NAMEFIND_SEARCH
+       LI   R5,PROGREAD_LEAVE_NAMES                  ; R5 = where to go when done
+       C    @PAD_FREE_PTR,@NAMEFIND_PAGE_END         ; are all names in the page at >A000?
+       JHE  NAMEFIND_SHOW_PAGES                      ; if not, show the other pages, too
+       .else
 * --- NAMEFIND_SUBPROGRAM
 * Called from 1 place, through BANKCALL_TO_BANK_1
 NAMEFIND_SUBPROGRAM
@@ -42,8 +54,9 @@ NAMEFIND_SUBPROGRAM
 * Entered only from PROGREAD_FIND_VARIABLE, which has selected bank 1. Goes
 * back through cartridge RAM, so R11 stays the address of the caller in bank 3.
 NAMEFIND_VARIABLE
-       LI   R5,PROGREAD_SELECT_BANK_3                ; R5 = where to go when done
+       LI   R5,PROGREAD_LEAVE_VARIABLES              ; R5 = where to go when done
        LI   R4,PAD_VARIABLE_LIST                     ; R4 = address of the variable list
+       .endif
 *
 * --- NAMEFIND_SEARCH_LIST
 NAMEFIND_SEARCH_LIST
@@ -95,8 +108,13 @@ NAMEFIND_COMPARE_NAME_LOOP
 * R0 is 0 here, R4 = the entry, R6 = the one before it. Move a variable to the
 * second place, unless it is there or in the first place already.
 NAMEFIND_FOUND
-       CI   R5,PROGREAD_SELECT_BANK_3                ; is this a variable?
+       .ifdef SAMS
+       MOV  R12,R12                                  ; is this a subprogram?
+       JEQ  NAMEFIND_RETURN_ENTRY                    ; subprograms stay where they are
+       .else
+       CI   R5,PROGREAD_LEAVE_VARIABLES              ; is this a variable?
        JNE  NAMEFIND_RETURN_ENTRY                    ; subprograms stay where they are
+       .endif
        MOV  @PAD_VARIABLE_LIST,R3                    ; R3 = first entry
        C    R3,R6                                    ; is the found one the first or the second?
        JEQ  NAMEFIND_RETURN_ENTRY                    ; if so, leave it there
@@ -109,3 +127,32 @@ NAMEFIND_RETURN_ENTRY
        MOV  R4,@PAD_FAC+4                            ; FAC+4 = address of the entry
        MOV  R0,@PAD_FAC+6                            ; FAC+6 = 0
        B    *R5                                      ; go back with R0 = 0
+       .ifdef SAMS
+*
+* --- NAMEFIND_SHOW_PAGES
+* For programs with more than 4K of variables. Shows the pages of bank 1 from
+* PAD_FREE_PTR down to >B000, searches, and shows those of bank 3 again.
+NAMEFIND_SHOW_PAGES
+       LI   R5,NAMEFIND_LEAVE_PAGES                  ; R5 = where to go when done
+       MOV  @PAD_FREE_PTR,R6                         ; the variables end here
+       SRL  R6,12                                    ; number of the last page
+       SLA  R6,1                                     ; as the place of its register
+NAMEFIND_SHOW_PAGES_NEXT
+       MOV  @PAGESWITCH_BANK_1(R6),@MEMCARD_REGISTERS(R6) ; show one page with variables
+       DECT R6                                       ; the page before it
+       CI   R6,20                                    ; the one at >A000 is there already
+       JNE  NAMEFIND_SHOW_PAGES_NEXT                 ; if it is another one, go on
+       JMP  NAMEFIND_SEARCH_LIST                     ; search the list
+NAMEFIND_LEAVE_PAGES
+       MOV  @PAD_FREE_PTR,R6                         ; the variables end here
+       SRL  R6,12                                    ; number of the last page
+       SLA  R6,1                                     ; as the place of its register
+NAMEFIND_LEAVE_PAGES_NEXT
+       MOV  @PAGESWITCH_BANK_3(R6),@MEMCARD_REGISTERS(R6) ; show one page of bank 3
+       DECT R6                                       ; the page before it
+       CI   R6,20                                    ; the one at >A000 comes last
+       JNE  NAMEFIND_LEAVE_PAGES_NEXT                ; if it is another one, go on
+       B    @PROGREAD_LEAVE_NAMES                    ; that one, and return
+NAMEFIND_PAGE_END
+       DATA >B000                                    ; end of the first page with names
+       .endif

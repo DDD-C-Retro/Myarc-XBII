@@ -39,10 +39,11 @@ DEVICE_GET_SETTINGS
 * Called from 1 place
 DEVICE_CALL_FOR_STATUS
        MOV  R11,R14                                  ;72B0 copy R11 to R14
-       BL   @BANKCALL_SELECT_BANK                    ;72B2 call BANKCALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1001                                    ;72B6 inline: select bank 0
-       SBZ  -1                                       ;72B8 turn CRU bit -1 off
-       BLWP @FILEOP_DATA_6F7E                        ;72BA call FILEOP_DATA_6F7E with its own workspace
+       .memcard_rom_off                              ;72B8 turn CRU bit -1 off
+       .memcard_hide                                 ; make room for the ROM of the device
+       BLWP @VECTORS_STATUS                          ;72BA call VECTORS_STATUS with its own workspace
        JMP  DEVICE_CALL_DEVICE_72F4                  ;72BE go to DEVICE_CALL_DEVICE_72F4
 *
 * --- DEVICE_CALL_FOR_OPEN_FILE
@@ -50,10 +51,11 @@ DEVICE_CALL_FOR_STATUS
 * Called from 4 places
 DEVICE_CALL_FOR_OPEN_FILE
        MOV  R11,R14                                  ;72C0 copy R11 to R14
-       BL   @BANKCALL_SELECT_BANK                    ;72C2 call BANKCALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1001                                    ;72C6 inline: select bank 0
-       SBZ  -1                                       ;72C8 turn CRU bit -1 off
-       BLWP @FILEOP_DATA_6F7A                        ;72CA call FILEOP_DATA_6F7A with its own workspace
+       .memcard_rom_off                              ;72C8 turn CRU bit -1 off
+       .memcard_hide                                 ; make room for the ROM of the device
+       BLWP @VECTORS_OPEN_FILE                       ;72CA call VECTORS_OPEN_FILE with its own workspace
        JMP  DEVICE_CALL_DEVICE_72F4                  ;72CE go to DEVICE_CALL_DEVICE_72F4
 DEVICE_CALL_FOR_OPEN_FILE_72D0
        LWPI PAD_GPL_WORKSPACE                        ;72D0 use workspace PAD_GPL_WORKSPACE
@@ -70,17 +72,19 @@ DEVICE_CALL_FOR_OPEN_FILE_72E2
 * Called from 3 places
 DEVICE_CALL_DEVICE
        MOV  R11,R14                                  ;72E6 copy R11 to R14
-       BL   @BANKCALL_SELECT_BANK                    ;72E8 call BANKCALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1001                                    ;72EC inline: select bank 0
-       BLWP @FILEOP_DATA_6F72                        ;72EE call FILEOP_DATA_6F72 with its own workspace
+       .memcard_hide                                 ; make room for the ROMs of other cards
+       BLWP @VECTORS_DSRLNK                          ;72EE call VECTORS_DSRLNK with its own workspace
        DATA >0008                                    ;72F2 inline: argument for the call above
 DEVICE_CALL_DEVICE_72F4
+       .memcard_show                                 ; the registers of the card are needed again
        JEQ  DEVICE_CALL_DEVICE_CALL_SELECT_BANK      ;72F4 if equal (or zero), go to DEVICE_CALL_DEVICE_CALL_SELECT_BANK
-       BL   @BANKCALL_SELECT_BANK                    ;72F6 call BANKCALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1003                                    ;72FA inline: select bank 2
        B    *R14                                     ;72FC go to the address in R14
 DEVICE_CALL_DEVICE_CALL_SELECT_BANK
-       BL   @BANKCALL_SELECT_BANK                    ;72FE call BANKCALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_LOW_PAGES               ; select the low pages of the bank given next
        DATA >1003                                    ;7302 inline: select bank 2
        C    R14,R14                                  ;7304 compare R14 with R14
        B    *R14                                     ;7306 go to the address in R14
@@ -92,7 +96,7 @@ DEVICE_DSRLNK
        MOV  @PAD_FAC12,R0                            ;730A copy PAD_FAC12 to R0
        MOV  R0,R9                                    ;730E copy R0 to R9
        AI   R9,>FFF8                                 ;7310 add >FFF8 (-8) to R9
-       BLWP @FILEOP_DATA_6F82                        ;7314 call FILEOP_DATA_6F82 with its own workspace
+       BLWP @VECTORS_VSBR                            ;7314 call VECTORS_VSBR with its own workspace
        MOVB R1,R3                                    ;7318 copy byte R1 to R3
        SRL  R3,8                                     ;731A shift R3 right by 8 bits
        SETO R4                                       ;731C R4 = >FFFF (all bits on)
@@ -102,9 +106,9 @@ DEVICE_DSRLNK_LOOP
        INC  R4                                       ;7324 add 1 to R4
        C    R4,R3                                    ;7326 compare R4 with R3
        JEQ  DEVICE_DSRLNK_7336                       ;7328 if equal (or zero), go to DEVICE_DSRLNK_7336
-       BLWP @FILEOP_DATA_6F82                        ;732A call FILEOP_DATA_6F82 with its own workspace
+       BLWP @VECTORS_VSBR                            ;732A call VECTORS_VSBR with its own workspace
        MOVB R1,*R2+                                  ;732E copy byte R1 to the value at R2 (then step R2)
-       CB   R1,@FILEOP_DATA_6F6E+1                   ;7330 compare byte R1 with FILEOP_DATA_6F6E+1 [>2E '.']
+       CB   R1,@VECTORS_CARD_ROM_MARK+1              ;7330 compare byte R1 with VECTORS_CARD_ROM_MARK+1 [>2E '.']
        JNE  DEVICE_DSRLNK_LOOP                       ;7334 if not equal (or not zero), go to DEVICE_DSRLNK_LOOP
 DEVICE_DSRLNK_7336
        MOV  R4,R4                                    ;7336 test R4 against zero
@@ -130,7 +134,7 @@ DEVICE_DSRLNK_7362
        MOV  R12,@PAD_DEVICE_CRU                      ;7370 copy R12 to PAD_DEVICE_CRU
        SBO  0                                        ;7374 turn CRU bit 0 on
        LI   R2,>4000                                 ;7376 R2 = >4000
-       CB   *R2,@FILEOP_DATA_6F6E                    ;737A compare the byte at R2 with FILEOP_DATA_6F6E [>AA]
+       CB   *R2,@VECTORS_CARD_ROM_MARK               ;737A compare the byte at R2 with VECTORS_CARD_ROM_MARK [>AA]
        JNE  DEVICE_DSRLNK_LOOP2                      ;737E if not equal (or not zero), go to DEVICE_DSRLNK_LOOP2
        A    @>2048,R2                                ;7380 add >2048 to R2
        JMP  DEVICE_DSRLNK_738C                       ;7384 go to DEVICE_DSRLNK_738C
@@ -165,7 +169,7 @@ DEVICE_DSRLNK_73BE
        SBZ  0                                        ;73C2 turn CRU bit 0 off
        LWPI >203E                                    ;73C4 use workspace >203E
        MOV  R9,R0                                    ;73C8 copy R9 to R0
-       BLWP @FILEOP_DATA_6F82                        ;73CA call FILEOP_DATA_6F82 with its own workspace
+       BLWP @VECTORS_VSBR                            ;73CA call VECTORS_VSBR with its own workspace
        SRL  R1,13                                    ;73CE shift R1 right by 13 bits
        JNE  DEVICE_DSRLNK_73DE                       ;73D0 if not equal (or not zero), go to DEVICE_DSRLNK_73DE
        SZCB @SYSDATA_CONST_2000,R15                  ;73D2 turn off bits of byte SYSDATA_CONST_2000 in R15 [>20]
@@ -202,6 +206,10 @@ DEVICE_XMLLNK
        JHE  DEVICE_XMLLNK_7448                       ;7408 if higher or same, unsigned, go to DEVICE_XMLLNK_7448
        MOV  R1,@PAD_XB_WORKSPACE+2                   ;740A copy R1 to PAD_XB_WORKSPACE+2
        LWPI PAD_XB_WORKSPACE                         ;740E use workspace PAD_XB_WORKSPACE
+       .ifdef SAMS
+       LIMI >0000                                    ; no interrupts while the registers are there
+       .memcard_show_again                           ; the routines below are in other banks
+       .endif
        LI   R2,VDP_SCROLL_SCREEN                     ;7412 R2 = address of VDP_SCROLL_SCREEN
        CI   R1,>0026                                 ;7416 compare R1 with >0026 (38)
        JEQ  DEVICE_XMLLNK_7448                       ;741A if equal (or zero), go to DEVICE_XMLLNK_7448
@@ -223,5 +231,6 @@ DEVICE_XMLLNK_7448
        BL   *R2                                      ;7448 call the routine at R2
 DEVICE_XMLLNK_744A
        LWPI >2038                                    ;744A use workspace >2038
+       .memcard_hide                                 ; the assembly program goes on
        MOV  R11,@PAD_GPL_WORKSPACE+22                ;744E copy R11 to PAD_GPL_WORKSPACE+22
        RTWP                                          ;7452 return and restore the caller workspace

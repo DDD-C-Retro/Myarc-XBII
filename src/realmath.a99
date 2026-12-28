@@ -219,9 +219,9 @@ REALMATH_SPLIT_PLACE
        MOVB @PAD_GPL_WORKSPACE+3,*R6+                ; and the low one
        CI   R6,PAD_FAC+10                            ; were these the last two?
        JL   REALMATH_SPLIT_PLACE                     ; if not, do the next place
-       LI   R10,PROGREAD_SELECT_BANK_3               ; the ROM returns here: select bank 3
+       LI   R10,ARITH_LEAVE_BANK_2                   ; the ROM returns here: select bank 3
        LI   R11,ARITH_CALL_63F4                      ; and from there to the end of ARITH_CALL
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       .memcard_begin                                ; R12 = CRU address of the memory card
        B    @CONSOLE_REAL_FINISH                     ; remove a leading 0, round, set exponent and sign
 *
 * --- REALMATH_DIVIDE
@@ -371,7 +371,7 @@ REALMATH_DIVIDE_STORE_T0
        JMP  REALMATH_DIVIDE_NO_CARRY                 ;
 REALMATH_DIVIDE_IN_ROM
        LI   R11,MATHTOOL_DIVIDE_IN_ROM               ; go there
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       B    @PROGREAD_SELECT_BANK_3                  ; after selecting bank 3
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       B    @ARITH_LEAVE_BANK_2                      ; after selecting bank 3
 REALMATH_TEN_THOUSAND
        DATA 10000                                    ; constant 10000

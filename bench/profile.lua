@@ -3,8 +3,10 @@ local out=os.getenv('BENCH_OUT'); local prof=os.getenv('BENCH_PROFILE')=='1'
 local L={}; for l in io.lines(os.getenv('BENCH_BAS')) do l=l:gsub('\r',''); if #l>0 then L[#L+1]=l..'\n' end end
 L[#L+1]='RUN\n'
 local m=manager.machine; local cpu=m.devices[':maincpu']; local sp=cpu.spaces['program']; local pc=cpu.state['PC']
-local n,step,run=0,1,false; local plan={{240,' '},{420,'3'}}
-for i,s in ipairs(L) do plan[#plan+1]={3300,s} end
+local n,step,run=0,1,false; local plan={{240,' '},{420,'3'}}; local ready=3300
+if os.getenv('BENCH_SAMS')=='1' then plan={{240,' '},{420,'1'},{660,'OLD DSK2.XBSAMS\n'},{1500,'RUN\n'}}; ready=4700 end   -- the SAMS version starts from TI BASIC
+local boot=#plan
+for i,s in ipairs(L) do plan[#plan+1]={ready,s} end
 local idle=0
 local bank,lastb,marks,taps=3,0,{},{}; local acc,cnt={}, {}; local cur,ct=nil,0; local t0=0; local done=nil
 local function now() return m.time:as_double() end
@@ -25,7 +27,7 @@ local function finish()
   f:close() end
 emu.register_frame_done(function() n=n+1
   if m.natkeyboard.empty then idle=idle+1 else idle=0 end
-  if plan[step] and n>=plan[step][1] and (step<4 or idle>=60) then
+  if plan[step] and n>=plan[step][1] and (step<=boot+1 or idle>=60) then
     idle=0
     if step==#plan then run=true
       if prof then for i,r in ipairs({{0,0x3fff},{0x6000,0x7fff},{0xa000,0xffff}}) do taps[#taps+1]=sp:install_read_tap(r[1],r[2],'p'..i,function(o,d,k) hit(o) end) end end end

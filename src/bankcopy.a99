@@ -5,6 +5,8 @@
 * The routines with a bank in their name are called with a plain BL. They
 * select the bank, do one job, and select the current bank again without
 * touching SYSDATA_CURRENT_BANK or SYSDATA_PREVIOUS_BANK. R12 and R13 change.
+* On the SAMS card they always put back pages of bank 3. A caller in bank 1 or 2
+* uses the macro memcard_keep_page or memcard_keep_two_pages behind the call.
 * The short one at the end is for rare cases and is reached through
 * BANKCALL_TO_BANK_n, so it works with any bank.
 *
@@ -24,6 +26,7 @@
 *   BANKCOPY_COMPARE_BYTES_BANK_2
 *   BANKCOPY_COPY_STRING_BANK_2
 *   BANKCOPY_COPY_BYTES_BANK_2
+*   BANKCOPY_RESTORE_COPY
 *   BANKCOPY_RESTORE_BANK
 *   BANKCOPY_WRITE_BYTE
 *
@@ -33,80 +36,90 @@
 * --- BANKCOPY_READ_WORD_BANK_0
 * R1 = word at R0 in bank 0, the BASIC program
 BANKCOPY_READ_WORD_BANK_0
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 0,R0                        ; select memory bank 0
        MOV  *R0,R1                                   ; read the word at R0
+       .ifdef SAMS
+       .memcard_restore_page 3                       ; back to bank 3 there
+       B    *R11                                     ; return
+       .else
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
+       .endif
 *
 * --- BANKCOPY_READ_WORD_BANK_1
 * R1 = word at R0 in bank 1, the variables
 BANKCOPY_READ_WORD_BANK_1
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 1,R0                        ; select memory bank 1
        MOV  *R0,R1                                   ; read the word at R0
+       .ifdef SAMS
+       .memcard_restore_page 3                       ; back to bank 3 there
+       B    *R11                                     ; return
+       .else
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
+       .endif
 *
 * --- BANKCOPY_READ_WORD_BANK_2
 * R1 = word at R0 in bank 2, the strings
 BANKCOPY_READ_WORD_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 2,R0                        ; select memory bank 2
        MOV  *R0,R1                                   ; read the word at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_READ_BYTE_BANK_0
 * R1 high byte = byte at R0 in bank 0
 BANKCOPY_READ_BYTE_BANK_0
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 0,R0                        ; select memory bank 0
        MOVB *R0,R1                                   ; read the byte at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_WRITE_WORD_BANK_0
 * Store R1 at R0 in bank 0
 BANKCOPY_WRITE_WORD_BANK_0
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 0,R0                        ; select memory bank 0
        MOV  R1,*R0                                   ; store R1 at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_WRITE_WORD_BANK_1
 * Store R1 at R0 in bank 1, the variables
 BANKCOPY_WRITE_WORD_BANK_1
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 1,R0                        ; select memory bank 1
        MOV  R1,*R0                                   ; store R1 at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_WRITE_WORD_BANK_2
 * Store R1 at R0 in bank 2, the strings
 BANKCOPY_WRITE_WORD_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 2,R0                        ; select memory bank 2
        MOV  R1,*R0                                   ; store R1 at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_WRITE_WORD_BANK_3
 * Store R1 at R0 in bank 3, the value stack
 BANKCOPY_WRITE_WORD_BANK_3
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+3,4                      ; select memory bank 3
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_page 3,R0                        ; select memory bank 3
        MOV  R1,*R0                                   ; store R1 at R0
        JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
 *
 * --- BANKCOPY_COPY_BYTES_BANK_0
 * Copy R2 bytes from R0 to R1 with bank 0 selected
 BANKCOPY_COPY_BYTES_BANK_0
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_copy 0                           ; select memory bank 0
        JMP  BANKCOPY_COPY_LOOP                       ; use the shared copy loop
 *
 * --- BANKCOPY_COMPARE_BYTES_BANK_2
 * Compare R2 bytes at R0 with those at R1 in bank 2. R2 must not be 0.
 * R3 = processor status of the comparison: EQ is on if all bytes are equal.
 BANKCOPY_COMPARE_BYTES_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_copy 2                           ; select memory bank 2
 BANKCOPY_COMPARE_LOOP
        CB   *R0+,*R1+                                ; compare one byte and step both addresses
        JNE  BANKCOPY_COMPARE_DONE                    ; stop at the first difference
@@ -114,37 +127,50 @@ BANKCOPY_COMPARE_LOOP
        JNE  BANKCOPY_COMPARE_LOOP                    ; loop until all bytes are compared
 BANKCOPY_COMPARE_DONE
        STST R3                                       ; keep the result
-       JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
+       JMP  BANKCOPY_RESTORE_COPY                    ; switch back and return
 *
 * --- BANKCOPY_COPY_STRING_BANK_2
 * Copy a string of R2 bytes from R0 to R1 in bank 2. Both must start at an
 * even address, as every string does, so whole words can be moved.
 BANKCOPY_COPY_STRING_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_copy 2                           ; select memory bank 2
        INC  R2                                       ; round an odd length up
        SRL  R2,1                                     ; R2 = number of words
 BANKCOPY_COPY_STRING_LOOP
        MOV  *R0+,*R1+                                ; copy one word and step both addresses
        DEC  R2                                       ; one word less to copy
        JNE  BANKCOPY_COPY_STRING_LOOP                ; loop until all words are copied
-       JMP  BANKCOPY_RESTORE_BANK                    ; switch back and return
+       JMP  BANKCOPY_RESTORE_COPY                    ; switch back and return
 *
 * --- BANKCOPY_COPY_BYTES_BANK_2
 * Copy R2 bytes from R0 to R1 with bank 2 selected (string memory)
 BANKCOPY_COPY_BYTES_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_copy 2                           ; select memory bank 2
 BANKCOPY_COPY_LOOP
        MOVB *R0+,*R1+                                ; copy one byte and step both addresses
        DEC  R2                                       ; one byte less to copy
        JNE  BANKCOPY_COPY_LOOP                       ; loop until all bytes are copied
 *
+* --- BANKCOPY_RESTORE_COPY
+* End of a routine that used two addresses
+BANKCOPY_RESTORE_COPY
+       .ifdef SAMS
+       MOV  @PAGESWITCH_BANK_3(R13),@MEMCARD_REGISTERS(R13) ; show the pages of bank 3 at the address that was in R1
+       MOV  @PAGESWITCH_BANK_3+2(R13),@MEMCARD_REGISTERS+2(R13) ; and the next one
+       MOV  @PAGESWITCH_BANK_3+2(R12),@MEMCARD_REGISTERS+2(R12) ; and behind the one that was in R0
+       .endif
+*
 * --- BANKCOPY_RESTORE_BANK
 * Select the current bank again and return. R12 must hold the CRU address.
 BANKCOPY_RESTORE_BANK
+       .ifdef SAMS
+       .memcard_restore_page 3                       ; show the page of bank 3 at the address in R0
+       .else
        MOV  @SYSDATA_CURRENT_BANK,R13                ; R13 = bank the caller runs in
-       LDCR @CARD_BANK_BITS(R13),4                   ; select that bank again
+       .memcard_map_all_of R13                       ; select that bank again
+       .endif
        B    *R11                                     ; return to the caller
 *
 * --- BANKCOPY_WRITE_BYTE

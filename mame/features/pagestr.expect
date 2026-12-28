@@ -1,0 +1,125 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >
+== DELETE "DSK1.OLOAD"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >DELETE "DSK1.OLOAD"
+
+  >_
+== DELETE "DSK1.DEMO3M"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.01
+
+  * READY *
+  >DELETE "DSK1.OLOAD"
+
+  >DELETE "DSK1.DEMO3M"
+
+  >_
+== RUN
+  :PRINT VAL(SEG$(A$(I),LEN(A$
+  (I)),1));ASC(A$(I));::NEXT I
+  ::PRINT
+  >190 OPEN #1:"DSK1.S",OUTPUT
+  ::FOR I=0 TO 60::PRINT #1:A$
+  (I)::NEXT I::CLOSE #1::OPEN
+  #1:"DSK1.S",INPUT::E=0
+  >200 FOR I=0 TO 60::LINPUT #
+  1:B$::IF B$<>A$(I) THEN E=E+
+  1
+  >210 NEXT I::CLOSE #1::PRINT
+   "FILE";E::DELETE "DSK1.S"
+  >RUN
+   1  0  8675
+   1004112 HHHHHHHHH8
+  PPPPPPPPPPPPPPPPPPPPPPPPPPPP
+  PP224
+   1  65  4  88  7  85  0  82
+   3  79  6  76  9  73  2  70
+   5  67  8  90  1  87
+  FILE 0
+
+  * READY *
+  >
+== SIZE
+  ::FOR I=0 TO 60::PRINT #1:A$
+  (I)::NEXT I::CLOSE #1::OPEN
+  #1:"DSK1.S",INPUT::E=0
+  >200 FOR I=0 TO 60::LINPUT #
+  1:B$::IF B$<>A$(I) THEN E=E+
+  1
+  >210 NEXT I::CLOSE #1::PRINT
+   "FILE";E::DELETE "DSK1.S"
+  >RUN
+   1  0  8675
+   1004112 HHHHHHHHH8
+  PPPPPPPPPPPPPPPPPPPPPPPPPPPP
+  PP224
+   1  65  4  88  7  85  0  82
+   3  79  6  76  9  73  2  70
+   5  67  8  90  1  87
+  FILE 0
+
+  * READY *
+  >SIZE
+  STRING   FREE . 9118
+  VARIABLE FREE . 24018
+  PROGRAM  FREE . 23828
+  >

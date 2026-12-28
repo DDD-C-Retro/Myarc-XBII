@@ -26,7 +26,9 @@
 * Called from 1 place
 ASMRUN_LINK
        CLR  @CARTVARS_IO_ERROR                       ;7454 CARTVARS_IO_ERROR = 0
+       .memcard_hide                                 ; assembly programs see no card registers
        BL   @ASMRUN_FIND_AND_RUN                     ;7458 call ASMRUN_FIND_AND_RUN
+       .memcard_show_again                           ; the interpreter needs them
        MOV  @CARTVARS_IO_ERROR,R0                    ;745C copy CARTVARS_IO_ERROR to R0
        B    @BANKRETURN_TO_BANK_3                    ;7460 go to BANKRETURN_TO_BANK_3
 *

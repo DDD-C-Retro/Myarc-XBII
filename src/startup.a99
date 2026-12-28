@@ -27,8 +27,11 @@ STARTUP_ENTRY
        MOVB @STARTUP_SIZE_COMMAND_A368,@PAD_KEY_MODE ;A008 copy byte STARTUP_SIZE_COMMAND_A368 to PAD_KEY_MODE
        LI   R9,SYSDATA_DATA_STACK_TOP                ;A00E R9 = address of SYSDATA_DATA_STACK_TOP
        LI   R10,SYSDATA_RETURN_STACK_TOP             ;A012 R10 = address of SYSDATA_RETURN_STACK_TOP
+       .ifdef SAMS
+       .else
        LI   R12,>1F00                                ;A016 R12 = >1F00
        SBZ  0                                        ;A01A turn CRU bit 0 off
+       .endif
        BL   @STARTUP_SET_UP_MEMORY                   ;A01C call STARTUP_SET_UP_MEMORY
        BL   @STARTUP_CLEAR_PROGRAM                   ;A020 call STARTUP_CLEAR_PROGRAM
        SETO @CARTVARS_FIRST_START                    ;A024 CARTVARS_FIRST_START = >FFFF (all bits on)
@@ -119,7 +122,10 @@ STARTUP_NEW_COMMAND_SET_PROGRAM_PTR
 * Used for: command BYE
 STARTUP_BYE_COMMAND
        BL   @PROGFILE_CLOSE_ALL_FILES                ; close all open files
-       MOV  @CARD_CRU_BASE,R12                       ;A132 copy CARD_CRU_BASE to R12
+       .memcard_begin                                ;A132 copy MEMCARD_CRU_BASE to R12
+       .ifdef SAMS
+       .memcard_show_again                           ; R12 = CRU address of the card
+       .endif
        LI   R0,>6000                                 ;A136 R0 = >6000
 STARTUP_BYE_COMMAND_LOOP
        CLR  *R0+                                     ;A13A the value at R0 (then step R0) = 0
@@ -136,7 +142,12 @@ STARTUP_BYE_COMMAND_LOOP
        CLR  @PAD_INTERRUPT_HOOK                      ;A15A PAD_INTERRUPT_HOOK = 0
        B    @PAD_VAR_8300                            ;A15E go to PAD_VAR_8300
 STARTUP_BYE_COMMAND_A162
-       LDCR @CARD_BANK_BITS,4                        ;A162 select memory bank 0
+       .ifdef SAMS
+       SBZ  1                                        ; pages off: plain memory again, as bank 0
+       SBZ  0                                        ; hide the registers
+       .else
+       .memcard_map_all 0                            ; select memory bank 0
+       .endif
        BLWP @>0000                                   ;A166 call >0000 with its own workspace
 STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR
        LI   R0,>0303                                 ;A16A error number: SYNTAX ERROR
@@ -287,8 +298,14 @@ STARTUP_SIZE_COMMAND_GET_MEMORY_LOW
        MOV  @CARTVARS_MEMORY_LOW,R1                  ;A350 copy CARTVARS_MEMORY_LOW to R1
        JMP  STARTUP_SIZE_COMMAND_LOOP                ;A354 go to STARTUP_SIZE_COMMAND_LOOP
 STARTUP_TITLE_TEXT
+       .ifdef SAMS
+       BYTE 25                                       ; length of the title
+       TEXT 'MYARC BASIC V3.01 SAMS ED'              ; title shown at start-up, SAMS card
+       EVEN                                          ; code follows
+       .else
        BYTE 17                                       ;A356 length of the title
-       TEXT 'MYARC BASIC V3.00'                      ;A357 title shown at start-up
+       TEXT 'MYARC BASIC V3.01'                      ;A357 title shown at start-up
+       .endif
 STARTUP_SIZE_COMMAND_A368
        NEG  R0                                       ;A368 negate R0
 STARTUP_SIZE_COMMAND_LOOP2
@@ -359,12 +376,12 @@ STARTUP_SET_UP_MEMORY
        MOVB R1,*R2                                   ;6866 copy byte R1 to the value at R2
        SWPB R1                                       ;6868 swap the two bytes of R1
 STARTUP_FIND_GROM_LOOP
-       CB   @>9800,@FILEOP_DATA_6F70                 ;686A compare byte >9800 with FILEOP_DATA_6F70 [>0F]
+       CB   @>9800,@VECTORS_GROM_MARK                ;686A compare byte >9800 with VECTORS_GROM_MARK [>0F]
        JEQ  STARTUP_FIND_GROM_SECOND_BYTE            ;6870 if equal (or zero), go to STARTUP_FIND_GROM_SECOND_BYTE
        INC  R1                                       ;6872 add 1 to R1
        JMP  STARTUP_FIND_GROM_LOOP                   ;6874 go to STARTUP_FIND_GROM_LOOP
 STARTUP_FIND_GROM_SECOND_BYTE
-       CB   @>9800,@FILEOP_DATA_6F70+1               ;6876 compare byte >9800 with FILEOP_DATA_6F70+1 [>F0]
+       CB   @>9800,@VECTORS_GROM_MARK+1              ;6876 compare byte >9800 with VECTORS_GROM_MARK+1 [>F0]
        JEQ  STARTUP_FIND_GROM_STORE                  ;687C if equal (or zero), go to STARTUP_FIND_GROM_STORE
        INCT R1                                       ;687E add 2 to R1
        JMP  STARTUP_FIND_GROM_LOOP                   ;6880 go to STARTUP_FIND_GROM_LOOP

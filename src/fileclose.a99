@@ -1,0 +1,56 @@
+* ======================================================================
+* Module FILECLOSE - Close all files
+*
+* Closes every open file, and fills the rest of a record.
+*
+* Routines:
+*   FILECLOSE_ALL
+*   FILECLOSE_FILL_RECORD
+*
+* The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
+* ======================================================================
+*
+* --- FILECLOSE_ALL
+FILECLOSE_ALL
+       LI   R1,FILETABLE_RECORDS                     ;6B36 R1 = address of FILETABLE_RECORDS
+FILECLOSE_ALL_LOOP
+       MOVB @>0002(R1),R0                            ;6B3A copy the byte at R1+2 to R0
+       JEQ  FILECLOSE_ALL_6B6A                       ;6B3E if equal (or zero), go to FILECLOSE_ALL_6B6A
+       MOV  R1,@PAD_FILE_ENTRY                       ;6B40 copy R1 to PAD_FILE_ENTRY
+       LI   R0,SYSDATA_FILE_RECORD                   ;6B44 R0 = address of SYSDATA_FILE_RECORD
+       LI   R2,>0020                                 ;6B48 R2 = >0020 (32)
+FILECLOSE_ALL_LOOP2
+       MOV  *R1+,*R0+                                ;6B4C copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       DEC  R2                                       ;6B4E subtract 1 from R2
+       JNE  FILECLOSE_ALL_LOOP2                      ;6B50 if not equal (or not zero), go to FILECLOSE_ALL_LOOP2
+       .ifdef SAMS
+       LI   R1,SYSDATA_FILE_RECORD                   ; R1 = file record, for the next routine
+       BL   @BANKCALL_SAME_BANK                      ;6B56 call the routine named next, keeping the bank
+       DATA FILEOP_CLOSE                             ; inline: routine to call; it is in the same page
+       .else
+       LI   R0,>0003                                 ;6B52 R0 = >0003 (3)
+       BL   @BANKCALL_SAME_BANK                      ;6B56 call the routine named next, keeping the bank
+       DATA FILECALL_OPERATION                       ;6B5A inline: routine to call
+       BL   @BANKCALL_SELECT_BANK                    ;6B5C call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;6B60 inline: select bank 2
+       .endif
+       MOV  @PAD_FILE_ENTRY,R1                       ;6B62 copy PAD_FILE_ENTRY to R1
+       CLR  @>0002(R1)                               ;6B66 the field at R1+2 = 0
+FILECLOSE_ALL_6B6A
+       AI   R1,>0040                                 ;6B6A add >0040 (64) to R1
+       CI   R1,FILETABLE_RECORDS+512                 ;6B6E compare R1 with the address FILETABLE_RECORDS+512
+       JNE  FILECLOSE_ALL_LOOP                       ;6B72 if not equal (or not zero), go to FILECLOSE_ALL_LOOP
+       JMP  FILE_SELECT_6AE8                         ;6B74 go to FILE_SELECT_6AE8
+FILECLOSE_FILL_RECORD
+       MOVB @SYSDATA_FILE_NUMBER+1,R1                ;6B76 copy byte SYSDATA_FILE_NUMBER+1 to R1
+       SRL  R1,8                                     ;6B7A shift R1 right by 8 bits
+       A    @SYSDATA_FILE_BUFFER,R1                  ;6B7C add SYSDATA_FILE_BUFFER to R1
+       AB   @PAD_LINE_ROOM+1,@SYSDATA_FILE_NUMBER+1  ;6B80 add byte PAD_LINE_ROOM+1 to SYSDATA_FILE_NUMBER+1
+       MOV  @PAD_LINE_ROOM,R2                        ;6B86 copy PAD_LINE_ROOM to R2
+       JEQ  FILE_SELECT_RETURN                       ;6B8A if equal (or zero), go to FILE_SELECT_RETURN
+FILECLOSE_FILL_RECORD_LOOP
+       MOVB @PAD_ARG,*R1+                            ;6B8C copy byte PAD_ARG to the value at R1 (then step R1)
+       DEC  @PAD_LINE_ROOM                           ;6B90 subtract 1 from PAD_LINE_ROOM
+       JNE  FILECLOSE_FILL_RECORD_LOOP               ;6B94 if not equal (or not zero), go to FILECLOSE_FILL_RECORD_LOOP
+       JMP  FILE_SELECT_6AE8                         ;6B96 go to FILE_SELECT_6AE8

@@ -99,7 +99,7 @@ DISPLAYOPT_OPTION_BEEP
        BL   @DISPLAYOPT_MARK_OPTION                  ;26EC call DISPLAYOPT_MARK_OPTION
 DISPLAYOPT_DATA_26F0
        DATA >0200                                    ;26F0 inline: option bit for the call above
-       BL   @BANKCALL_TO_BANK_1                      ;26F2 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;26F2 call the routine named next, in bank 1
        DATA CARDROM_BEEP                             ;26F6 inline: sound the input tone (card ROM function 0)
 DISPLAYOPT_READ_ALL_26F8
        JMP  DISPLAYOPT_READ_ALL_26A8                 ;26F8 go to DISPLAYOPT_READ_ALL_26A8

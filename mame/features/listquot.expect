@@ -19,7 +19,7 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >
@@ -31,7 +31,7 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >100 PRINT "Q""Q";"";"""";"A
@@ -55,7 +55,7 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >100 PRINT "Q""Q";"";"""";"A
@@ -79,7 +79,7 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >100 PRINT "Q""Q";"";"""";"A
@@ -99,7 +99,7 @@
   >LIST "DSK1.LT"
   >
 == RUN
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >100 PRINT "Q""Q";"";"""";"A

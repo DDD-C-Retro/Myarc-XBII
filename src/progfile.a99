@@ -42,7 +42,7 @@ PROGFILE_FILE_OPERATION
        DECT R10                                      ; make room on the return stack
        MOV  R11,*R10                                 ; save the return address
        BL   @BANKCALL_TO_BANK_2                      ; call a routine with bank 2 switched in
-       DATA FILE_OPERATION                           ; inline: routine to call
+       DATA FILECALL_OPERATION                       ; inline: routine to call
        MOV  *R10+,R11                                ; get the return address back
        MOV  R0,R0                                    ; set the status for the caller
        B    *R11                                     ; return

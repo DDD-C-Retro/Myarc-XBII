@@ -19,23 +19,37 @@ FETCHVAL_TO_FAC
        MOV  @PAD_FAC,R1                              ; R1 = type bits
        COC  @SYSDATA_CONST_2000,R1                   ; is it a string?
        JNE  FETCHVAL_NUMBER                          ; if not, read a number
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       .memcard_begin                                ; R12 = CRU address of the memory card
        MOV  @PAD_FAC+4,R3                            ; R3 = address of the variable
        JEQ  FETCHVAL_STRING                          ; 0 is not a whole array
        C    R3,@PAD_FAC+6                            ; are both addresses the same?
        JEQ  FETCHVAL_SET_TYPE                        ; if so, it is a whole array: only set the type
 FETCHVAL_STRING
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1, the variables
+       .memcard_map_page 1,R3                        ; select memory bank 1, the variables
        MOV  *R3,R1                                   ; R1 = address of the text
+       .ifdef SAMS
+       .memcard_restore_page 3                       ; bank 3 there again
+       .endif
        MOV  R3,@PAD_FAC                              ; word 0 = address of the variable
        MOV  R1,@PAD_FAC+4                            ; word 2 = address of the text
        JEQ  FETCHVAL_SET_LENGTH                      ; 0 means an empty string: the length is 0, too
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2, the strings
+       .ifdef SAMS
+       DECT R1                                       ; the length is stored in front of the text
+       .memcard_map_page 2,R1                        ; select memory bank 2, the strings
+       MOV  *R1,R1                                   ; R1 = length
+       .memcard_restore_page 3                       ; bank 3 there again
+       .else
+       .memcard_map_page 2,R1                        ; select memory bank 2, the strings
        MOV  @-2(R1),R1                               ; R1 = length, it is stored in front of the text
+       .endif
 FETCHVAL_SET_LENGTH
        MOV  R1,@PAD_FAC+6                            ; word 3 = length
 FETCHVAL_SET_TYPE
        MOV  @SYSDATA_TYPE_STRING,@PAD_FAC+2          ; word 1 = type string
+       .ifdef SAMS
+       B    *R11                                     ; return
+       .else
        B    @BANKCOPY_RESTORE_BANK                   ; select the bank of the caller and return
+       .endif
 FETCHVAL_NUMBER
        B    @PROGREAD_READ_VARIABLE_TO_FAC           ; read the number and return from there

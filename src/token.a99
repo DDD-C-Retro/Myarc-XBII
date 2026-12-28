@@ -19,13 +19,12 @@
 * For callers in bank 3. R8 high byte = token. R0 and R12 change.
 * Called from 78 places
 TOKEN_FETCH_NEXT
-       MOV  @CARD_CRU_BASE,R12                       ;626A copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS,4                        ;626E select memory bank 0
-       MOV  @PAD_PROGRAM_PTR,R0                      ;6272 copy PAD_PROGRAM_PTR to R0
+       .memcard_begin                                ;626A copy MEMCARD_CRU_BASE to R12
+       .memcard_point_page 0,@PAD_PROGRAM_PTR,R0     ; R0 = address of the token, in memory bank 0
        INC  @PAD_PROGRAM_PTR                         ;6276 add 1 to PAD_PROGRAM_PTR
        MOVB *R0,R8                                   ;627A copy the byte at R0 to R8
        MOV  R8,@PAD_CHAT                             ;627C copy R8 to PAD_CHAT
-       LDCR @CARD_BANK_BITS+3,4                      ; select memory bank 3 again
+       .memcard_restore_page 3                       ; select memory bank 3 again
        B    *R11                                     ;628C return to the caller
 *
 * --- TOKEN_FETCH_NEXT_FOR_BANK_1
@@ -34,5 +33,5 @@ TOKEN_FETCH_NEXT
 TOKEN_FETCH_NEXT_FOR_BANK_1
        MOV  R11,R13                                  ; keep the return address
        BL   @TOKEN_FETCH_NEXT                        ; R8 = next token; it leaves bank 3 selected
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1 again; R12 is still right
+       .memcard_restore_page 1                       ; select memory bank 1 again; R12 is still right
        B    *R13                                     ; return to the caller

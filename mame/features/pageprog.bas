@@ -1,0 +1,234 @@
+DELETE "DSK1.OLOAD"
+#wait 300
+DELETE "DSK1.DEMO3M"
+#wait 300
+#wait 300
+NEW
+101 N=N+123::IF N>500 THEN N=N-400 ELSE IF N>300 THEN N=N+7 ELSE N=N+1
+102 A$=SEG$("ABCDEFGHIJ",3,4)&"XY"::L=L+LEN(A$)+POS(A$,"Y",1)
+103 GOSUB 30000::READ Q,Q$,Q1,R$::S=S+Q+Q1+LEN(Q$&R$)
+104 DATA 12,"HELLO",-3.5,WORLD
+105 ON 2 GOTO 106,107
+106 X=X+1
+107 FOR I=1 TO 2::S=S+I::NEXT I::IF S<0 THEN 106
+108 ! COMMENT
+SAVE "DSK1.T",MERGE
+#wait 400
+NEW
+10 DIM T$(8)::OPEN #1:"DSK1.T",INPUT,DISPLAY,VARIABLE 163::FOR J=1 TO 8::LINPUT #1:T$(J)::T$(J)=SEG$(T$(J),3,255)::NEXT J::CLOSE #1
+20 OPEN #1:"DSK1.B",OUTPUT,DISPLAY,VARIABLE 163
+30 FOR B=0 TO 43::FOR J=1 TO 8::N=1000+B*10+J::U$=T$(J)
+35 IF J<>5 AND J<>7 THEN 70
+40 FOR K=106 TO 107::P=POS(U$,CHR$(201)&CHR$(0)&CHR$(K),1)::IF P=0 THEN 60
+50 M=N-J+K-100::U$=SEG$(U$,1,P)&CHR$(INT(M/256))&CHR$(M-256*INT(M/256))&SEG$(U$,P+3,255)
+60 NEXT K
+70 PRINT #1:CHR$(INT(N/256))&CHR$(N-256*INT(N/256))&U$
+80 NEXT J::NEXT B::PRINT #1:CHR$(255)&CHR$(255)::CLOSE #1::PRINT "MADE"
+RUN
+#wait 6760
+NEW
+1 !
+2 !
+3 !
+4 !
+5 !
+6 !
+7 !
+8 !
+9 !
+10 !
+11 !
+12 !
+13 !
+14 !
+15 !
+16 !
+17 !
+18 !
+19 !
+20 !
+21 !
+22 !
+23 !
+24 !
+25 !
+26 !
+27 !
+28 !
+29 !
+30 !
+31 !
+32 !
+33 !
+34 !
+35 !
+36 !
+37 !
+38 !
+39 !
+40 !
+41 !
+42 !
+43 !
+44 !
+900 N,L,S,X=0::RESTORE 1004
+30000 L=L+1::RETURN
+29000 PRINT N;L;S;X::STOP
+MERGE "DSK1.B"
+#wait 6000
+SIZE
+RUN
+#wait 800
+1
+RUN
+#wait 750
+2
+RUN
+#wait 750
+3
+RUN
+#wait 750
+4
+RUN
+#wait 750
+5
+RUN
+#wait 750
+6
+RUN
+#wait 750
+7
+RUN
+#wait 750
+8
+RUN
+#wait 750
+9
+RUN
+#wait 750
+10
+RUN
+#wait 750
+11
+RUN
+#wait 750
+12
+RUN
+#wait 750
+13
+RUN
+#wait 750
+14
+RUN
+#wait 750
+15
+RUN
+#wait 750
+16
+RUN
+#wait 750
+17
+RUN
+#wait 750
+18
+RUN
+#wait 750
+19
+RUN
+#wait 750
+20
+RUN
+#wait 750
+21
+RUN
+#wait 750
+22
+RUN
+#wait 750
+23
+RUN
+#wait 750
+24
+RUN
+#wait 750
+25
+RUN
+#wait 750
+26
+RUN
+#wait 750
+27
+RUN
+#wait 750
+28
+RUN
+#wait 750
+29
+RUN
+#wait 750
+30
+RUN
+#wait 750
+31
+RUN
+#wait 750
+32
+RUN
+#wait 750
+33
+RUN
+#wait 750
+34
+RUN
+#wait 750
+35
+RUN
+#wait 750
+36
+RUN
+#wait 750
+37
+RUN
+#wait 750
+38
+RUN
+#wait 750
+39
+RUN
+#wait 750
+40
+RUN
+#wait 750
+41
+RUN
+#wait 750
+42
+RUN
+#wait 750
+43
+RUN
+#wait 750
+44
+RUN
+#wait 750
+LIST 1150,1183
+#wait 800
+LIST 1330,1363
+#wait 800
+RES 100,10
+#wait 400
+RUN
+#wait 750
+LIST 1000,1200
+#wait 400
+DELETE "DSK1.B"
+#wait 400
+SAVE "DSK1.C"
+#wait 2500
+NEW
+OLD "DSK1.C"
+#wait 2500
+RUN
+#wait 750
+LIST 2000,2200
+#wait 400

@@ -1,11 +1,12 @@
 # Myarc Extended BASIC II for the TI-99/4A
-Version 3.00. The assembly source of Myarc Extended BASIC II, one module for each function, with a comment on each line.
+Version 3.01. The assembly source of Myarc Extended BASIC II, one module for each function, with a comment on each line.
 
 ## Versions
 | Tag | What it is |
 |---|---|
 | `v2.12` | The original 2.12, rebuilt as readable source. Builds the same bytes as the original |
 | `v3.00` | Errors fixed (see `BUGS.md`) and much faster (see `bench/SUMMARY.md`) |
+| `v3.01` | Also for the SAMS memory card, from the same source; the last part of bug 11 fixed |
 
 ## Build
 Needs Windows, Python 3 and [xdt99](https://github.com/endlos99/xdt99). Tested with xas99 3.4.0 and xdm99 3.5.0.
@@ -13,6 +14,25 @@ Needs Windows, Python 3 and [xdt99](https://github.com/endlos99/xdt99). Tested w
 2. Run `build.bat`. It assembles with xas99 and makes the disk with xdm99.
 
 Results in `build\`: the eight program files `128KOS` and `XBII1` to `XBII7`, the disk `XBII.dsk` (sector image) and the listing `xbii.lst`.
+
+`build.bat sams` builds the version for the SAMS card from the same source, into `build\sams\`: `XBSAMS`, `XBSAMSEA`, `XBSAM1` to `XBSAM8`, the disk `XBSAMS.dsk` and the listing.
+
+## The SAMS version
+Needs a SAMS card with 256K or more, a disk drive, and a cartridge with 8K of RAM at >6000 (such as a SuperSpace). To start it, choose TI BASIC and type:
+
+    OLD DSK1.XBSAMS
+    RUN
+
+With a cartridge that has the Editor/Assembler, too: option 5, `DSK1.XBSAMSEA`. The other files must be on the same disk or on one of `DSK1` to `DSK5`. How it works is in `SAMS-DESIGN.md`.
+
+Rules for code that both cards run:
+- `.ifdef SAMS`, `.else`, `.endif` divide the two. Check after a change that the Myarc version still builds to the same bytes, if it should.
+- The macros in `memcard-sams.a99` show only the pages they are asked for. Read its header first.
+- A routine in bank 2 finds bank 3 at >A000 and up, not the strings. If it needs them: `.memcard_keep_data 2`, and `.memcard_keep_data 3` when done.
+- `BANKCOPY_...` ends with bank 3. A caller in bank 1 or 2 puts `.memcard_keep_page` or `.memcard_keep_two_pages` behind the call.
+- `.memcard_hide` before anything outside XB II runs that may use a card, `.memcard_show` after it.
+- `file.a99`, `fileclose.a99` and `fileop.a99` are in a page of their own at >E000. Only `FILECALL_OPERATION` calls them.
+- Raise `MEMCARD_BUILD` in `memcard-sams.a99` for each release: the loader refuses an `XBSAM1` of another build.
 
 ## Files
 - `src/` - the source, one module per function. `main.a99` lists every module in memory order.
@@ -23,6 +43,7 @@ Results in `build\`: the eight program files `128KOS` and `XBII1` to `XBII7`, th
 - `BUGS.md` - bugs found in 2.12 so far, and which ones are fixed.
 - `ERRORMESSAGES.md` - how the error messages are packed, unpacked and changed.
 - `MEMORY-MAP.md` - what is where in memory.
+- `SAMS-DESIGN.md` - how the SAMS version works.
 - `mame/` - tests in MAME. `bench/` - measurements. `tools/` - small helper programs.
 
 ## Files that are not here
@@ -32,12 +53,12 @@ The tests need these. They belong to others, so they are not in this repository:
 - `bench/kroaktime.bin`: the game KROAK without its `RANDOMIZE`, for `bench/program.py --kroak`.
 
 ## Optional checks (Python, not needed to build)
-- `python mame/featuretest.py` - run the BASIC scripts in `mame/features` on the original and the new build and compare screens and video memory. Pass script names to run only some; all of them take about an hour. Scripts with a line `#speech` run with a speech synthesizer (its ROM is `mame/roms/ti99_speech.zip`); the words and data it is told to speak are compared, too. A line `#disk locked NAME` puts a write-protected file on the disk first, and `#disk free N` leaves only N free sectors. The disk tests are `filefix`, `filemode`, `fileseek`, `filelock`, `filefull`, `files`, `relfile`, `dispfile`, `fileerr`, `closeerr`, `save` and `merge`.
+- `python mame/featuretest.py` - run the BASIC scripts in `mame/features` on the original and the new build and compare screens and video memory. Pass script names to run only some; all of them take about an hour. With `--sams` it tests the SAMS version, and that nothing was written into the code of the interpreter. The scripts `pageprog`, `pagetab`, `pagevar` and `pagestr` put programs, variables and strings on both sides of the 4K page borders. Scripts with a line `#speech` run with a speech synthesizer (its ROM is `mame/roms/ti99_speech.zip`); the words and data it is told to speak are compared, too. A line `#disk locked NAME` puts a write-protected file on the disk first, and `#disk free N` leaves only N free sectors. The disk tests are `filefix`, `filemode`, `fileseek`, `filelock`, `filefull`, `files`, `relfile`, `dispfile`, `fileerr`, `closeerr`, `save` and `merge`.
   Scripts with a `.expect` file (`fixes`, `limits`) test things that differ from 2.12 on purpose; they are compared with that file. After a wanted change, check the screens with `--show`, then record them with `--accept`.
 - `python tools/check.py` - list which files differ from 2.12; also writes `build/XBII-pc99.dsk`.
-- `python mame/boottest.py` - boot original and rebuilt disks in MAME and compare screens.
+- `python mame/boottest.py` - boot original and rebuilt disks in MAME and compare screens; the SAMS version, too, if it is built.
 - `python bench/labelprof.py BENCH SECTION` - show which routines take the time, after `bench.py --profile BENCH`.
-- `python bench/bench.py` - time BASIC operations in MAME; see `bench/BASELINE.md`. `bench/SUMMARY.md` compares 2.12 and 3.00 in one table, `bench/RESULTS.md` has every step.
+- `python bench/bench.py` - time BASIC operations in MAME (`--sams`: the SAMS version; also for `program.py`); see `bench/BASELINE.md`. `bench/SUMMARY.md` compares 2.12 and 3.00 in one table, `bench/RESULTS.md` has every step.
 
 ## Source rules
 - Name each module for its function. Rename it when its function is discovered.
@@ -50,6 +71,8 @@ The tests need these. They belong to others, so they are not in this repository:
 ## Calling another bank
 Use `BANKCALL_TO_BANK_0`, `_1` or `_2` followed by `DATA routine`. Use `BANKCOPY_...` with a plain `BL` to read, write or
 copy in another bank. Routines in cartridge RAM that do not change bank need only `BL`. See `bankcall.a99` and `bankcopy.a99`.
+
+Only `memcard-myarc.a99` and `memcard-sams.a99` know the memory card. A routine that must switch a bank itself uses the `.memcard_...` macros in it, never `LDCR` or an address of the card.
 
 ## Fetching tokens
 `TOKEN_FETCH_NEXT` is for bank 3 only and `TOKEN_FETCH_NEXT_FOR_BANK_1` for bank 1 only: each goes back to its own bank without looking it up. For work on many
@@ -70,7 +93,7 @@ A script in `mame/features` with a line `#serial` runs with a TI RS232 card. `ma
 These tests need `mame/roms/ti99_rs232.zip`, the ROM of the TI card. It belongs to TI: do not pass it on with this project.
 
 ## Version number
-The new build calls itself 3.00: the title line is in `src/startup.a99`, the value for `CALL VERSION` (300) in `src/miscfn.a99`. The test tools know that the original says 2.12. A build that differs from a version given to others should get a new number.
+The new build calls itself 3.01: the title line is in `src/startup.a99`, the value for `CALL VERSION` (301) in `src/miscfn.a99`. The test tools know that the original says 2.12. A build from `src` that differs from a version given to others should get a new number. New in 3.01: the last part of bug 11 in `BUGS.md`, an old hit that `COINC(ALL)` reported once more. The version for the SAMS card has the same number.
 
 ## Start of a statement
 `PARSE_LINE_START` and `PARSE_NEXT_STATEMENT` (`src/parse.a99`) get everything they need in one visit to bank 0: `PROGREAD_LINE_START` reads the entry in the line table, the keyword and
@@ -98,11 +121,11 @@ File sizes are fixed by the loader. `build.bat` stops if one is wrong. New code 
 
 | Segment | Free bytes | Label |
 |---|---|---|
-| Bank 3, high | 28 | `BANKTAIL_FREE_SPACE` |
-| Bank 3, low | 48 | `VALUESTACK_FREE_SPACE` |
-| Bank 1 | 146 | `CARDROM_FREE_SPACE` |
-| Cartridge | 0 | `CARTVARS_FREE_SPACE` |
-| Bank 2 | 30 | `FILETABLE_FREE_SPACE` |
+| Bank 3, high | 6 | `BANKTAIL_FREE_SPACE` |
+| Bank 3, low | 28 | `VALUESTACK_FREE_SPACE` |
+| Bank 1 | 132 | `CARDROM_FREE_SPACE` |
+| Cartridge | 10 | `CARTVARS_FREE_SPACE` |
+| Bank 2 | 52 | `FILETABLE_FREE_SPACE` |
 
 Use these shared routines instead of repeating their code: `ERROR_REPORT_SYNTAX`, `ERROR_REPORT_MISMATCH`, `ERROR_PRINT_NUMBER`, `PROGFILE_FILE_OPERATION`, `PROGFILE_CLOSE_ALL_FILES`, `SCREENTEXT_PRINT_TEXT_AT_R0` / `_AT_R1`, `RUN_SET_FILE_NAME`, `PARSE_EXPRESSION_FETCH_NEXT`. In bank 2: `GFXMODE_LOAD_CHARACTERS`, `SPRITE_CLEAR_ALL`, `SPRITE_READ_POSITION`, `SPRITE_READ_ROW_COLUMN`, `DRAW_READ_POINT`, `DRAWLINE_LINE`, `DRAWLINE_PLOT_POINT` (its pixel routine is in R12). `LINEFIND_SEARCH` returns the line's place in R0 and in the status.
 

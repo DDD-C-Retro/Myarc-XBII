@@ -107,7 +107,7 @@ MATHTOOL_MULTIPLY
        JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if so, use the ROM
        LI   R9,REALMATH_MULTIPLY                     ; R9 = address of the fast routine
 MATHTOOL_MULTIPLY_IN_BANK_2
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       .memcard_begin                                ; R12 = CRU address of the memory card
        B    @ARITH_RUN_IN_BANK_2                     ; go to the routine at R9; it returns to the caller
 MATHTOOL_MULTIPLY_IN_ROM
        B    @CONSOLE_REAL_MULTIPLY                   ; multiply in the console ROM

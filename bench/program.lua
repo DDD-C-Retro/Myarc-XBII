@@ -6,6 +6,7 @@ local group={}; for a,g in os.getenv('BENCH_GROUPS'):gmatch('(%d+)=(%d+)') do gr
 local stop=tonumber(os.getenv('BENCH_STOP'))
 local m=manager.machine; local cpu=m.devices[':maincpu']; local sp=cpu.spaces['program']; local pc=cpu.state['PC']
 local n,step,idle=0,1,0; local plan={{240,' '},{420,'3'},{3300,'RUN "DSK1.'..(os.getenv('BENCH_NAME') or 'DEMOTIME')..'"\n'}}
+if os.getenv('BENCH_SAMS')=='1' then plan={{240,' '},{420,'1'},{660,'OLD DSK2.XBSAMS\n'},{1500,'RUN\n'},{4700,plan[3][2]}} end   -- the SAMS version starts from TI BASIC
 started,seen,c0=false,false,nil; taps={}   -- global: a local one is garbage collected, and the taps with it
 local play=os.getenv('BENCH_PLAY'); if play then play=dofile(play) end   -- scripted player for a game
 local first,line,t0,done; local T,C={}, {}; local acc={}; local cur,ct,bank=nil,0,3; local shots=0
@@ -36,6 +37,6 @@ taps[2]=sp:install_write_tap(LP,LP+1,'line',function(o,d,k)
 if prof then for i,r in ipairs({{0,0x3fff},{0x6000,0x7fff},{0xa000,0xffff}}) do taps[#taps+1]=sp:install_read_tap(r[1],r[2],'p'..i,function(o,d,k) hit(o) end) end end
 emu.register_frame_done(function() n=n+1
   if m.natkeyboard.empty then idle=idle+1 else idle=0 end
-  if plan[step] and n>=plan[step][1] and (step<4 or idle>=60) then m.natkeyboard:post(plan[step][2]); step=step+1 end
+  if plan[step] and n>=plan[step][1] and (step<#plan or idle>=60) then m.natkeyboard:post(plan[step][2]); step=step+1 end
   if n%600==0 then m.video:snapshot(); local f=io.open(out..'.txt','a'); f:write(n,' ',tostring(first),' ',tostring(line),' ',step,'\n'); f:close() end
   if done and n>=done or n>60000 then finish(); m.video:snapshot(); m:exit() end end)

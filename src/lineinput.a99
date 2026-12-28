@@ -90,7 +90,7 @@ LINEINPUT_READ_LINE_GET_ARG
        CLR  R0                                       ;BBC6 R0 = 0
        MOVB R0,@PAD_RANDOM_BYTE+1                    ;BBC8 copy byte R0 to PAD_RANDOM_BYTE+1
 LINEINPUT_READ_LINE_LOOP
-       BL   @BANKCALL_TO_BANK_1                      ;BBCC call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;BBCC call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;BBD0 inline: scan the keyboard (card ROM function 2)
        MOVB @PAD_GPL_STATUS,R0                       ;BBD2 copy byte PAD_GPL_STATUS to R0
        JNE  LINEINPUT_READ_LINE_BC02                 ;BBD6 if not equal (or not zero), go to LINEINPUT_READ_LINE_BC02
@@ -185,7 +185,7 @@ LINEINPUT_READ_LINE_BCD4
        BL   @LINEINPUT_CURSOR_RIGHT                  ;BCD4 call LINEINPUT_CURSOR_RIGHT
        C    @PAD_ARG+4,@PAD_OLD_CURSOR               ;BCD8 compare PAD_ARG+4 with PAD_OLD_CURSOR
        JNE  LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG      ;BCDE if not equal (or not zero), go to LINEINPUT_READ_LINE_GO_TO_CLEAR_ARG
-       BL   @BANKCALL_TO_BANK_1                      ;BCE0 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;BCE0 call the routine named next, in bank 1
        DATA CARDROM_HONK                             ;BCE4 inline: sound the error tone (card ROM function 1)
        B    @LINEINPUT_READ_LINE_SET_ARG4            ;BCE6 go to LINEINPUT_READ_LINE_SET_ARG4
 LINEINPUT_READ_LINE_SET_ARG6
@@ -314,7 +314,7 @@ LINEINPUT_READ_LINE_LOOP6
        DEC  R6                                       ;BE40 subtract 1 from R6
        JNE  LINEINPUT_READ_LINE_LOOP6                ;BE42 if not equal (or not zero), go to LINEINPUT_READ_LINE_LOOP6
 LINEINPUT_READ_LINE_CALL_ENTER
-       BL   @BANKCALL_TO_BANK_1                      ;BE44 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;BE44 call the routine named next, in bank 1
        DATA CARDROM_HONK                             ;BE48 inline: sound the error tone (card ROM function 1)
        B    @LINEINPUT_READ_LINE_GET_ARG             ;BE4A go to LINEINPUT_READ_LINE_GET_ARG
 LINEINPUT_READ_LINE_GET_ARG3
@@ -376,7 +376,7 @@ LINEINPUT_READ_LINE_GET_ARG4
        MOVB R0,@PAD_ARG+6                            ;BEDE copy byte R0 to PAD_ARG+6
        MOV  @PAD_ARG,R0                              ;BEE2 copy PAD_ARG to R0
        JEQ  LINEINPUT_READ_LINE_BEEE                 ;BEE6 if equal (or zero), go to LINEINPUT_READ_LINE_BEEE
-       BL   @BANKCALL_TO_BANK_1                      ;BEE8 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;BEE8 call the routine named next, in bank 1
        DATA CARDROM_HONK                             ;BEEC inline: sound the error tone (card ROM function 1)
 LINEINPUT_READ_LINE_BEEE
        BL   @LINEINPUT_CURSOR_RIGHT                  ;BEEE call LINEINPUT_CURSOR_RIGHT

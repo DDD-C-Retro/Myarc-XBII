@@ -21,9 +21,18 @@ BANKRETURN_TO_PREVIOUS_BANK
 *
 * --- BANKRETURN_TO_BANK_IN_R13
 BANKRETURN_TO_BANK_IN_R13
+       .ifdef SAMS
+       C    @SYSDATA_CURRENT_BANK,@SYSDATA_CONST_0002 ; bank 2 leaves the high pages of bank 3 alone
+       JL   BANKRETURN_ALL_PAGES                     ; banks 0 and 1 do not
+       MOV  R13,@SYSDATA_CURRENT_BANK                ; the caller has bank R13
+       .memcard_map_code_of R13                      ; only its low pages are missing
+       JMP  BANKRETURN_RETURN                        ; return
+BANKRETURN_ALL_PAGES
+       .endif
        MOV  R13,@SYSDATA_CURRENT_BANK                ;62A2 copy R13 to SYSDATA_CURRENT_BANK
-       MOV  @CARD_CRU_BASE,R12                       ;62A6 copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS(R13),4                   ;62AA select memory bank given by R13
+       .memcard_begin                                ;62A6 copy MEMCARD_CRU_BASE to R12
+       .memcard_map_all_of R13                       ; select the bank of the caller
+BANKRETURN_RETURN
        MOV  *R10+,R11                                ;62AE restore the return address
        B    *R11                                     ;62B0 return to the caller
 *

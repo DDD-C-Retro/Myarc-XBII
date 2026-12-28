@@ -122,7 +122,7 @@ LINPUT_CALL_FILE_ROUTINE
        DECT R10                                      ;2FC0 make room on the return stack
        MOV  R11,*R10                                 ;2FC2 save the return address
        BL   @BANKCALL_TO_BANK_2                      ;2FC4 call the routine named next, in bank 2
-       DATA FILE_OPERATION                           ;2FC8 inline: routine to call
+       DATA FILECALL_OPERATION                       ;2FC8 inline: routine to call
        MOV  R0,R0                                    ;2FCA test R0 against zero
        JNE  LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR     ;2FCC if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR
        JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;2FCE go to LINPUT_READ_FILE_NUMBER_RETURN
@@ -184,7 +184,7 @@ LINPUT_PRINT_QUESTION_MARK
 LINPUT_READ_KEYBOARD_LINE
        DECT R10                                      ;304A make room on the return stack
        MOV  R11,*R10                                 ;304C save the return address
-       BL   @BANKCALL_TO_BANK_1                      ;304E call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;304E call the routine named next, in bank 1
        DATA CARDROM_BEEP                             ;3052 inline: sound the input tone (card ROM function 0)
        MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_6082       ;3054 copy PAD_PROGRAM_PTR to SYSDATA_VAR_6082
        MOV  @PAD_STATEMENT_PTR,@PAD_PROGRAM_PTR      ;305A copy PAD_STATEMENT_PTR to PAD_PROGRAM_PTR

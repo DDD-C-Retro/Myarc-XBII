@@ -35,6 +35,7 @@ MEMINIT_CLEAR_FREE_MEMORY_6832
        JL   MEMINIT_CLEAR_FREE_MEMORY_6832           ;6836 if lower, unsigned, go to MEMINIT_CLEAR_FREE_MEMORY_6832
        CLR  *R0                                      ;6838 the value at R0 = 0
 MEMINIT_CLEAR_FREE_MEMORY_RETURN
+       .memcard_keep_data 3                          ; bank 3 again, if it was the string memory
        B    @BANKRETURN_TO_BANK_3                    ;683A go to BANKRETURN_TO_BANK_3
 *
 * --- MEMINIT_FILE_TABLE
@@ -50,6 +51,7 @@ MEMINIT_FILE_TABLE_LOOP
        AI   R1,>0100                                 ;6852 add >0100 (256) to R1
        DEC  R2                                       ;6856 subtract 1 from R2
        JNE  MEMINIT_FILE_TABLE_LOOP                  ;6858 if not equal (or not zero), go to MEMINIT_FILE_TABLE_LOOP
+       .memcard_keep_data 2                          ; the string memory
        JMP  MEMINIT_CLEAR_FREE_MEMORY                ;6886 go to MEMINIT_CLEAR_FREE_MEMORY
 *
 * --- MEMINIT_CLEAR_VALUE_STACK

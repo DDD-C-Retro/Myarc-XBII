@@ -19,7 +19,7 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >
@@ -38,13 +38,13 @@
 
 
 
-  MYARC BASIC V3.00
+  MYARC BASIC V3.01
 
   * READY *
   >100 CALL VERSION(V)::PRINT
   V;"X"
   >RUN
-   300 X
+   301 X
 
   * READY *
   >
