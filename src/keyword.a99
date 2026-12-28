@@ -72,6 +72,7 @@
 *   KEYWORD_NAME_VALIDATE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- KEYWORD_INDEX_BY_TOKEN

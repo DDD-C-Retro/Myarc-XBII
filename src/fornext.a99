@@ -9,6 +9,7 @@
 *   FORNEXT_NEXT_STATEMENT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- FORNEXT_FOR_STATEMENT
@@ -19,45 +20,45 @@ FORNEXT_FOR_STATEMENT
        BL   @VARIABLE_FIND                           ;D3BA call VARIABLE_FIND
        MOVB @PAD_FAC,R1                              ;D3BE copy byte PAD_FAC to R1
        ANDI R1,>C800                                 ;D3C2 keep only bits >C800 of R1
-       JEQ  FORNEXT_FOR_STATEMENT_D3CE               ;D3C6 if equal (or zero), go to FORNEXT_FOR_STATEMENT_D3CE
+       JEQ  FORNEXT_FOR_STATEMENT_NAME_IS_GOOD       ;D3C6 if equal (or zero), go to FORNEXT_FOR_STATEMENT_NAME_IS_GOOD
        COC  @SYSDATA_CONST_1000,R1                   ;D3C8 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
        JNE  FORNEXT_FOR_STATEMENT_ERR_IMPROPERLY_USED_NAME ;D3CC if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_IMPROPERLY_USED_NAME
-FORNEXT_FOR_STATEMENT_D3CE
-       CB   R8,@SYSCALL_DATA_E682+1                  ;D3CE compare byte R8 with SYSCALL_DATA_E682+1 [>BE =]
+FORNEXT_FOR_STATEMENT_NAME_IS_GOOD
+       CB   R8,@TOKENS_EQUAL                         ;D3CE is the token = ?
        JNE  FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR   ;D3D2 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR
        MOV  @PAD_COMMAND_COUNT,@PAD_FAC+6            ;D3D4 copy PAD_COMMAND_COUNT to PAD_FAC+6
        MOV  @PAD_VALUE_STACK,R3                      ;D3DA copy PAD_VALUE_STACK to R3
-FORNEXT_FOR_STATEMENT_LOOP
+FORNEXT_FOR_STATEMENT_FIND_OLD_LOOP
        C    R3,@PAD_STACK_BASE                       ;D3DE compare R3 with PAD_STACK_BASE
-       JLE  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT    ;D3E2 if lower or same, unsigned, go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT
-       CB   @>0002(R3),@BRANCH_DATA_D936+1           ;D3E4 compare the byte at R3+2 with BRANCH_DATA_D936+1 [>67 'g']
-       JNE  FORNEXT_FOR_STATEMENT_D3FE               ;D3EA if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_D3FE
+       JLE  FORNEXT_FOR_STATEMENT_READ_START         ;D3E2 if lower or same, unsigned, go to FORNEXT_FOR_STATEMENT_READ_START
+       CB   @>0002(R3),@TOKENS_MARK_LOOP             ;D3E4 compare the byte at R3+2 with TOKENS_MARK_LOOP
+       JNE  FORNEXT_FOR_STATEMENT_OTHER_ENTRY        ;D3EA if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_OTHER_ENTRY
        AI   R3,>FFE8                                 ;D3EC add >FFE8 (-24) to R3
        C    @>0004(R3),@PAD_FAC+4                    ;D3F0 compare the field at R3+4 with PAD_FAC+4
-       JEQ  FORNEXT_FOR_STATEMENT_D40C               ;D3F6 if equal (or zero), go to FORNEXT_FOR_STATEMENT_D40C
+       JEQ  FORNEXT_FOR_STATEMENT_REMOVE_OLD_LOOP    ;D3F6 if equal (or zero), go to FORNEXT_FOR_STATEMENT_REMOVE_OLD_LOOP
        AI   R3,>FFF8                                 ;D3F8 add >FFF8 (-8) to R3
-       JMP  FORNEXT_FOR_STATEMENT_LOOP               ;D3FC go to FORNEXT_FOR_STATEMENT_LOOP
-FORNEXT_FOR_STATEMENT_D3FE
-       CB   @>0002(R3),@FORNEXT_DATA_D452+1          ;D3FE compare the byte at R3+2 with FORNEXT_DATA_D452+1 [>6A 'j']
-       JEQ  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT    ;D404 if equal (or zero), go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT
+       JMP  FORNEXT_FOR_STATEMENT_FIND_OLD_LOOP      ;D3FC go to FORNEXT_FOR_STATEMENT_FIND_OLD_LOOP
+FORNEXT_FOR_STATEMENT_OTHER_ENTRY
+       CB   @>0002(R3),@TOKENS_MARK_SUB_2            ;D3FE compare the byte at R3+2 with TOKENS_MARK_SUB_2
+       JEQ  FORNEXT_FOR_STATEMENT_READ_START         ;D404 if equal (or zero), go to FORNEXT_FOR_STATEMENT_READ_START
        AI   R3,>FFF8                                 ;D406 add >FFF8 (-8) to R3
-       JMP  FORNEXT_FOR_STATEMENT_LOOP               ;D40A go to FORNEXT_FOR_STATEMENT_LOOP
-FORNEXT_FOR_STATEMENT_D40C
+       JMP  FORNEXT_FOR_STATEMENT_FIND_OLD_LOOP      ;D40A go to FORNEXT_FOR_STATEMENT_FIND_OLD_LOOP
+FORNEXT_FOR_STATEMENT_REMOVE_OLD_LOOP
        MOV  R3,R4                                    ;D40C copy R3 to R4
-FORNEXT_FOR_STATEMENT_GET_VALUE_STACK
+FORNEXT_FOR_STATEMENT_REMOVE_24_BYTES
        AI   R4,>0018                                 ;D40E add >0018 (24) to R4
        MOV  @PAD_VALUE_STACK,R2                      ;D412 copy PAD_VALUE_STACK to R2
        S    R4,R2                                    ;D416 subtract R4 from R2
-       JEQ  FORNEXT_FOR_STATEMENT_D426               ;D418 if equal (or zero), go to FORNEXT_FOR_STATEMENT_D426
+       JEQ  FORNEXT_FOR_STATEMENT_OLD_LOOP_REMOVED   ;D418 if equal (or zero), go to FORNEXT_FOR_STATEMENT_OLD_LOOP_REMOVED
        AI   R4,>0008                                 ;D41A add >0008 (8) to R4
        SRL  R2,1                                     ;D41E shift R2 right by 1 bit
-FORNEXT_FOR_STATEMENT_LOOP2
+FORNEXT_FOR_STATEMENT_MOVE_ENTRIES
        MOV  *R4+,*R3+                                ;D420 copy the value at R4 (then step R4) to the value at R3 (then step R3)
        DEC  R2                                       ;D422 subtract 1 from R2
-       JNE  FORNEXT_FOR_STATEMENT_LOOP2              ;D424 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_LOOP2
-FORNEXT_FOR_STATEMENT_D426
+       JNE  FORNEXT_FOR_STATEMENT_MOVE_ENTRIES       ;D424 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_MOVE_ENTRIES
+FORNEXT_FOR_STATEMENT_OLD_LOOP_REMOVED
        S    @SYSDATA_CONST_0020,@PAD_VALUE_STACK     ;D426 subtract SYSDATA_CONST_0020 from PAD_VALUE_STACK [>0020]
-FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT
+FORNEXT_FOR_STATEMENT_READ_START
        BL   @TOKEN_FETCH_NEXT                        ;D42C call TOKEN_FETCH_NEXT
        BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;D430 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
        DATA >B16D                                    ;D434 inline: argument for the call above
@@ -65,20 +66,20 @@ FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT
        MOV  R0,R0                                    ;D43A test R0 against zero
        JNE  FORNEXT_FOR_STATEMENT_ERR_STRING_NUMBER_MISMATCH ;D43C if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_STRING_NUMBER_MISMATCH
        A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D43E add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
-       CB   R8,@OPERATOR_DATA_DCA0+1                 ;D444 compare byte R8 with OPERATOR_DATA_DCA0+1 [>B1 TO]
+       CB   R8,@TOKENS_TO                            ;D444 is the token TO?
        JNE  FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR   ;D448 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR
        BL   @TOKEN_FETCH_NEXT                        ;D44A call TOKEN_FETCH_NEXT
        BL   @PARSE_EXPRESSION                        ;D44E call PARSE_EXPRESSION
-FORNEXT_DATA_D452
+FORNEXT_LIMIT_STOP_TOKEN
        DATA >B26A                                    ;D452 inline: stop at token >B2 (STEP) or lower priority
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;D454 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
        JEQ  FORNEXT_FOR_STATEMENT_ERR_STRING_NUMBER_MISMATCH ;D45A if equal (or zero), go to FORNEXT_FOR_STATEMENT_ERR_STRING_NUMBER_MISMATCH
        BL   @VALUE_PUSH_FAC                          ;D45C call VALUE_PUSH_FAC
-       CB   R8,@SYSCALL_DATA_E586+1                  ;D460 compare byte R8 with SYSCALL_DATA_E586+1 [>81 ELSE]
+       CB   R8,@TOKENS_ELSE                          ;D460 is the token ELSE?
        JEQ  FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR   ;D464 if equal (or zero), go to FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR
        BL   @VALUE_TEST_STATEMENT_END                ;D466 call VALUE_TEST_STATEMENT_END
-       JEQ  FORNEXT_FOR_STATEMENT_D4A4               ;D46A if equal (or zero), go to FORNEXT_FOR_STATEMENT_D4A4
-       CB   R8,@SYSCALL_DATA_E5DE+1                  ;D46C compare byte R8 with SYSCALL_DATA_E5DE+1 [>B2 STEP]
+       JEQ  FORNEXT_FOR_STATEMENT_STEP_IS_ONE        ;D46A if equal (or zero), go to FORNEXT_FOR_STATEMENT_STEP_IS_ONE
+       CB   R8,@TOKENS_STEP                          ;D46C is the token STEP?
        JNE  FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR   ;D470 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR
        BL   @TOKEN_FETCH_NEXT                        ;D472 call TOKEN_FETCH_NEXT
        BL   @PARSE_EXPRESSION                        ;D476 call PARSE_EXPRESSION
@@ -86,10 +87,9 @@ FORNEXT_DATA_D452
        MOV  @PAD_FAC,R0                              ;D47C copy PAD_FAC to R0
        JEQ  FORNEXT_FOR_STATEMENT_ERR_BAD_VALUE      ;D480 if equal (or zero), go to FORNEXT_FOR_STATEMENT_ERR_BAD_VALUE
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;D482 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
-       JL   FORNEXT_FOR_STATEMENT_CALL_PUSH_FAC      ;D488 if lower, unsigned, go to FORNEXT_FOR_STATEMENT_CALL_PUSH_FAC
+       JL   FORNEXT_FOR_STATEMENT_PUSH_STEP          ;D488 if lower, unsigned, go to FORNEXT_FOR_STATEMENT_PUSH_STEP
 FORNEXT_FOR_STATEMENT_ERR_STRING_NUMBER_MISMATCH
-       LI   R0,>0703                                 ;D48A error number: STRING-NUMBER MISMATCH
-       JMP  FORNEXT_FOR_STATEMENT_RAISE_ERROR        ;D48E go to FORNEXT_FOR_STATEMENT_RAISE_ERROR
+       BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH
 FORNEXT_FOR_STATEMENT_ERR_IMPROPERLY_USED_NAME
        LI   R0,>0903                                 ;D490 error number: IMPROPERLY USED NAME
        JMP  FORNEXT_FOR_STATEMENT_RAISE_ERROR        ;D494 go to FORNEXT_FOR_STATEMENT_RAISE_ERROR
@@ -100,58 +100,58 @@ FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR
        LI   R0,>0303                                 ;D49C error number: SYNTAX ERROR
 FORNEXT_FOR_STATEMENT_RAISE_ERROR
        BL   @ERROR_REPORT                            ;D4A0 call ERROR_REPORT
-FORNEXT_FOR_STATEMENT_D4A4
+FORNEXT_FOR_STATEMENT_STEP_IS_ONE
        LI   R0,PAD_FAC                               ;D4A4 R0 = address of PAD_FAC
-       MOV  @PARSE_DATA_D3B4,*R0+                    ;D4A8 copy PARSE_DATA_D3B4 to the value at R0 (then step R0) [>4001]
+       MOV  @PARSE_REAL_ONE,*R0+                     ;D4A8 copy PARSE_REAL_ONE to the value at R0 (then step R0) [>4001]
        CLR  *R0+                                     ;D4AC the value at R0 (then step R0) = 0
        CLR  *R0+                                     ;D4AE the value at R0 (then step R0) = 0
        CLR  *R0                                      ;D4B0 the value at R0 = 0
-FORNEXT_FOR_STATEMENT_CALL_PUSH_FAC
+FORNEXT_FOR_STATEMENT_PUSH_STEP
        BL   @VALUE_PUSH_FAC                          ;D4B2 call VALUE_PUSH_FAC
        LI   R1,PAD_FAC                               ;D4B6 R1 = address of PAD_FAC
        CLR  *R1+                                     ;D4BA the value at R1 (then step R1) = 0
-       MOVB @BRANCH_DATA_D936+1,*R1+                 ;D4BC copy byte BRANCH_DATA_D936+1 to the value at R1 (then step R1) [>67 'g']
+       MOVB @TOKENS_MARK_LOOP,*R1+                   ;D4BC copy byte TOKENS_MARK_LOOP to the value at R1 (then step R1)
        INC  R1                                       ;D4C0 add 1 to R1
        MOV  @PAD_LINE_PTR,*R1+                       ;D4C2 copy PAD_LINE_PTR to the value at R1 (then step R1)
        MOV  @PAD_PROGRAM_PTR,*R1                     ;D4C6 copy PAD_PROGRAM_PTR to the value at R1
        DEC  *R1                                      ;D4CA subtract 1 from the value at R1
        BL   @VALUE_PUSH_FAC                          ;D4CC call VALUE_PUSH_FAC
-       MOV  @PAD_VALUE_STACK,@PARSE_DATA_D3B2        ;D4D0 copy PAD_VALUE_STACK to PARSE_DATA_D3B2
-       S    @FORNEXT_FOR_STATEMENT_GET_VALUE_STACK+2,@PAD_VALUE_STACK ;D4D6 subtract FORNEXT_FOR_STATEMENT_GET_VALUE_STACK+2 from PAD_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,@PARSE_FOR_STACK_TOP    ;D4D0 copy PAD_VALUE_STACK to PARSE_FOR_STACK_TOP
+       S    @FORNEXT_FOR_STATEMENT_REMOVE_24_BYTES+2,@PAD_VALUE_STACK;D4D6 subtract FORNEXT_FOR_STATEMENT_REMOVE_24_BYTES+2 from PAD_VALUE_STACK
        BL   @VALUE_POP_TO_ARG                        ;D4DC call VALUE_POP_TO_ARG
        MOVB @PAD_ARG,R1                              ;D4E0 copy byte PAD_ARG to R1
        ANDI R1,>3000                                 ;D4E4 keep only bits >3000 of R1
-       JEQ  FORNEXT_FOR_STATEMENT_GET_VALUE_STACK3   ;D4E8 if equal (or zero), go to FORNEXT_FOR_STATEMENT_GET_VALUE_STACK3
-       A    @FORNEXT_NEXT_STATEMENT_D6E0+2,@PAD_VALUE_STACK ;D4EA add FORNEXT_NEXT_STATEMENT_D6E0+2 to PAD_VALUE_STACK
+       JEQ  FORNEXT_FOR_STATEMENT_REAL_LIMIT         ;D4E8 if equal (or zero), go to FORNEXT_FOR_STATEMENT_REAL_LIMIT
+       A    @FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2,@PAD_VALUE_STACK;D4EA add FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2 to PAD_VALUE_STACK
        MOV  @PAD_VALUE_STACK,R3                      ;D4F0 copy PAD_VALUE_STACK to R3
        CB   @>0002(R3),@SYSDATA_TYPE_INTEGER         ;D4F4 compare the byte at R3+2 with SYSDATA_TYPE_INTEGER [>64 'd']
-       JEQ  FORNEXT_FOR_STATEMENT_GET_VALUE_STACK2   ;D4FA if equal (or zero), go to FORNEXT_FOR_STATEMENT_GET_VALUE_STACK2
+       JEQ  FORNEXT_FOR_STATEMENT_INTEGER_STEP       ;D4FA if equal (or zero), go to FORNEXT_FOR_STATEMENT_INTEGER_STEP
        BL   @VALUE_POP_TO_FAC                        ;D4FC call VALUE_POP_TO_FAC
        BL   @CONVERT_FAC_TO_INTEGER                  ;D500 call CONVERT_FAC_TO_INTEGER
        BL   @VALUE_PUSH_FAC                          ;D504 call VALUE_PUSH_FAC
-FORNEXT_FOR_STATEMENT_GET_VALUE_STACK2
+FORNEXT_FOR_STATEMENT_INTEGER_STEP
        A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D508 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
        MOV  @PAD_VALUE_STACK,R3                      ;D50E copy PAD_VALUE_STACK to R3
        CB   @>0002(R3),@SYSDATA_TYPE_INTEGER         ;D512 compare the byte at R3+2 with SYSDATA_TYPE_INTEGER [>64 'd']
-       JEQ  FORNEXT_FOR_STATEMENT_D554               ;D518 if equal (or zero), go to FORNEXT_FOR_STATEMENT_D554
+       JEQ  FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT ;D518 if equal (or zero), go to FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT
        BL   @VALUE_POP_TO_FAC                        ;D51A call VALUE_POP_TO_FAC
        BL   @CONVERT_FAC_TO_INTEGER                  ;D51E call CONVERT_FAC_TO_INTEGER
        BL   @VALUE_PUSH_FAC                          ;D522 call VALUE_PUSH_FAC
-       JMP  FORNEXT_FOR_STATEMENT_D554               ;D526 go to FORNEXT_FOR_STATEMENT_D554
-FORNEXT_FOR_STATEMENT_GET_VALUE_STACK3
-       A    @FORNEXT_NEXT_STATEMENT_D6E0+2,@PAD_VALUE_STACK ;D528 add FORNEXT_NEXT_STATEMENT_D6E0+2 to PAD_VALUE_STACK
+       JMP  FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT ;D526 go to FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT
+FORNEXT_FOR_STATEMENT_REAL_LIMIT
+       A    @FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2,@PAD_VALUE_STACK;D528 add FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2 to PAD_VALUE_STACK
        MOV  @PAD_VALUE_STACK,R3                      ;D52E copy PAD_VALUE_STACK to R3
        CB   @>0002(R3),@SYSDATA_TYPE_INTEGER         ;D532 compare the byte at R3+2 with SYSDATA_TYPE_INTEGER [>64 'd']
-       JL   FORNEXT_FOR_STATEMENT_GET_VALUE_STACK4   ;D538 if lower, unsigned, go to FORNEXT_FOR_STATEMENT_GET_VALUE_STACK4
+       JL   FORNEXT_FOR_STATEMENT_REAL_STEP          ;D538 if lower, unsigned, go to FORNEXT_FOR_STATEMENT_REAL_STEP
        BL   @CONVERT_STACK_TOP_TO_REAL               ;D53A call CONVERT_STACK_TOP_TO_REAL
-FORNEXT_FOR_STATEMENT_GET_VALUE_STACK4
+FORNEXT_FOR_STATEMENT_REAL_STEP
        A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D53E add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
        MOV  @PAD_VALUE_STACK,R3                      ;D544 copy PAD_VALUE_STACK to R3
        CB   @>0002(R3),@SYSDATA_TYPE_INTEGER         ;D548 compare the byte at R3+2 with SYSDATA_TYPE_INTEGER [>64 'd']
-       JL   FORNEXT_FOR_STATEMENT_D554               ;D54E if lower, unsigned, go to FORNEXT_FOR_STATEMENT_D554
+       JL   FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT ;D54E if lower, unsigned, go to FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT
        BL   @CONVERT_STACK_TOP_TO_REAL               ;D550 call CONVERT_STACK_TOP_TO_REAL
-FORNEXT_FOR_STATEMENT_D554
-       MOV  @PARSE_DATA_D3B2,R6                      ;D554 copy PARSE_DATA_D3B2 to R6
+FORNEXT_FOR_STATEMENT_COMPARE_WITH_LIMIT
+       MOV  @PARSE_FOR_STACK_TOP,R6                  ;D554 copy PARSE_FOR_STACK_TOP to R6
        AI   R6,>FFE8                                 ;D558 add >FFE8 (-24) to R6
        LI   R0,PAD_FAC                               ;D55C R0 = address of PAD_FAC
        MOV  *R6+,*R0+                                ;D560 copy the value at R6 (then step R6) to the value at R0 (then step R0)
@@ -163,31 +163,31 @@ FORNEXT_FOR_STATEMENT_D554
        BL   @ARITH_CALL                              ;D570 call ARITH_CALL
        DATA >0F00                                    ;D574 inline: operation 15 (compare with stack value)
        STST R4                                       ;D576 R4 = status register
-       JEQ  FORNEXT_FOR_STATEMENT_SET_VALUE_STACK    ;D578 if equal (or zero), go to FORNEXT_FOR_STATEMENT_SET_VALUE_STACK
-       MOV  @PARSE_DATA_D3B2,R3                      ;D57A copy PARSE_DATA_D3B2 to R3
+       JEQ  FORNEXT_FOR_STATEMENT_RUN_LOOP           ;D578 if equal (or zero), go to FORNEXT_FOR_STATEMENT_RUN_LOOP
+       MOV  @PARSE_FOR_STACK_TOP,R3                  ;D57A copy PARSE_FOR_STACK_TOP to R3
        AI   R3,>FFF8                                 ;D57E add >FFF8 (-8) to R3
        MOVB *R3,R1                                   ;D582 copy the byte at R3 to R1
-       JLT  FORNEXT_FOR_STATEMENT_D594               ;D584 if less, signed, go to FORNEXT_FOR_STATEMENT_D594
+       JLT  FORNEXT_FOR_STATEMENT_NEGATIVE_STEP      ;D584 if less, signed, go to FORNEXT_FOR_STATEMENT_NEGATIVE_STEP
        SLA  R4,1                                     ;D586 shift R4 left by 1 bit
-       JGT  FORNEXT_FOR_STATEMENT_SET_VALUE_STACK2   ;D588 if greater, signed, go to FORNEXT_FOR_STATEMENT_SET_VALUE_STACK2
-FORNEXT_FOR_STATEMENT_SET_VALUE_STACK
-       MOV  @PARSE_DATA_D3B2,@PAD_VALUE_STACK        ;D58A copy PARSE_DATA_D3B2 to PAD_VALUE_STACK
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D590 go to PARSE_EXPRESSION_GET_CHAT
-FORNEXT_FOR_STATEMENT_D594
+       JGT  FORNEXT_FOR_STATEMENT_SKIP_LOOP          ;D588 if greater, signed, go to FORNEXT_FOR_STATEMENT_SKIP_LOOP
+FORNEXT_FOR_STATEMENT_RUN_LOOP
+       MOV  @PARSE_FOR_STACK_TOP,@PAD_VALUE_STACK    ;D58A copy PARSE_FOR_STACK_TOP to PAD_VALUE_STACK
+       B    @PARSE_EXPRESSION_CONTINUE               ;D590 go to PARSE_EXPRESSION_CONTINUE
+FORNEXT_FOR_STATEMENT_NEGATIVE_STEP
        SLA  R4,1                                     ;D594 shift R4 left by 1 bit
-       JGT  FORNEXT_FOR_STATEMENT_SET_VALUE_STACK    ;D596 if greater, signed, go to FORNEXT_FOR_STATEMENT_SET_VALUE_STACK
-FORNEXT_FOR_STATEMENT_SET_VALUE_STACK2
-       MOV  @PARSE_DATA_D3B2,@PAD_VALUE_STACK        ;D598 copy PARSE_DATA_D3B2 to PAD_VALUE_STACK
-       MOV  @SYSDATA_CONST_0001,@PARSE_DATA_D3B0     ;D59E copy SYSDATA_CONST_0001 to PARSE_DATA_D3B0 [>0001]
-FORNEXT_FOR_STATEMENT_LOOP3
+       JGT  FORNEXT_FOR_STATEMENT_RUN_LOOP           ;D596 if greater, signed, go to FORNEXT_FOR_STATEMENT_RUN_LOOP
+FORNEXT_FOR_STATEMENT_SKIP_LOOP
+       MOV  @PARSE_FOR_STACK_TOP,@PAD_VALUE_STACK    ;D598 copy PARSE_FOR_STACK_TOP to PAD_VALUE_STACK
+       MOV  @SYSDATA_CONST_0001,@PARSE_SKIPPED_FOR_COUNT;D59E copy SYSDATA_CONST_0001 to PARSE_SKIPPED_FOR_COUNT [>0001]
+FORNEXT_FOR_STATEMENT_SKIP_NEXT_STATEMENT
        BL   @VALUE_TEST_SEPARATOR                    ;D5A4 call VALUE_TEST_SEPARATOR
-       JEQ  FORNEXT_FOR_STATEMENT_D62A               ;D5A8 if equal (or zero), go to FORNEXT_FOR_STATEMENT_D62A
+       JEQ  FORNEXT_FOR_STATEMENT_SKIP_TO_NEXT_LINE  ;D5A8 if equal (or zero), go to FORNEXT_FOR_STATEMENT_SKIP_TO_NEXT_LINE
        BL   @TOKEN_FETCH_NEXT                        ;D5AA call TOKEN_FETCH_NEXT
-FORNEXT_FOR_STATEMENT_LOOP4
-       CB   R8,@OPERATOR_DATA_DAEA+1                 ;D5AE compare byte R8 with OPERATOR_DATA_DAEA+1 [>96 NEXT]
-       JNE  FORNEXT_FOR_STATEMENT_D5EE               ;D5B2 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_D5EE
-       DEC  @PARSE_DATA_D3B0                         ;D5B4 subtract 1 from PARSE_DATA_D3B0
-       JNE  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2   ;D5B8 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2
+FORNEXT_FOR_STATEMENT_SKIP_CHECK_KEYWORD
+       CB   R8,@TOKENS_NEXT                          ;D5AE is the token NEXT?
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_NOT_NEXT      ;D5B2 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_NOT_NEXT
+       DEC  @PARSE_SKIPPED_FOR_COUNT                 ;D5B4 subtract 1 from PARSE_SKIPPED_FOR_COUNT
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_READ_ON       ;D5B8 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_READ_ON
        BL   @TOKEN_FETCH_NEXT                        ;D5BA call TOKEN_FETCH_NEXT
        MOVB R8,R8                                    ;D5BE test byte R8 against zero
        JLT  FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR2  ;D5C0 if less, signed, go to FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR2
@@ -198,61 +198,59 @@ FORNEXT_FOR_STATEMENT_LOOP4
        JNE  FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING ;D5D4 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING
        AI   R3,>FFF8                                 ;D5D6 add >FFF8 (-8) to R3
        MOV  R3,@PAD_VALUE_STACK                      ;D5DA copy R3 to PAD_VALUE_STACK
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D5DE go to PARSE_EXPRESSION_GET_CHAT
-FORNEXT_FOR_STATEMENT_LOOP5
+       B    @PARSE_EXPRESSION_CONTINUE               ;D5DE go to PARSE_EXPRESSION_CONTINUE
+FORNEXT_FOR_STATEMENT_SKIP_FOUND_NO_NEXT
        A    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;D5E2 add SYSDATA_CONST_0004 to PAD_LINE_PTR [>0004]
 FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING
        LI   R0,>0E03                                 ;D5E8 error number: FOR-NEXT NESTING
        JMP  FORNEXT_FOR_STATEMENT_RAISE_ERROR2       ;D5EC go to FORNEXT_FOR_STATEMENT_RAISE_ERROR2
-FORNEXT_FOR_STATEMENT_D5EE
-       CB   R8,@OPERATOR_DATA_DC5A+1                 ;D5EE compare byte R8 with OPERATOR_DATA_DC5A+1 [>A1 SUB]
+FORNEXT_FOR_STATEMENT_SKIP_NOT_NEXT
+       CB   R8,@TOKENS_SUB                           ;D5EE is the token SUB?
        JEQ  FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING ;D5F2 if equal (or zero), go to FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING
-       CB   R8,@SYSCALL_DATA_E5C6+1                  ;D5F4 compare byte R8 with SYSCALL_DATA_E5C6+1 [>8C FOR]
-       JNE  FORNEXT_FOR_STATEMENT_D600               ;D5F8 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_D600
-       INC  @PARSE_DATA_D3B0                         ;D5FA add 1 to PARSE_DATA_D3B0
-       JMP  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2   ;D5FE go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2
-FORNEXT_FOR_STATEMENT_D600
-       CB   R8,@LET_DATA_DDA8+1                      ;D600 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JNE  FORNEXT_FOR_STATEMENT_D60C               ;D604 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_D60C
+       CB   R8,@TOKENS_FOR                           ;D5F4 is the token FOR?
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_CHECK_LINE_NUMBER;D5F8 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_CHECK_LINE_NUMBER
+       INC  @PARSE_SKIPPED_FOR_COUNT                 ;D5FA add 1 to PARSE_SKIPPED_FOR_COUNT
+       JMP  FORNEXT_FOR_STATEMENT_SKIP_READ_ON       ;D5FE go to FORNEXT_FOR_STATEMENT_SKIP_READ_ON
+FORNEXT_FOR_STATEMENT_SKIP_CHECK_LINE_NUMBER
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D600 is the token a line number ?
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_CHECK_TEXT    ;D604 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_CHECK_TEXT
        INCT @PAD_PROGRAM_PTR                         ;D606 add 2 to PAD_PROGRAM_PTR
-       JMP  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2   ;D60A go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2
-FORNEXT_FOR_STATEMENT_D60C
-       CB   R8,@SYSCALL_DATA_E6A6+1                  ;D60C compare byte R8 with SYSCALL_DATA_E6A6+1 [>C7]
-       JNE  FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2   ;D610 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2
+       JMP  FORNEXT_FOR_STATEMENT_SKIP_READ_ON       ;D60A go to FORNEXT_FOR_STATEMENT_SKIP_READ_ON
+FORNEXT_FOR_STATEMENT_SKIP_CHECK_TEXT
+       CB   R8,@TOKENS_QUOTED_TEXT                   ;D60C is the token a text in quotation marks ?
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_READ_ON       ;D610 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_READ_ON
        BL   @TOKEN_FETCH_NEXT                        ;D612 call TOKEN_FETCH_NEXT
        SRL  R8,8                                     ;D616 shift R8 right by 8 bits
        A    R8,@PAD_PROGRAM_PTR                      ;D618 add R8 to PAD_PROGRAM_PTR
        CLR  R8                                       ;D61C R8 = 0
-FORNEXT_FOR_STATEMENT_CALL_FETCH_NEXT2
+FORNEXT_FOR_STATEMENT_SKIP_READ_ON
        BL   @TOKEN_FETCH_NEXT                        ;D61E call TOKEN_FETCH_NEXT
        BL   @VALUE_TEST_STATEMENT_END                ;D622 call VALUE_TEST_STATEMENT_END
-       JNE  FORNEXT_FOR_STATEMENT_D600               ;D626 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_D600
-       JMP  FORNEXT_FOR_STATEMENT_LOOP3              ;D628 go to FORNEXT_FOR_STATEMENT_LOOP3
-FORNEXT_FOR_STATEMENT_D62A
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_CHECK_LINE_NUMBER;D626 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_CHECK_LINE_NUMBER
+       JMP  FORNEXT_FOR_STATEMENT_SKIP_NEXT_STATEMENT;D628 go to FORNEXT_FOR_STATEMENT_SKIP_NEXT_STATEMENT
+FORNEXT_FOR_STATEMENT_SKIP_TO_NEXT_LINE
        BL   @FLAGTEST_PROGRAM_RUNNING                ;D62A call FLAGTEST_PROGRAM_RUNNING
-       JNE  FORNEXT_FOR_STATEMENT_LOOP5              ;D62E if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_LOOP5
+       JNE  FORNEXT_FOR_STATEMENT_SKIP_FOUND_NO_NEXT ;D62E if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_SKIP_FOUND_NO_NEXT
        S    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;D630 subtract SYSDATA_CONST_0004 from PAD_LINE_PTR [>0004]
        C    @PAD_LINE_PTR,@PAD_LINE_TABLE_END        ;D636 compare PAD_LINE_PTR with PAD_LINE_TABLE_END
-       JL   FORNEXT_FOR_STATEMENT_LOOP5              ;D63C if lower, unsigned, go to FORNEXT_FOR_STATEMENT_LOOP5
+       JL   FORNEXT_FOR_STATEMENT_SKIP_FOUND_NO_NEXT ;D63C if lower, unsigned, go to FORNEXT_FOR_STATEMENT_SKIP_FOUND_NO_NEXT
        MOV  @PAD_LINE_PTR,R0                         ;D63E copy PAD_LINE_PTR to R0
        INCT R0                                       ;D642 add 2 to R0
-       BL   @BANKCALL_INDEXED                        ;D644 call BANKCALL_INDEXED
-       DATA >1024                                    ;D648 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;D644 R1 = word at R0 in bank 0
        MOV  R1,@PAD_PROGRAM_PTR                      ;D64A copy R1 to PAD_PROGRAM_PTR
        BL   @TOKEN_FETCH_NEXT                        ;D64E call TOKEN_FETCH_NEXT
-       JMP  FORNEXT_FOR_STATEMENT_LOOP4              ;D652 go to FORNEXT_FOR_STATEMENT_LOOP4
-FORNEXT_FOR_STATEMENT_LOOP6
+       JMP  FORNEXT_FOR_STATEMENT_SKIP_CHECK_KEYWORD ;D652 go to FORNEXT_FOR_STATEMENT_SKIP_CHECK_KEYWORD
+FORNEXT_NEXT_STATEMENT_DROP_INNER_LOOP
        AI   R6,>FFF8                                 ;D654 add >FFF8 (-8) to R6
        MOV  R6,@PAD_VALUE_STACK                      ;D658 copy R6 to PAD_VALUE_STACK
        C    @PAD_VALUE_STACK,@PAD_STACK_BASE         ;D65C compare PAD_VALUE_STACK with PAD_STACK_BASE
-       JH   FORNEXT_NEXT_STATEMENT_GET_VALUE_STACK   ;D662 if higher, unsigned, go to FORNEXT_NEXT_STATEMENT_GET_VALUE_STACK
+       JH   FORNEXT_NEXT_STATEMENT_FIND_LOOP         ;D662 if higher, unsigned, go to FORNEXT_NEXT_STATEMENT_FIND_LOOP
 FORNEXT_FOR_STATEMENT_ERR_NEXT_WITHOUT_FOR
        LI   R0,>0D03                                 ;D664 error number: NEXT WITHOUT FOR
 FORNEXT_FOR_STATEMENT_RAISE_ERROR2
        BL   @ERROR_REPORT                            ;D668 call ERROR_REPORT
 FORNEXT_FOR_STATEMENT_ERR_SYNTAX_ERROR2
-       LI   R0,>0303                                 ;D66C error number: SYNTAX ERROR
-       JMP  FORNEXT_FOR_STATEMENT_RAISE_ERROR2       ;D670 go to FORNEXT_FOR_STATEMENT_RAISE_ERROR2
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR
 *
 * --- FORNEXT_NEXT_STATEMENT
 * Used for: statement NEXT
@@ -260,16 +258,38 @@ FORNEXT_NEXT_STATEMENT
        BL   @VARIABLE_FIND                           ;D672 call VARIABLE_FIND
        C    @PAD_VALUE_STACK,@PAD_STACK_BASE         ;D676 compare PAD_VALUE_STACK with PAD_STACK_BASE
        JLE  FORNEXT_FOR_STATEMENT_ERR_NEXT_WITHOUT_FOR ;D67C if lower or same, unsigned, go to FORNEXT_FOR_STATEMENT_ERR_NEXT_WITHOUT_FOR
-FORNEXT_NEXT_STATEMENT_GET_VALUE_STACK
+FORNEXT_NEXT_STATEMENT_FIND_LOOP
        MOV  @PAD_VALUE_STACK,R6                      ;D67E copy PAD_VALUE_STACK to R6
-       MOV  @PAD_VALUE_STACK,@PARSE_DATA_D3B2        ;D682 copy PAD_VALUE_STACK to PARSE_DATA_D3B2
-       CB   @>0002(R6),@BRANCH_DATA_D936+1           ;D688 compare the byte at R6+2 with BRANCH_DATA_D936+1 [>67 'g']
+       MOV  @PAD_VALUE_STACK,@PARSE_FOR_STACK_TOP    ;D682 copy PAD_VALUE_STACK to PARSE_FOR_STACK_TOP
+       CB   @>0002(R6),@TOKENS_MARK_LOOP             ;D688 compare the byte at R6+2 with TOKENS_MARK_LOOP
        JNE  FORNEXT_FOR_STATEMENT_ERR_NEXT_WITHOUT_FOR ;D68E if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_NEXT_WITHOUT_FOR
        AI   R6,>FFE8                                 ;D690 add >FFE8 (-24) to R6
        C    @>0004(R6),@PAD_FAC+4                    ;D694 compare the field at R6+4 with PAD_FAC+4
-       JNE  FORNEXT_FOR_STATEMENT_LOOP6              ;D69A if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_LOOP6
+       JNE  FORNEXT_NEXT_STATEMENT_DROP_INNER_LOOP   ;D69A if not equal (or not zero), go to FORNEXT_NEXT_STATEMENT_DROP_INNER_LOOP
        C    @>0006(R6),@PAD_COMMAND_COUNT            ;D69C compare the field at R6+6 with PAD_COMMAND_COUNT
        JNE  FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING ;D6A2 if not equal (or not zero), go to FORNEXT_FOR_STATEMENT_ERR_FOR_NEXT_NESTING
+* R6 = address of the loop on the value stack: variable, limit, step, return place
+       MOV  *R6,R4                                   ; R4 = type bits of the loop variable
+       COC  @SYSDATA_CONST_1000,R4                   ; is it an integer?
+       JNE  FORNEXT_NEXT_STATEMENT_REAL              ; if not, use the general arithmetic
+       MOV  @4(R6),R0                                ; R0 = address of its value
+       BL   @BANKCOPY_READ_WORD_BANK_1               ; R1 = the value
+       A    @16(R6),R1                               ; add the step
+       JNO  FORNEXT_NEXT_STATEMENT_STORE_INTEGER     ; if the sum fits, go on
+       JMP  FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE      ; if not, it is past any limit: the loop ends
+FORNEXT_NEXT_STATEMENT_STORE_INTEGER
+       BL   @BANKCOPY_WRITE_WORD_BANK_1              ; store the new value
+       C    @8(R6),R1                                ; compare the limit with it
+       JEQ  FORNEXT_NEXT_STATEMENT_REPEAT            ; if equal, do the last pass
+       JGT  FORNEXT_NEXT_STATEMENT_BELOW_LIMIT       ; is the limit higher than the value?
+       MOV  @16(R6),R1                               ; no: which way does the step go?
+       JLT  FORNEXT_NEXT_STATEMENT_REPEAT            ; down: do another pass
+       JMP  FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE      ; up: the loop ends
+FORNEXT_NEXT_STATEMENT_BELOW_LIMIT
+       MOV  @16(R6),R1                               ; yes: which way does the step go?
+       JLT  FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE      ; down: the loop ends
+       JMP  FORNEXT_NEXT_STATEMENT_REPEAT            ; up: do another pass
+FORNEXT_NEXT_STATEMENT_REAL
        LI   R0,PAD_FAC                               ;D6A4 R0 = address of PAD_FAC
        MOV  *R6+,*R0+                                ;D6A8 copy the value at R6 (then step R6) to the value at R0 (then step R0)
        MOV  *R6+,*R0+                                ;D6AA copy the value at R6 (then step R6) to the value at R0 (then step R0)
@@ -282,38 +302,38 @@ FORNEXT_NEXT_STATEMENT_GET_VALUE_STACK
        DATA >0B00                                    ;D6C0 inline: operation 11 (add stack value)
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D6C2 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
        BL   @VARIABLE_COPY_TOP_TO_ARG                ;D6C8 call VARIABLE_COPY_TOP_TO_ARG
-       A    @FORNEXT_NEXT_STATEMENT_D6E0+2,@PAD_VALUE_STACK ;D6CC add FORNEXT_NEXT_STATEMENT_D6E0+2 to PAD_VALUE_STACK
+       A    @FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2,@PAD_VALUE_STACK;D6CC add FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN+2 to PAD_VALUE_STACK
        BL   @ARITH_CALL                              ;D6D2 call ARITH_CALL
        DATA >0F00                                    ;D6D6 inline: operation 15 (compare with stack value)
        STST R4                                       ;D6D8 R4 = status register
-       JEQ  FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK   ;D6DA if equal (or zero), go to FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK
+       JEQ  FORNEXT_NEXT_STATEMENT_REPEAT            ;D6DA if equal (or zero), go to FORNEXT_NEXT_STATEMENT_REPEAT
        MOV  @PAD_VALUE_STACK,R3                      ;D6DC copy PAD_VALUE_STACK to R3
-FORNEXT_NEXT_STATEMENT_D6E0
+FORNEXT_NEXT_STATEMENT_GET_STEP_SIGN
        AI   R3,>0010                                 ;D6E0 add >0010 (16) to R3
        MOVB *R3,R1                                   ;D6E4 copy the byte at R3 to R1
-       JLT  FORNEXT_NEXT_STATEMENT_D718              ;D6E6 if less, signed, go to FORNEXT_NEXT_STATEMENT_D718
+       JLT  FORNEXT_NEXT_STATEMENT_NEGATIVE_STEP     ;D6E6 if less, signed, go to FORNEXT_NEXT_STATEMENT_NEGATIVE_STEP
        SLA  R4,1                                     ;D6E8 shift R4 left by 1 bit
-       JGT  FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK2  ;D6EA if greater, signed, go to FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK2
-FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK
-       MOV  @PARSE_DATA_D3B2,@PAD_VALUE_STACK        ;D6EC copy PARSE_DATA_D3B2 to PAD_VALUE_STACK
+       JGT  FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE      ;D6EA if greater, signed, go to FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE
+FORNEXT_NEXT_STATEMENT_REPEAT
+       MOV  @PARSE_FOR_STACK_TOP,@PAD_VALUE_STACK    ;D6EC copy PARSE_FOR_STACK_TOP to PAD_VALUE_STACK
        MOV  @PAD_VALUE_STACK,R3                      ;D6F2 copy PAD_VALUE_STACK to R3
        MOV  @>0004(R3),@PAD_LINE_PTR                 ;D6F6 copy the field at R3+4 to PAD_LINE_PTR
        MOV  @>0006(R3),@PAD_PROGRAM_PTR              ;D6FC copy the field at R3+6 to PAD_PROGRAM_PTR
        BL   @TOKEN_FETCH_NEXT                        ;D702 call TOKEN_FETCH_NEXT
-FORNEXT_NEXT_STATEMENT_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D706 go to PARSE_EXPRESSION_GET_CHAT
-FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK2
-       MOV  @PARSE_DATA_D3B2,R6                      ;D70A copy PARSE_DATA_D3B2 to R6
+FORNEXT_NEXT_STATEMENT_GO_ON
+       B    @PARSE_EXPRESSION_CONTINUE               ;D706 go to PARSE_EXPRESSION_CONTINUE
+FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE
+       MOV  @PARSE_FOR_STACK_TOP,R6                  ;D70A copy PARSE_FOR_STACK_TOP to R6
        AI   R6,>FFE0                                 ;D70E add >FFE0 (-32) to R6
        MOV  R6,@PAD_VALUE_STACK                      ;D712 copy R6 to PAD_VALUE_STACK
-       JMP  FORNEXT_NEXT_STATEMENT_LOOP              ;D716 go to FORNEXT_NEXT_STATEMENT_LOOP
-FORNEXT_NEXT_STATEMENT_D718
+       JMP  FORNEXT_NEXT_STATEMENT_GO_ON             ;D716 go to FORNEXT_NEXT_STATEMENT_GO_ON
+FORNEXT_NEXT_STATEMENT_NEGATIVE_STEP
        SLA  R4,1                                     ;D718 shift R4 left by 1 bit
-       JGT  FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK   ;D71A if greater, signed, go to FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK
-       JMP  FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK2  ;D71C go to FORNEXT_NEXT_STATEMENT_SET_VALUE_STACK2
-FORNEXT_NEXT_STATEMENT_LOOP2
-       B    @BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT3 ;D71E go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT3
-FORNEXT_NEXT_STATEMENT_LOOP3
-       B    @BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT ;D722 go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT
-FORNEXT_NEXT_STATEMENT_LOOP4
-       B    @BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT4 ;D726 go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT4
+       JGT  FORNEXT_NEXT_STATEMENT_REPEAT            ;D71A if greater, signed, go to FORNEXT_NEXT_STATEMENT_REPEAT
+       JMP  FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE      ;D71C go to FORNEXT_NEXT_STATEMENT_LOOP_IS_DONE
+FORNEXT_GO_TO_ON_ERROR
+       B    @BRANCH_ON_ERROR                         ;D71E go to BRANCH_ON_ERROR
+FORNEXT_GO_TO_ON_WARNING
+       B    @BRANCH_ON_WARNING                       ;D722 go to BRANCH_ON_WARNING
+FORNEXT_GO_TO_ON_BREAK
+       B    @BRANCH_ON_BREAK                         ;D726 go to BRANCH_ON_BREAK

@@ -1,0 +1,75 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >10 CALL SAY("HELLO, HOW ARE
+   YOU")
+  >20 CALL SPGET("HELLO",A$)
+  >30 PRINT LEN(A$)
+  >40 CALL SAY("YOU",A$,"5")
+  >50 CALL SAY(RPT$("A ",80))
+  >60 CALL SAY(,"ABC")
+  >RUN
+   84
+
+  BAD VALUE IN 60
+
+  >_

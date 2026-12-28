@@ -14,6 +14,7 @@
 *   USING_ERR_IMAGE_EXIT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- USING_READ_IMAGE
@@ -25,7 +26,7 @@ USING_READ_IMAGE
        BL   @VALUE_EXPECT_TOKEN                      ;280C call VALUE_EXPECT_TOKEN
 USING_DATA_2810
        DATA >ED00                                    ;2810 inline: require token >ED (USING)
-       CB   R8,@FILEIO_DATA_2206+1                   ;2812 compare byte R8 with FILEIO_DATA_2206+1 [>C9]
+       CB   R8,@TOKENS_LINE_NUMBER_2                 ;2812 is the token a line number ?
        JEQ  USING_READ_IMAGE_CALL_FETCH_NEXT         ;2816 if equal (or zero), go to USING_READ_IMAGE_CALL_FETCH_NEXT
        BL   @PARSE_EXPRESSION                        ;2818 call PARSE_EXPRESSION
        DATA >B500                                    ;281C inline: stop at token >B5 (:) or lower priority
@@ -36,8 +37,7 @@ USING_DATA_2810
        MOV  @PAD_FAC+4,R0                            ;282C copy PAD_FAC+4 to R0
        DEC  R0                                       ;2830 subtract 1 from R0
        LI   R1,>7DFA                                 ;2832 R1 = address of the text buffer
-       BL   @BANKCALL_INDEXED                        ;2836 call BANKCALL_INDEXED
-       DATA >1223                                    ;283A inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2836 copy R2 bytes from R0 to R1 with bank 2 selected
        JMP  USING_READ_IMAGE_2894                    ;283C go to USING_READ_IMAGE_2894
 USING_READ_IMAGE_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;283E call TOKEN_FETCH_NEXT
@@ -45,20 +45,16 @@ USING_READ_IMAGE_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;2846 call TOKEN_FETCH_NEXT
        MOVB R8,@PAD_FAC+1                            ;284A copy byte R8 to PAD_FAC+1
        MOV  @PAD_LINE_PTR,R7                         ;284E copy PAD_LINE_PTR to R7
-       BL   @BANKCALL_INDEXED                        ;2852 call BANKCALL_INDEXED
-       DATA >1705                                    ;2856 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;2858 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        MOV  R7,@PAD_LINE_PTR                         ;285C copy R7 to PAD_LINE_PTR
        MOV  R0,R0                                    ;2860 test R0 against zero
        JEQ  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;2862 if equal (or zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
        INCT R0                                       ;2864 add 2 to R0
-       BL   @BANKCALL_INDEXED                        ;2866 call BANKCALL_INDEXED
-       DATA >1024                                    ;286A inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;2866 R1 = word at R0 in bank 0
        MOV  R1,R0                                    ;286C copy R1 to R0
        LI   R1,>7DF8                                 ;286E R1 = >7DF8
        LI   R2,>0102                                 ;2872 R2 = >0102 (258)
-       BL   @BANKCALL_INDEXED                        ;2876 call BANKCALL_INDEXED
-       DATA >1023                                    ;287A inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;2876 copy R2 bytes from R0 to R1 with bank 0 selected
        CB   @>7DF8,@FILEIO_DATA_219A+1               ;287C compare byte >7DF8 with FILEIO_DATA_219A+1 [>A3]
        JNE  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;2882 if not equal (or not zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
        MOVB @>7DFA,R3                                ;2884 copy byte >7DFA to R3
@@ -67,7 +63,7 @@ USING_READ_IMAGE_CALL_FETCH_NEXT
        CLR  R8                                       ;288E R8 = 0
        BL   @TOKEN_FETCH_NEXT                        ;2890 call TOKEN_FETCH_NEXT
 USING_READ_IMAGE_2894
-       CB   R8,@PRINT_DATA_23AE                      ;2894 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       CB   R8,@TOKENS_COLON                         ;2894 is the token : ?
        JEQ  USING_READ_IMAGE_GET_FAC2                ;2898 if equal (or zero), go to USING_READ_IMAGE_GET_FAC2
        BL   @VALUE_TEST_STATEMENT_END                ;289A call VALUE_TEST_STATEMENT_END
        JEQ  USING_READ_IMAGE_GET_FAC                 ;289E if equal (or zero), go to USING_READ_IMAGE_GET_FAC
@@ -104,13 +100,16 @@ USING_COPY_IMAGE
        MOV  R11,*R10                                 ;28D6 save the return address
        MOVB @>7DFA,R2                                ;28D8 copy byte >7DFA to R2
        SRL  R2,8                                     ;28DC shift R2 right by 8 bits
-       CI   R2,>00FF                                 ;28DE compare R2 with >00FF (255)
-       JGT  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;28E2 if greater, signed, go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
-       INC  R2                                       ;28E4 add 1 to R2
+       CLR  R0                                       ; end mark: 0 is no part of any field
+       MOVB R0,@>7DFB(R2)                            ; put it behind the image; the buffer can hold more of a longer one
+       CI   R2,>00FF                                 ; is the image 255 characters long?
+       JEQ  USING_COPY_IMAGE_COPY                    ; if so, its copy has no room for the mark; the byte there is >10
+       INC  R2                                       ; copy the end mark, too
+USING_COPY_IMAGE_COPY
+       INC  R2                                       ; and the length byte
        LI   R0,>7DFA                                 ;28E6 R0 = address of the text buffer
        LI   R1,>7EFA                                 ;28EA R1 = address of the second text buffer
-       BL   @BANKCALL_INDEXED                        ;28EE call BANKCALL_INDEXED
-       DATA >1223                                    ;28F2 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;28EE copy R2 bytes from R0 to R1 with bank 2 selected
        JMP  USING_READ_IMAGE_RETURN                  ;28F4 go to USING_READ_IMAGE_RETURN
 *
 * --- USING_FIND_FIELD_START
@@ -201,7 +200,7 @@ USING_FILL_IN_VALUE_LOOP
 USING_DATA_29B2
        DATA >5E80                                    ;29B2 inline: argument for the call above
        JNE  USING_FILL_IN_VALUE_CHECK_FAC_TYPE       ;29B4 if not equal (or not zero), go to USING_FILL_IN_VALUE_CHECK_FAC_TYPE
-       SOCB @USING_FILL_IN_VALUE_2952,@PAD_FAC_ERROR+1 ;29B6 turn on bits of byte USING_FILL_IN_VALUE_2952 in PAD_FAC_ERROR+1
+       SOCB @SYSDATA_CONST_1000,@PAD_FAC_ERROR+1     ;29B6 three digits after E; 2.12 used >16, which also prints +
        INC  R5                                       ;29BC add 1 to R5
 USING_FILL_IN_VALUE_CHECK_FAC_TYPE
        MOV  R5,R0                                    ;29BE copy R5 to R0
@@ -242,11 +241,10 @@ USING_FILL_IN_VALUE_CHECK_FAC2
        S    R2,R1                                    ;2A14 subtract R2 from R1
        C    R1,@PAD_FAC+6                            ;2A16 compare R1 with PAD_FAC+6
        JHE  USING_FILL_IN_VALUE_GET_FAC              ;2A1A if higher or same, unsigned, go to USING_FILL_IN_VALUE_GET_FAC
-       MOV  R2,R1                                    ;2A1C copy R2 to R1
 USING_FILL_IN_VALUE_LOOP4
-       MOVB @USING_DATA_290E+1,*R1+                  ;2A1E copy byte USING_DATA_290E+1 to the value at R1 (then step R1) [>2A '*']
-       C    R1,R0                                    ;2A22 compare R1 with R0
-       JNE  USING_FILL_IN_VALUE_LOOP4                ;2A24 if not equal (or not zero), go to USING_FILL_IN_VALUE_LOOP4
+       MOVB @USING_DATA_290E+1,*R2+                  ; the text is too long: write * over the field
+       C    R2,R0                                    ; was that the last character?
+       JNE  USING_FILL_IN_VALUE_LOOP4                ; if not, go on; R2 = end of the field
        JMP  USING_FILL_IN_VALUE_LOOP3                ;2A26 go to USING_FILL_IN_VALUE_LOOP3
 USING_FILL_IN_VALUE_GET_FAC
        MOV  R0,R5                                    ;2A28 copy R0 to R5
@@ -254,8 +252,7 @@ USING_FILL_IN_VALUE_GET_FAC
        MOV  @PAD_FAC+6,R2                            ;2A2C copy PAD_FAC+6 to R2
        JEQ  USING_FILL_IN_VALUE_2A3C                 ;2A30 if equal (or zero), go to USING_FILL_IN_VALUE_2A3C
        MOV  @PAD_FAC+4,R0                            ;2A32 copy PAD_FAC+4 to R0
-       BL   @BANKCALL_INDEXED                        ;2A36 call BANKCALL_INDEXED
-       DATA >1223                                    ;2A3A inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2A36 copy R2 bytes from R0 to R1 with bank 2 selected
 USING_FILL_IN_VALUE_2A3C
        MOV  R1,R2                                    ;2A3C copy R1 to R2
 USING_FILL_IN_VALUE_LOOP5

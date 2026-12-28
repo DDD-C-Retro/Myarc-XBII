@@ -18,11 +18,11 @@
 *   ASMRUN_SET_READ_ADDRESS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- ASMRUN_LINK
 * Find and run an assembly routine (call index >19)
-* Used for: call index >19
 * Called from 1 place
 ASMRUN_LINK
        CLR  @CARTVARS_IO_ERROR                       ;7454 CARTVARS_IO_ERROR = 0

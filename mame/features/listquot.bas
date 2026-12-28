@@ -1,0 +1,14 @@
+100 PRINT "Q""Q";"";"""";"A"::X$=""""""
+110 DATA "C,""D""",E::READ A$::! "" TAIL
+110 READ A$,B$::PRINT A$;B$;LEN(X$)::! "" TAIL
+120 DATA "C,""D""",E
+LIST
+SAVE "DSK1.LQ",MERGE
+#wait 400
+LIST "DSK1.LT"
+#wait 400
+RUN
+DELETE "DSK1.LQ"
+DELETE "DSK1.LT"
+RES 1000,5
+LIST

@@ -25,6 +25,7 @@
 *   FILEIO_READ_REC_CLAUSE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 FILEIO_DATA_2000
@@ -127,7 +128,8 @@ FILEIO_FILE_ERROR_20B2
        JNE  FILEIO_FILE_ERROR                        ;20C2 if not equal (or not zero), go to FILEIO_FILE_ERROR
        MOVB @PAD_FAC+1,@SYSDATA_PAB_RECORD_LENGTH    ;20C4 copy byte PAD_FAC+1 to SYSDATA_PAB_RECORD_LENGTH
        JMP  FILEIO_OPEN_STATEMENT_GET_CHAT           ;20CA go to FILEIO_OPEN_STATEMENT_GET_CHAT
-       MOVB @CARTVARS_VAR_7A42,R0                    ;20CC copy byte CARTVARS_VAR_7A42 to R0
+* RELATIVE. Not allowed after VARIABLE; 2.12 tested the wrong byte here
+       MOVB @CARTVARS_VAR_7A40+1,R0                  ; was there VARIABLE before?
        JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;20D0 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
        MOVB R6,@CARTVARS_VAR_7A40                    ;20D2 copy byte R6 to CARTVARS_VAR_7A40
        SOCB @PRINT_DATA_2530+1,@SYSDATA_PAB_OPCODE+1 ;20D6 turn on bits of byte PRINT_DATA_2530+1 in SYSDATA_PAB_OPCODE+1 [>01]
@@ -167,7 +169,7 @@ FILEIO_FILE_ERROR_2142
        LI   R0,>000B                                 ;2142 R0 = >000B (11)
 FILEIO_FILE_ERROR_2146
        BL   @LINPUT_CALL_FILE_ROUTINE                ;2146 call LINPUT_CALL_FILE_ROUTINE
-       B    @PARSE_EXPRESSION_GET_CHAT               ;214A go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;214A go to PARSE_EXPRESSION_CONTINUE
 FILEIO_FILE_ERROR_214E
        LI   R0,>0800                                 ;214E R0 = >0800
 FILEIO_FILE_ERROR_LOOP3
@@ -193,8 +195,8 @@ FILEIO_DATA_216A
        MOVB @PAD_FAC+1,@SYSDATA_FILE_NUMBER          ;2176 copy byte PAD_FAC+1 to SYSDATA_FILE_NUMBER
        JEQ  FILEIO_READ_FILE_NUMBER_RETURN           ;217C if equal (or zero), go to FILEIO_READ_FILE_NUMBER_RETURN
        LI   R0,>000A                                 ;217E R0 = >000A (10)
-       BL   @BANKCALL_INDEXED                        ;2182 call BANKCALL_INDEXED
-       DATA >1203                                    ;2186 inline: call FILE_OPERATION in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;2182 call the routine named next, in bank 2
+       DATA FILE_OPERATION                           ;2186 inline: routine to call
 FILEIO_READ_FILE_NUMBER_RETURN
        MOV  *R10+,R11                                ;2188 restore the return address
        B    *R11                                     ;218A return to the caller
@@ -224,8 +226,7 @@ FILEIO_DATA_219A
        LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ;21C0 R1 = address of SYSDATA_PAB_NAME_LENGTH+1
        MOV  @PAD_FAC+6,R2                            ;21C4 copy PAD_FAC+6 to R2
        MOVB @PAD_FAC+7,*R1+                          ;21C8 copy byte PAD_FAC+7 to the value at R1 (then step R1)
-       BL   @BANKCALL_INDEXED                        ;21CC call BANKCALL_INDEXED
-       DATA >1223                                    ;21D0 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;21CC copy R2 bytes from R0 to R1 with bank 2 selected
 FILEIO_READ_FILE_NAME_LOOP2
        JMP  FILEIO_READ_FILE_NUMBER_RETURN           ;21D2 go to FILEIO_READ_FILE_NUMBER_RETURN
 FILEIO_READ_FILE_NAME_ERR_NAME_TOO_LONG
@@ -256,7 +257,7 @@ FILEIO_CLOSE_STATEMENT
        MOV  @PAD_FAC,R0                              ;21EE copy PAD_FAC to R0
        JEQ  FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR  ;21F2 if equal (or zero), go to FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR
        LI   R0,>0003                                 ;21F4 R0 = >0003 (3)
-       CB   R8,@PRINT_DATA_23AE                      ;21F8 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       CB   R8,@TOKENS_COLON                         ;21F8 is the token : ?
        JNE  FILEIO_CLOSE_STATEMENT_CALL_OPERATION    ;21FC if not equal (or not zero), go to FILEIO_CLOSE_STATEMENT_CALL_OPERATION
        BL   @TOKEN_FETCH_NEXT                        ;21FE call TOKEN_FETCH_NEXT
        BL   @VALUE_EXPECT_TOKEN                      ;2202 call VALUE_EXPECT_TOKEN
@@ -264,8 +265,8 @@ FILEIO_DATA_2206
        DATA >99C9                                    ;2206 inline: require token >99 (DELETE)
        LI   R0,>0008                                 ;2208 R0 = >0008 (8)
 FILEIO_CLOSE_STATEMENT_CALL_OPERATION
-       BL   @BANKCALL_INDEXED                        ;220C call BANKCALL_INDEXED
-       DATA >1203                                    ;2210 inline: call FILE_OPERATION in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;220C call the routine named next, in bank 2
+       DATA FILE_OPERATION                           ;2210 inline: routine to call
        MOV  R0,R5                                    ;2212 copy R0 to R5
        LI   R0,>0009                                 ;2214 R0 = >0009 (9)
        BL   @LINPUT_CALL_FILE_ROUTINE                ;2218 call LINPUT_CALL_FILE_ROUTINE
@@ -274,7 +275,7 @@ FILEIO_CLOSE_STATEMENT_CALL_OPERATION
        BL   @VALUE_TEST_STATEMENT_END                ;2220 call VALUE_TEST_STATEMENT_END
        JNE  FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;2224 if not equal (or not zero), go to FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
 FILEIO_CLOSE_STATEMENT_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;2226 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;2226 go to PARSE_EXPRESSION_CONTINUE
 FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR
        B    @FILEIO_FILE_ERROR                       ;222A go to FILEIO_FILE_ERROR
 FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
@@ -351,7 +352,9 @@ FILEIO_DATA_22AE
        BL   @FILEIO_FAC_TO_NUMBER_ARG                ;22B0 call FILEIO_FAC_TO_NUMBER_ARG
        MOVB R0,R0                                    ;22B4 test byte R0 against zero
        JNE  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22B6 if not equal (or not zero), go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
-       MOVB @PAD_FAC+1,@SYSDATA_FILE_NUMBER          ;22B8 copy byte PAD_FAC+1 to SYSDATA_FILE_NUMBER
+* The number stays in FAC. 2.12 also stored it in the record of the file in use, so that EOF or REC
+* of another file inside PRINT or INPUT mixed up the two files.
+       MOVB @PAD_FAC+1,R0                            ; test the file number
        JEQ  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22BE if equal (or zero), go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
        BL   @VALUE_EXPECT_TOKEN                      ;22C0 call VALUE_EXPECT_TOKEN
 FILEIO_DATA_22C4
@@ -405,7 +408,7 @@ FILEIO_READ_REC_CLAUSE
        CB   R8,@USING_READ_IMAGE_28C8+2              ;230A compare byte R8 with USING_READ_IMAGE_28C8+2
        JNE  FILEIO_READ_REC_CLAUSE_233E              ;230E if not equal (or not zero), go to FILEIO_READ_REC_CLAUSE_233E
        BL   @TOKEN_FETCH_NEXT                        ;2310 call TOKEN_FETCH_NEXT
-       CB   R8,@PRINT_DATA_23AE+1                    ;2314 compare byte R8 with PRINT_DATA_23AE+1 [>DE REC]
+       CB   R8,@TOKENS_REC                           ;2314 is the token REC?
        JNE  FILEIO_READ_REC_CLAUSE_2340              ;2318 if not equal (or not zero), go to FILEIO_READ_REC_CLAUSE_2340
        BL   @TOKEN_FETCH_NEXT                        ;231A call TOKEN_FETCH_NEXT
        MOV  @SYSDATA_PAB_OPCODE,R0                   ;231E copy SYSDATA_PAB_OPCODE to R0

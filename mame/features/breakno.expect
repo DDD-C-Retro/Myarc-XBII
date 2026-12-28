@@ -1,0 +1,100 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 ON BREAK NEXT::BREAK 12
+  0,130,140,150
+  >110 ON ERROR 200::TRACE
+  >120 PRINT "A"
+  >130 X=VAL("")
+  >140 UNTRACE::ON ERROR STOP
+  >150 PRINT VAL("")::BREAK
+  >160 END
+  >200 CALL ERR(A,B,C,D)::PRIN
+  T D::RETURN NEXT
+  >RUN
+  <120>A
+  <130><200> 130
+  <140>
+  BAD ARGUMENT IN 150
+
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 ON BREAK NEXT::BREAK 11
+  0
+  >110 PRINT "E"::BREAK
+  >RUN
+  E
+
+  BREAKPOINT IN  110
+
+  >

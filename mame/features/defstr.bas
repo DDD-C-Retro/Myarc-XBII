@@ -1,0 +1,25 @@
+100 DEF H$(X$)=X$&"-"
+110 X$="GLOBAL"::A$="ABCDE"
+120 PRINT H$(A$);X$::PRINT H$("Q"&A$);A$;X$
+130 PRINT H$(H$(A$));X$;LEN(X$)
+140 X$=""::PRINT H$(A$);LEN(X$);A$
+RUN
+NEW
+100 DEF H$(X$)=X$&"-"
+110 DIM S$(120)::X$="GLOBAL"::A$="ABCDE"
+120 FOR I=1 TO 110::S$(I)=RPT$("S",200)::NEXT I
+130 FOR I=1 TO 150::T$=H$(H$(A$)&A$)::IF (T$<>"ABCDE-ABCDE-")AND(E=0)THEN E=I::PRINT T$
+140 IF X$<>"GLOBAL" THEN PRINT "X";I
+150 NEXT I::PRINT T$;X$;A$
+RUN
+#wait 6000
+NEW
+100 DEF F$(X$)=SEG$(X$,2,3)&"-"&X$
+110 DIM B$(9)::A$="ABCDE"::B$(3)="THREE"
+120 PRINT F$(A$);" ";F$(B$(3)&A$)
+125 PRINT "A$=";A$;" B$(3)=";B$(3)
+140 CALL T(A$,B$(),"LIT"&A$)::PRINT A$;B$(2)
+160 IF (SEG$(B$(3),1,2)&"X")="THX" THEN PRINT "OK" ELSE PRINT "BAD"
+180 END
+200 SUB T(P$,Q$(),R$)::P$=P$&"+"&SEG$(R$,1,4)::Q$(2)=R$&Q$(3)::SUBEND
+RUN

@@ -12,6 +12,8 @@
 *   OPERATOR_PLUS_OPERATOR
 *   OPERATOR_MINUS_OPERATOR
 *   OPERATOR_MULTIPLY_OPERATOR
+*   OPERATOR_STORE_INTEGER
+*   OPERATOR_TEST_INTEGERS
 *   OPERATOR_DIVIDE_OPERATOR
 *   OPERATOR_ABS_FUNCTION
 *   OPERATOR_ATN_FUNCTION
@@ -39,13 +41,14 @@
 *   OPERATOR_UNQUOTED_NUMBER
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- OPERATOR_LESS_OPERATOR
 * Used for: operator <
 OPERATOR_LESS_OPERATOR
        LI   R2,>0002                                 ;D9E4 R2 = >0002 (2)
-       CB   R8,@OPERATOR_DATA_DADE+1                 ;D9E8 compare byte R8 with OPERATOR_DATA_DADE+1 [>C0 >]
+       CB   R8,@TOKENS_GREATER                       ;D9E8 is the token > ?
        JNE  OPERATOR_GREATER_OPERATOR_D9F6           ;D9EC if not equal (or not zero), go to OPERATOR_GREATER_OPERATOR_D9F6
        DECT R2                                       ;D9EE subtract 2 from R2
        JMP  OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT ;D9F0 go to OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT
@@ -55,7 +58,7 @@ OPERATOR_LESS_OPERATOR
 OPERATOR_GREATER_OPERATOR
        LI   R2,>0004                                 ;D9F2 R2 = >0004 (4)
 OPERATOR_GREATER_OPERATOR_D9F6
-       CB   R8,@SYSCALL_DATA_E682+1                  ;D9F6 compare byte R8 with SYSCALL_DATA_E682+1 [>BE =]
+       CB   R8,@TOKENS_EQUAL                         ;D9F6 is the token = ?
        JNE  OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT ;D9FA if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT
 OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;D9FC call TOKEN_FETCH_NEXT
@@ -82,8 +85,15 @@ OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT
        JNE  OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC  ;DA2A if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC
        JMP  OPERATOR_EQUAL_OPERATOR_GET_FAC          ;DA2C go to OPERATOR_EQUAL_OPERATOR_GET_FAC
 OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC
-       BL   @ARITH_CALL                              ;DA2E call ARITH_CALL
-       DATA >0F00                                    ;DA32 inline: operation 15 (compare with stack value)
+       BL   @OPERATOR_TEST_INTEGERS                  ; are both values integers? R1 = the left one
+       JNE  OPERATOR_EQUAL_OPERATOR_GENERAL          ; if not, use the general arithmetic
+       AI   R3,-8                                    ; take the left value off the value stack
+       MOV  R3,@PAD_VALUE_STACK                      ; store the new top
+       C    R1,@PAD_FAC                              ; compare left with right
+       JMP  OPERATOR_EQUAL_OPERATOR_LOOP             ; use the result
+OPERATOR_EQUAL_OPERATOR_GENERAL
+       BL   @ARITH_CALL                              ; do the operation named next
+       DATA >0F00                                    ; inline: compare
 OPERATOR_EQUAL_OPERATOR_LOOP
        B    @OPERATOR_EQUAL_OPERATOR_DA38(R14)       ;DA34 go to entry R14 of OPERATOR_EQUAL_OPERATOR_DA38
 OPERATOR_EQUAL_OPERATOR_DA38
@@ -115,27 +125,21 @@ OPERATOR_EQUAL_OPERATOR_GET_FAC
        MOV  @PAD_FAC+4,R15                           ;DA64 copy PAD_FAC+4 to R15
        MOV  @PAD_FAC+6,R7                            ;DA68 copy PAD_FAC+6 to R7
        BL   @VALUE_POP_TO_FAC                        ;DA6C call VALUE_POP_TO_FAC
-       MOV  @PAD_FAC+4,R4                            ;DA70 copy PAD_FAC+4 to R4
-       MOV  @PAD_FAC+6,R6                            ;DA74 copy PAD_FAC+6 to R6
-       MOV  R6,R5                                    ;DA78 copy R6 to R5
-       C    R6,R7                                    ;DA7A compare R6 with R7
-       JLT  OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE   ;DA7C if less, signed, go to OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
-       MOV  R7,R5                                    ;DA7E copy R7 to R5
-       JEQ  OPERATOR_EQUAL_OPERATOR_DAA0             ;DA80 if equal (or zero), go to OPERATOR_EQUAL_OPERATOR_DAA0
-OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
-       MOV  R15,R0                                   ;DA82 copy R15 to R0
-       INC  R15                                      ;DA84 add 1 to R15
-       BL   @BANKCALL_INDEXED                        ;DA86 call BANKCALL_INDEXED
-       DATA >1225                                    ;DA8A inline: call BANKCOPY_READ_BYTE in bank 2
-       MOV  R1,R3                                    ;DA8C copy R1 to R3
-       MOV  R4,R0                                    ;DA8E copy R4 to R0
-       INC  R4                                       ;DA90 add 1 to R4
-       BL   @BANKCALL_INDEXED                        ;DA92 call BANKCALL_INDEXED
-       DATA >1225                                    ;DA96 inline: call BANKCOPY_READ_BYTE in bank 2
-       CB   R1,R3                                    ;DA98 compare byte R1 with R3
-       JNE  OPERATOR_EQUAL_OPERATOR_LOOP             ;DA9A if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_LOOP
-       DEC  R5                                       ;DA9C subtract 1 from R5
-       JGT  OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE   ;DA9E if greater, signed, go to OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
+       LI   R3,PAD_FAC                               ; R3 = address of the left value
+       BL   @STRINGFN_REFRESH_ADDRESS                ; R0 = where its text is now
+       MOV  R15,R1                                   ; R1 = address of the right text
+       MOV  @PAD_FAC+6,R6                            ; R6 = length of the left string
+       MOV  R6,R2                                    ; compare that many bytes
+       C    R6,R7                                    ; is the left string the longer one?
+       JLE  OPERATOR_EQUAL_OPERATOR_SHORTER          ; if not, the number is right
+       MOV  R7,R2                                    ; compare as many bytes as the right string has
+OPERATOR_EQUAL_OPERATOR_SHORTER
+       MOV  R2,R2                                    ; is one of them empty?
+       JEQ  OPERATOR_EQUAL_OPERATOR_DAA0             ; if so, only the lengths count
+       BL   @BANKCOPY_COMPARE_BYTES_BANK_2           ; compare; R3 = processor status
+       ANDI R3,>6000                                 ; keep the bits for greater and equal
+       CI   R3,>2000                                 ; turn them into a comparison again
+       JNE  OPERATOR_EQUAL_OPERATOR_LOOP             ; if there was a difference, use it
 OPERATOR_EQUAL_OPERATOR_DAA0
        C    R6,R7                                    ;DAA0 compare R6 with R7
        JMP  OPERATOR_EQUAL_OPERATOR_LOOP             ;DAA2 go to OPERATOR_EQUAL_OPERATOR_LOOP
@@ -146,7 +150,12 @@ OPERATOR_PLUS_OPERATOR
        BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DAA4 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
 OPERATOR_DATA_DAA8
        DATA >C285                                    ;DAA8 inline: argument for the call above
-       LI   R2,>0B00                                 ;DAAA R2 = >0B00
+       BL   @OPERATOR_TEST_INTEGERS                  ; are both values integers? R1 = the left one
+       JNE  OPERATOR_PLUS_OPERATOR_GENERAL           ; if not, use the general arithmetic
+       A    @PAD_FAC,R1                              ; add the right one
+       JNO  OPERATOR_STORE_INTEGER                   ; if the sum fits, this is the result
+OPERATOR_PLUS_OPERATOR_GENERAL
+       LI   R2,>0B00                                 ; R2 = code of the operation: add
 OPERATOR_PLUS_OPERATOR_LOOP
        CLR  @PAD_FAC_ERROR                           ;DAAE PAD_FAC_ERROR = 0
        BL   @ARITH_CALL_R1                           ;DAB2 call ARITH_CALL_R1
@@ -155,9 +164,7 @@ OPERATOR_PLUS_OPERATOR_LOOP
        BL   @ERROR_WARNING                           ;DABC call ERROR_WARNING
        DATA >2900                                    ;DAC0 inline: argument for the call above
 OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DAC2 go to PARSE_EXPRESSION_GET_CHAT
-       LI   R0,>0703                                 ;DAC6 error number: STRING-NUMBER MISMATCH
-       BL   @ERROR_REPORT                            ;DACA call ERROR_REPORT
+       B    @PARSE_EXPRESSION_CONTINUE               ;DAC2 go to PARSE_EXPRESSION_CONTINUE
 *
 * --- OPERATOR_MINUS_OPERATOR
 * Used for: operator -
@@ -165,7 +172,12 @@ OPERATOR_MINUS_OPERATOR
        BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DACE call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
 OPERATOR_DATA_DAD2
        DATA >C28E                                    ;DAD2 inline: argument for the call above
-       LI   R2,>0C00                                 ;DAD4 R2 = >0C00
+       BL   @OPERATOR_TEST_INTEGERS                  ; are both values integers? R1 = the left one
+       JNE  OPERATOR_MINUS_OPERATOR_GENERAL          ; if not, use the general arithmetic
+       S    @PAD_FAC,R1                              ; subtract the right one
+       JNO  OPERATOR_STORE_INTEGER                   ; if the difference fits, this is the result
+OPERATOR_MINUS_OPERATOR_GENERAL
+       LI   R2,>0C00                                 ; R2 = code of the operation: subtract
        JMP  OPERATOR_PLUS_OPERATOR_LOOP              ;DAD8 go to OPERATOR_PLUS_OPERATOR_LOOP
 *
 * --- OPERATOR_MULTIPLY_OPERATOR
@@ -174,7 +186,44 @@ OPERATOR_MULTIPLY_OPERATOR
        BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DADA call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
 OPERATOR_DATA_DADE
        DATA >C4C0                                    ;DADE inline: argument for the call above
-       LI   R2,>0D00                                 ;DAE0 R2 = >0D00
+       BL   @OPERATOR_TEST_INTEGERS                  ; are both values integers? R1 = the left one
+       JNE  OPERATOR_MULTIPLY_OPERATOR_GENERAL       ; if not, use the general arithmetic
+       MOV  @PAD_FAC,R0                              ; R0 = the right one
+       MOV  R1,R4                                    ; R4 = the left one
+       XOR  R0,R4                                    ; R4 is negative if the signs differ
+       ABS  R0                                       ; make the right one positive
+       ABS  R1                                       ; make the left one positive
+       MPY  R0,R1                                    ; multiply: R1 = high word, R2 = low word
+       MOV  R1,R1                                    ; does the product fit in one word?
+       JNE  OPERATOR_MULTIPLY_OPERATOR_GENERAL       ; if not, let the general code report it
+       MOV  R2,R1                                    ; R1 = product
+       JLT  OPERATOR_MULTIPLY_OPERATOR_GENERAL       ; more than 32767 is too much as well
+       MOV  R4,R4                                    ; did the signs differ?
+       JGT  OPERATOR_STORE_INTEGER                   ; if not, this is the result
+       JEQ  OPERATOR_STORE_INTEGER                   ; the same if both were equal
+       NEG  R1                                       ; if so, the product is negative
+*
+* --- OPERATOR_STORE_INTEGER
+* R1 = result, R3 = address of the left value on the value stack
+OPERATOR_STORE_INTEGER
+       AI   R3,-8                                    ; take the left value off the value stack
+       MOV  R3,@PAD_VALUE_STACK                      ; store the new top
+       MOV  R1,@PAD_FAC                              ; store the result; the type in FAC is right already
+       JMP  OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT ; go on with the expression
+*
+* --- OPERATOR_TEST_INTEGERS
+* EQ is on if FAC and the top of the value stack are both integers. Then
+* R1 = value on the stack and R3 = its address.
+OPERATOR_TEST_INTEGERS
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ; is the right value an integer?
+       JNE  OPERATOR_TEST_INTEGERS_RETURN            ; if not, return with EQ off
+       MOV  @PAD_VALUE_STACK,R3                      ; R3 = address of the left value
+       MOV  *R3,R1                                   ; R1 = the left value
+       CB   @2(R3),@SYSDATA_TYPE_INTEGER             ; is it an integer, too?
+OPERATOR_TEST_INTEGERS_RETURN
+       B    *R11                                     ; return to the caller
+OPERATOR_MULTIPLY_OPERATOR_GENERAL
+       LI   R2,>0D00                                 ; R2 = code of the operation: multiply
        JMP  OPERATOR_PLUS_OPERATOR_LOOP              ;DAE4 go to OPERATOR_PLUS_OPERATOR_LOOP
 *
 * --- OPERATOR_DIVIDE_OPERATOR
@@ -189,7 +238,7 @@ OPERATOR_DATA_DAEA
 * --- OPERATOR_ABS_FUNCTION
 * Used for: function ABS
 OPERATOR_ABS_FUNCTION
-       CB   R8,@OPERATOR_DATA_DC78                   ;DAF2 compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       CB   R8,@TOKENS_OPEN_PAREN_2                  ;DAF2 is the token ( ?
        JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DAF6 if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
        BL   @PARSE_EXPRESSION                        ;DAF8 call PARSE_EXPRESSION
        DATA >CB63                                    ;DAFC inline: stop at token >CB (ABS) or lower priority
@@ -197,7 +246,7 @@ OPERATOR_ABS_FUNCTION
        JEQ  OPERATOR_ERR_STRING_NUMBER_EXIT          ;DB04 if equal (or zero), go to OPERATOR_ERR_STRING_NUMBER_EXIT
        ABS  @PAD_FAC                                 ;DB06 make PAD_FAC positive
 OPERATOR_ABS_FUNCTION_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DB0A go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;DB0A go to PARSE_EXPRESSION_CONTINUE
 *
 * --- OPERATOR_ATN_FUNCTION
 * Used for: function ATN
@@ -232,7 +281,7 @@ OPERATOR_LOG_FUNCTION
 * --- OPERATOR_SGN_FUNCTION
 * Used for: function SGN
 OPERATOR_SGN_FUNCTION
-       CB   R8,@OPERATOR_DATA_DC78                   ;DB2C compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       CB   R8,@TOKENS_OPEN_PAREN_2                  ;DB2C is the token ( ?
        JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DB30 if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
        BL   @PARSE_EXPRESSION                        ;DB32 call PARSE_EXPRESSION
 OPERATOR_DATA_DB36
@@ -250,8 +299,7 @@ OPERATOR_SGN_FUNCTION_DB50
 * --- OPERATOR_ERR_STRING_NUMBER_EXIT
 * Called from 2 places
 OPERATOR_ERR_STRING_NUMBER_EXIT
-       LI   R0,>0703                                 ;DB54 error number: STRING-NUMBER MISMATCH
-       JMP  OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR     ;DB58 go to OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH
 *
 * --- OPERATOR_ERR_SYNTAX_EXIT
 * Called from 1 place
@@ -289,7 +337,7 @@ OPERATOR_TAN_FUNCTION
        LI   R2,MATHFN_TANGENT                        ;DB82 R2 = address of MATHFN_TANGENT
 OPERATOR_TAN_FUNCTION_DB86
        BL   @OPERATOR_CHECK_STACKS                   ;DB86 call OPERATOR_CHECK_STACKS
-       CB   R8,@OPERATOR_DATA_DC78                   ;DB8A compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       CB   R8,@TOKENS_OPEN_PAREN_2                  ;DB8A is the token ( ?
        JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DB8E if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
        DECT R9                                       ;DB90 make room on the data stack
        MOV  R2,*R9                                   ;DB92 push R2 on the data stack
@@ -331,10 +379,6 @@ OPERATOR_CHECK_STACKS
        C    @PAD_VALUE_STACK,R0                      ;DBE0 compare PAD_VALUE_STACK with R0
        JL   OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW ;DBE4 if lower, unsigned, go to OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
        B    *R11                                     ;DBE6 return to the caller
-       MOV  *R10+,R11                                ;DBE8 restore the return address
-       B    *R11                                     ;DBEA return to the caller
-       LI   R0,>0B03                                 ;DBEC error number: MEMORY FULL
-       JMP  OPERATOR_TAN_FUNCTION_LOOP               ;DBF0 go to OPERATOR_TAN_FUNCTION_LOOP
 OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
        LI   R0,>0C03                                 ;DBF2 error number: STACK OVERFLOW
        JMP  OPERATOR_TAN_FUNCTION_LOOP               ;DBF6 go to OPERATOR_TAN_FUNCTION_LOOP
@@ -351,7 +395,7 @@ OPERATOR_AND_OPERATOR_LOOP
        MOV  @PAD_ARG,@PAD_FAC                        ;DC0C copy PAD_ARG to PAD_FAC
 OPERATOR_AND_OPERATOR_LOOP2
        BL   @CONVERT_FAC_TO_REAL                     ;DC12 call CONVERT_FAC_TO_REAL
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DC16 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;DC16 go to PARSE_EXPRESSION_CONTINUE
 *
 * --- OPERATOR_OR_OPERATOR
 * Used for: operator OR
@@ -396,16 +440,16 @@ OPERATOR_DATA_DC5A
 * --- OPERATOR_OPEN_PAREN_FUNCTION
 * Used for: function (
 OPERATOR_OPEN_PAREN_FUNCTION
-       CB   R8,@SYSCALL_DATA_E586                    ;DC6E compare byte R8 with SYSCALL_DATA_E586 [>B6 )]
+       CB   R8,@TOKENS_CLOSE_PAREN                   ;DC6E is the token ) ?
        JEQ  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT ;DC72 if equal (or zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
        BL   @PARSE_EXPRESSION                        ;DC74 call PARSE_EXPRESSION
 OPERATOR_DATA_DC78
        DATA >B7A5                                    ;DC78 inline: stop at token >B7 (() or lower priority
-       CB   R8,@SYSCALL_DATA_E586                    ;DC7A compare byte R8 with SYSCALL_DATA_E586 [>B6 )]
+       CB   R8,@TOKENS_CLOSE_PAREN                   ;DC7A is the token ) ?
        JNE  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT ;DC7E if not equal (or not zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
        BL   @TOKEN_FETCH_NEXT                        ;DC80 call TOKEN_FETCH_NEXT
 OPERATOR_OPEN_PAREN_FUNCTION_LOOP
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DC84 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;DC84 go to PARSE_EXPRESSION_CONTINUE
 *
 * --- OPERATOR_MINUS_FUNCTION
 * Used for: function -
@@ -467,28 +511,54 @@ OPERATOR_QUOTED_STRING
        LI   R1,CARTVARS_ARGUMENTS                    ;DCFA R1 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_LENGTH,R2                           ;DCFE copy PAD_LENGTH to R2
        A    R2,@PAD_PROGRAM_PTR                      ;DD02 add R2 to PAD_PROGRAM_PTR
-       BL   @BANKCALL_INDEXED                        ;DD06 call BANKCALL_INDEXED
-       DATA >1023                                    ;DD0A inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;DD06 copy R2 bytes from R0 to R1 with bank 0 selected
        LI   R0,CARTVARS_ARGUMENTS                    ;DD0C R0 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_STRING_PTR,R1                       ;DD10 copy PAD_STRING_PTR to R1
        MOV  @PAD_LENGTH,R2                           ;DD14 copy PAD_LENGTH to R2
-       BL   @BANKCALL_INDEXED                        ;DD18 call BANKCALL_INDEXED
-       DATA >1223                                    ;DD1C inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;DD18 copy R2 bytes from R0 to R1 with bank 2 selected
 OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
-       BL   @TOKEN_FETCH_NEXT                        ;DD1E call TOKEN_FETCH_NEXT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DD22 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_FETCH_NEXT             ; read the next token and go on with the expression
 OPERATOR_QUOTED_STRING_GET_TYPE_STRING
-       LI   R0,PAD_FAC                               ;DD26 R0 = address of PAD_FAC
-       MOV  @SYSDATA_CONST_001C,*R0+                 ;DD2A copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
-       MOV  @SYSDATA_TYPE_STRING,*R0+                ;DD2E copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
-       CLR  *R0+                                     ;DD32 the value at R0 (then step R0) = 0
-       JMP  OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT   ;DD34 go to OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ; step to the token after the empty string
+       B    @STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING ; FAC = empty string; go on with the expression
 *
 * --- OPERATOR_UNQUOTED_NUMBER
 * Used for: function tokenC8
+* Whole numbers of 1 to 4 digits are converted here; the console ROM does the rest.
 OPERATOR_UNQUOTED_NUMBER
        MOV  R8,R2                                    ;DD36 copy R8 to R2
        SRL  R2,8                                     ;DD38 shift R2 right by 8 bits
+       MOV  R2,R7                                    ; R7 = number of characters, for the console ROM
+       DEC  R2                                       ; R2 = number of digits less one
+       CI   R2,3                                     ; 1 to 4 digits?
+       JH   OPERATOR_UNQUOTED_NUMBER_USE_ROM         ; if not, let the console ROM convert it
+       BL   @PROGREAD_WHOLE_NUMBER                   ; R5 = the number
+       MOV  R2,R2                                    ; were all of them digits?
+       JGT  OPERATOR_UNQUOTED_NUMBER_USE_ROM         ; if not, let the console ROM convert it
+       JEQ  OPERATOR_UNQUOTED_NUMBER_USE_ROM         ; the same
+* SYSCALL_STEP_NUMBER comes here, too, with R5 = the number.
+OPERATOR_UNQUOTED_NUMBER_IS_WHOLE
+       CI   R5,100                                   ; is one pair of digits enough?
+       JL   OPERATOR_UNQUOTED_NUMBER_BELOW_100       ; if so, there is no need to divide
+       CLR  R4                                       ; make R4,R5 the value as a double word
+       DIV  @CONVERT_DATA_F5BC,R4                    ; divide by 100: R4 = hundreds, R5 = the rest
+       AI   R4,>4100                                 ; word 0 = exponent for hundreds and the first pair
+       SWPB R5                                       ; word 1 = the second pair, in the high byte
+       JMP  OPERATOR_UNQUOTED_NUMBER_STORE           ; store the number
+OPERATOR_UNQUOTED_NUMBER_BELOW_100
+       MOV  R5,R4                                    ; the pair moves to word 0
+       JEQ  OPERATOR_UNQUOTED_NUMBER_STORE           ; zero is stored as all zeros
+       AI   R4,>4000                                 ; add the exponent for ones
+       CLR  R5                                       ; word 1 = 0
+OPERATOR_UNQUOTED_NUMBER_STORE
+       LI   R0,PAD_FAC                               ; R0 = address of FAC
+       MOV  R4,*R0+                                  ; store word 0
+       MOV  R5,*R0+                                  ; store word 1, it also marks a real number
+       CLR  *R0+                                     ; word 2 = 0
+       CLR  *R0                                      ; word 3 = 0
+       JMP  OPERATOR_UNQUOTED_NUMBER_GO_TO_EXPRESSION_GET_CHAT ; go on with the expression
+OPERATOR_UNQUOTED_NUMBER_USE_ROM
+       MOV  R7,R2                                    ; R2 = number of characters
        MOV  R2,@PAD_FAC+6                            ;DD3A copy R2 to PAD_FAC+6
        MOV  @PAD_PROGRAM_PTR,R0                      ;DD3E copy PAD_PROGRAM_PTR to R0
        LI   R1,CARTVARS_ARGUMENTS                    ;DD42 R1 = address of CARTVARS_ARGUMENTS
@@ -496,8 +566,7 @@ OPERATOR_UNQUOTED_NUMBER
        MOV  R1,R7                                    ;DD4A copy R1 to R7
        A    R2,R7                                    ;DD4C add R2 to R7
        A    R2,@PAD_PROGRAM_PTR                      ;DD4E add R2 to PAD_PROGRAM_PTR
-       BL   @BANKCALL_INDEXED                        ;DD52 call BANKCALL_INDEXED
-       DATA >1023                                    ;DD56 inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;DD52 copy R2 bytes from R0 to R1 with bank 0 selected
        BL   @TOKEN_FETCH_NEXT                        ;DD58 call TOKEN_FETCH_NEXT
        BL   @CONVERT_TEXT_TO_NUMBER                  ;DD5C call CONVERT_TEXT_TO_NUMBER
        C    R7,@PAD_FAC12                            ;DD60 compare R7 with PAD_FAC12
@@ -509,4 +578,4 @@ OPERATOR_UNQUOTED_NUMBER_GET_FAC_ERROR
        BL   @ERROR_WARNING                           ;DD70 call ERROR_WARNING
        DATA >2900                                    ;DD74 inline: argument for the call above
 OPERATOR_UNQUOTED_NUMBER_GO_TO_EXPRESSION_GET_CHAT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;DD76 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;DD76 go to PARSE_EXPRESSION_CONTINUE

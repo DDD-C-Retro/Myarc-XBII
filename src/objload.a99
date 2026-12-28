@@ -14,11 +14,11 @@
 *   OBJLOAD_READ_BYTE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- OBJLOAD_LOAD_FILE
 * Load an assembly object file (call index >18)
-* Used for: call index >18
 * Called from 1 place
 OBJLOAD_LOAD_FILE
        MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F86 copy CARTVARS_FREE_VIDEO_MEMORY to R0

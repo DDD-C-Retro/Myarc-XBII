@@ -14,6 +14,7 @@
 *   PRINT_READ_TAB_ARG
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- PRINT_TEST_INTERNAL_FILE
@@ -38,17 +39,17 @@ PRINT_CHOOSE_NEXT_ACTION
        LI   R7,PRINT_PRINT_STATEMENT_25BC            ;2360 R7 = address of PRINT_PRINT_STATEMENT_25BC
        BL   @VALUE_TEST_STATEMENT_END                ;2364 call VALUE_TEST_STATEMENT_END
        JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;2368 if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
-       CB   R8,@PRINT_DATA_23AE                      ;236A compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       CB   R8,@TOKENS_COLON                         ;236A is the token : ?
        JH   PRINT_CHOOSE_NEXT_ACTION_RETURN          ;236E if higher, unsigned, go to PRINT_CHOOSE_NEXT_ACTION_RETURN
        CB   R8,@USING_READ_IMAGE_28C8+2              ;2370 compare byte R8 with USING_READ_IMAGE_28C8+2
        JL   PRINT_CHOOSE_NEXT_ACTION_RETURN          ;2374 if lower, unsigned, go to PRINT_CHOOSE_NEXT_ACTION_RETURN
        LI   R7,PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT ;2376 R7 = address of PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT
        BL   @PRINT_TEST_INTERNAL_FILE                ;237A call PRINT_TEST_INTERNAL_FILE
        JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;237E if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
-       CB   R8,@FILEIO_DATA_22A8+1                   ;2380 compare byte R8 with FILEIO_DATA_22A8+1 [>B4 ;]
+       CB   R8,@TOKENS_SEMICOLON                     ;2380 is the token ; ?
        JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;2384 if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
        LI   R7,PRINT_PRINT_STATEMENT_25AA            ;2386 R7 = address of PRINT_PRINT_STATEMENT_25AA
-       CB   R8,@PRINT_DATA_23AE                      ;238A compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       CB   R8,@TOKENS_COLON                         ;238A is the token : ?
        JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;238E if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
        LI   R7,PRINT_PRINT_STATEMENT_257A            ;2390 R7 = address of PRINT_PRINT_STATEMENT_257A
 PRINT_CHOOSE_NEXT_ACTION_2394
@@ -63,7 +64,7 @@ PRINT_DISPLAY_STATEMENT
        BL   @DISPLAYOPT_READ_ALL                     ;239A call DISPLAYOPT_READ_ALL
        BL   @VALUE_TEST_STATEMENT_END                ;239E call VALUE_TEST_STATEMENT_END
        JEQ  PRINT_PRINT_STATEMENT_2482               ;23A2 if equal (or zero), go to PRINT_PRINT_STATEMENT_2482
-       MOVB @CARTVARS_VAR_7A20+14,R0                 ;23A4 copy byte CARTVARS_VAR_7A20+14 to R0
+       MOVB @CARTVARS_ACCEPT_OPTIONS,R0              ;23A4 copy byte CARTVARS_ACCEPT_OPTIONS to R0
        JEQ  PRINT_PRINT_STATEMENT_248E               ;23A8 if equal (or zero), go to PRINT_PRINT_STATEMENT_248E
        BL   @VALUE_EXPECT_TOKEN                      ;23AA call VALUE_EXPECT_TOKEN
 PRINT_DATA_23AE
@@ -75,7 +76,7 @@ PRINT_DATA_23AE
 PRINT_PRINT_STATEMENT
        CLR  @SYSDATA_VAR_6082                        ;23B2 SYSDATA_VAR_6082 = 0
        BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;23B6 call DISPLAYOPT_SET_SCREEN_OUTPUT
-       CB   R8,@FILEIO_DATA_2164                     ;23BA compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       CB   R8,@TOKENS_FILE_NUMBER                   ;23BA is the token # ?
        JNE  PRINT_PRINT_STATEMENT_248E               ;23BE if not equal (or not zero), go to PRINT_PRINT_STATEMENT_248E
        BL   @FILEIO_READ_FILE_NUMBER                 ;23C0 call FILEIO_READ_FILE_NUMBER
        ABS  @PAD_FAC                                 ;23C4 make PAD_FAC positive
@@ -104,7 +105,8 @@ PRINT_PRINT_STATEMENT_CALL_TEST_STATEMENT_END
        BL   @TOKEN_FETCH_NEXT                        ;2404 call TOKEN_FETCH_NEXT
 PRINT_PRINT_STATEMENT_2408
        MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;2408 copy byte PAD_SCREEN_OUTPUT+1 to R0
-       JEQ  PRINT_PRINT_STATEMENT_2416               ;240C if equal (or zero), go to PRINT_PRINT_STATEMENT_2416
+* USING is not possible for a file of type INTERNAL. 2.12 had this test the wrong way round
+       JNE  PRINT_PRINT_STATEMENT_2416               ; output to the screen: right
        MOVB @SYSDATA_PAB_OPCODE+1,R0                 ;240E copy byte SYSDATA_PAB_OPCODE+1 to R0
        SLA  R0,5                                     ;2412 shift R0 left by 5 bits
        JOC  FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2414 if carry is set, go to FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
@@ -157,7 +159,7 @@ PRINT_DATA_248A
        DATA >B508                                    ;248A inline: require token >B5 (:)
        JMP  PRINT_PRINT_STATEMENT_2494               ;248C go to PRINT_PRINT_STATEMENT_2494
 PRINT_PRINT_STATEMENT_248E
-       CB   R8,@USING_DATA_2810                      ;248E compare byte R8 with USING_DATA_2810 [>ED USING]
+       CB   R8,@TOKENS_USING                         ;248E is the token USING?
        JEQ  PRINT_PRINT_STATEMENT_2416               ;2492 if equal (or zero), go to PRINT_PRINT_STATEMENT_2416
 PRINT_PRINT_STATEMENT_2494
        BL   @PRINT_CHOOSE_NEXT_ACTION                ;2494 call PRINT_CHOOSE_NEXT_ACTION
@@ -198,6 +200,9 @@ PRINT_PRINT_STATEMENT_CLEAR_FAC_ERROR
        CLR  @PAD_FAC_ERROR                           ;24F8 PAD_FAC_ERROR = 0
        BL   @CONVERT_NUMBER_TO_TEXT                  ;24FC call CONVERT_NUMBER_TO_TEXT
        BL   @OUTPUT_NUMBER_TEXT                      ;2500 call OUTPUT_NUMBER_TEXT
+* If the number filled the record, that is written already: no blank in a new one
+       C    @PAD_COLUMN,@SYSDATA_CONST_0001          ; at the start of a new record?
+       JEQ  PRINT_PRINT_STATEMENT_2514               ; yes: no blank
        CB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_COLUMN+1 ;2504 compare byte SYSDATA_PAB_RECORD_LENGTH with PAD_COLUMN+1
        JL   PRINT_PRINT_STATEMENT_2514               ;250A if lower, unsigned, go to PRINT_PRINT_STATEMENT_2514
        LI   R3,>2020                                 ;250C R3 = >2020
@@ -268,10 +273,9 @@ PRINT_PRINT_STATEMENT_25BC
 PRINT_PRINT_STATEMENT_25C0
        MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;25C0 copy byte PAD_SCREEN_OUTPUT+1 to R0
        JNE  PRINT_PRINT_STATEMENT_25CE               ;25C4 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_25CE
-       LI   R0,>000B                                 ;25C6 R0 = >000B (11)
-       BL   @LINPUT_CALL_FILE_ROUTINE                ;25CA call LINPUT_CALL_FILE_ROUTINE
+       B    @FILEIO_FILE_ERROR_2142                  ; store the record, then go on with the program
 PRINT_PRINT_STATEMENT_25CE
-       B    @PARSE_EXPRESSION_GET_CHAT               ;25CE go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;25CE go to PARSE_EXPRESSION_CONTINUE
 *
 * --- PRINT_END_LINE
 * Finish the line on the screen or the record of the file
@@ -287,8 +291,7 @@ PRINT_END_LINE
        JNE  PRINT_END_LINE_2604                      ;25E6 if not equal (or not zero), go to PRINT_END_LINE_2604
        JMP  PRINT_END_LINE_2600                      ;25E8 go to PRINT_END_LINE_2600
 PRINT_END_LINE_25EA
-       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ;25EA copy SYSDATA_CONST_0001 to PAD_LINE_ROOM [>0001]
-       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ;25F0 add byte SYSDATA_PAB_RECORD_LENGTH to PAD_LINE_ROOM+1
+       BL   @OUTPUT_GET_RECORD_LENGTH                ; >8302 = record length + 1
        BL   @OUTPUT_BLANKS                           ;25F6 call OUTPUT_BLANKS
        MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;25FA copy byte PAD_SCREEN_OUTPUT+1 to R0
        JLT  PRINT_END_LINE_260C                      ;25FE if less, signed, go to PRINT_END_LINE_260C

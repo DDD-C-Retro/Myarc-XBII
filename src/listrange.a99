@@ -1,0 +1,80 @@
+* ======================================================================
+* Module LISTRANGE - Line ranges written with a minus sign
+* Myarc Extended BASIC II, added after v2.12.  Segment bank3hi: bank 3, high half
+*
+* XB II separates the line numbers of LIST with a comma. This module makes
+* LIST also accept the form used by TI Extended BASIC:
+*   LIST 100-200   lines 100 to 200 (blanks around the minus are allowed)
+*   LIST 100-      line 100 to the end
+*   LIST -200      the first line to line 200
+* It rewrites the list of command arguments as if a comma had been typed.
+* An argument that starts with a letter, such as DSK1.MY-FILE, is left alone.
+*
+* Routines:
+*   LISTRANGE_CONVERT
+*
+* All of this was added after 2.12.
+* ======================================================================
+*
+* --- LISTRANGE_CONVERT
+* In:  R15 = index of the first line number argument in CARTVARS_WORD_1,
+*      CARTVARS_WORD_COUNT = number of arguments left, counting that one.
+* Out: both changed if there was a range. An argument is a length byte and
+*      its characters. R0-R5 change.
+LISTRANGE_CONVERT
+       MOV  R15,R4                                   ; R4 = index of the argument to look at
+       MOV  @CARTVARS_WORD_COUNT,R5                  ; R5 = arguments left, counting this one
+LISTRANGE_CONVERT_NEXT_ARGUMENT
+       MOV  @CARTVARS_WORD_1(R4),R1                  ; R1 = address of the argument
+       MOV  R1,R3                                    ; R3 = the same, to find its length byte again
+       MOVB *R1+,R2                                  ; get the length
+       SRL  R2,8                                     ; as a number in R2
+       CB   *R1,@COMMAND_TEXT_WD0_9+7                ; compare the first character with 9
+       JH   LISTRANGE_CONVERT_RETURN                 ; if higher it is a letter: not a line number
+LISTRANGE_CONVERT_NEXT_CHARACTER
+       CB   *R1+,@COMMAND_TEXT_WD0_9+5               ; is this character a minus sign?
+       JEQ  LISTRANGE_CONVERT_SPLIT                  ; if so, split here
+       DEC  R2                                       ; one character less to look at
+       JNE  LISTRANGE_CONVERT_NEXT_CHARACTER         ; if there are more, look at the next one
+       DEC  R5                                       ; one argument less to look at
+       JEQ  LISTRANGE_CONVERT_RETURN                 ; if that was the last one, there is no range
+       INCT R4                                       ; R4 = index of the next argument
+       JMP  LISTRANGE_CONVERT_NEXT_ARGUMENT          ; look for the minus sign there
+LISTRANGE_CONVERT_SPLIT
+       DEC  R1                                       ; R1 = address of the minus sign
+       MOV  R1,R0                                    ; work out how many
+       S    R3,R0                                    ; characters come before it
+       DEC  R0                                       ; without the length byte
+       JNE  LISTRANGE_CONVERT_START_GIVEN            ; if there are any, they are the start
+       C    R4,R15                                   ; is this the first line number argument?
+       JNE  LISTRANGE_CONVERT_END                    ; if not, the one before it is the start
+       LI   R0,LISTRANGE_FIRST_LINE                  ; no start was given: use the first line
+       MOV  R0,@CARTVARS_WORD_1(R15)                 ; store it as the first line number
+       JMP  LISTRANGE_CONVERT_END                    ; now find the end
+LISTRANGE_CONVERT_START_GIVEN
+       C    R4,R15                                   ; is this the first line number argument?
+       JNE  LISTRANGE_CONVERT_RETURN                 ; if not, this is no range; LIST reports it
+       SWPB R0                                       ; move the length to the high byte
+       MOVB R0,*R3                                   ; shorten the argument to the part before the minus
+LISTRANGE_CONVERT_END
+       DEC  R2                                       ; R2 = characters after the minus sign
+       JEQ  LISTRANGE_CONVERT_END_ELSEWHERE          ; if there are none, look further
+       SWPB R2                                       ; move the length to the high byte
+       MOVB R2,*R1                                   ; the minus sign becomes the length byte of the end
+       JMP  LISTRANGE_CONVERT_STORE_END              ; R1 = address of the end
+LISTRANGE_CONVERT_END_ELSEWHERE
+       LI   R1,LISTRANGE_LAST_LINE                   ; use the highest line number
+       DEC  R5                                       ; unless there is another argument
+       JEQ  LISTRANGE_CONVERT_STORE_END              ; if there is none, keep the highest
+       MOV  @CARTVARS_WORD_1+2(R4),R1                ; a blank followed the minus: the next argument is the end
+LISTRANGE_CONVERT_STORE_END
+       MOV  R1,@CARTVARS_WORD_1+2(R15)               ; store it as the second line number
+       MOV  @SYSDATA_CONST_0002,@CARTVARS_WORD_COUNT ; there are now two line numbers
+LISTRANGE_CONVERT_RETURN
+       B    *R11                                     ; return to LIST
+LISTRANGE_FIRST_LINE
+       BYTE 1                                        ; length of the text
+       TEXT '0'                                      ; line number 0, below every line
+LISTRANGE_LAST_LINE
+       BYTE 5                                        ; length of the text
+       TEXT '32767'                                  ; the highest line number

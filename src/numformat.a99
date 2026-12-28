@@ -22,10 +22,10 @@
 *   NUMFORMAT_FINISH_TEXT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- NUMFORMAT_FAC_TO_TEXT
-* Used for: call index >1B
 * Called from 1 place
 NUMFORMAT_FAC_TO_TEXT
        ABS  @PAD_FAC                                 ;3B64 make PAD_FAC positive

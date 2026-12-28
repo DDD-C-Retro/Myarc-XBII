@@ -1,0 +1,377 @@
+* ======================================================================
+* Module REALMATH - Multiply and divide real numbers, four digits at a time
+* Not in Myarc Extended BASIC II v2.12.  Segment bank2: bank 2
+*
+* The console ROM works with single digits from 0 to 99 and divides by 100 after
+* every multiplication. These routines first join the digits two by two into
+* places from 0 to 9999. A multiplication then takes 22 instead of 49 MPY and
+* 11 instead of 49 DIV. The console ROM does the rounding as before, so the
+* results are the same to the last digit; tools/realcheck.py compares them.
+*
+* Routines:
+*   REALMATH_JOIN_DIGITS
+*   REALMATH_MULTIPLY
+*   REALMATH_FINISH
+*   REALMATH_DIVIDE
+*
+* All of this was added after 2.12.
+* ======================================================================
+*
+* --- REALMATH_JOIN_DIGITS
+* Take FAC and ARG apart; they stay as they are in memory. Returns to R3.
+* R4 to R7 = places 0 to 3 of FAC, called A0 to A3, and R8 to R11 = those of ARG,
+* B0 to B3. Places 1 to 3 hold two digits each. Place 0 holds only the first
+* digit; its high byte is still the exponent. R12 = 10000.
+REALMATH_JOIN_DIGITS
+       MOV  @PAD_FAC,R4                              ; R4 = exponent and first digit of FAC
+       MOV  @PAD_ARG,R8                              ; R8 = the same of ARG
+       MOV  R4,R0                                    ; copy the sign of FAC
+       XOR  R8,R0                                    ; R0 is negative if the signs differ
+       MOVB R0,@PAD_KEY_VALUE                        ; store the sign of the product for the ROM
+       ABS  R4                                       ; make both positive
+       ABS  R8                                       ;
+* Join the other digits two by two: high * 256 + low - high * 156.
+       LI   R12,156                                  ; R12 = 156
+       CLR  R0                                       ; R0 = 0
+       MOV  @PAD_FAC+2,R5                            ; R5 = the next two digits: high * 256 + low
+       MOVB R5,@PAD_GPL_WORKSPACE+1                  ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R5                                    ; R5 = high * 100 + low
+       MOV  @PAD_FAC+4,R6                            ; R6 = the next two digits: high * 256 + low
+       MOVB R6,@PAD_GPL_WORKSPACE+1                  ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R6                                    ; R6 = high * 100 + low
+       MOV  @PAD_FAC+6,R7                            ; R7 = the next two digits: high * 256 + low
+       MOVB R7,@PAD_GPL_WORKSPACE+1                  ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R7                                    ; R7 = high * 100 + low
+       MOV  @PAD_ARG+2,R9                            ; R9 = the next two digits: high * 256 + low
+       MOVB R9,@PAD_GPL_WORKSPACE+1                  ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R9                                    ; R9 = high * 100 + low
+       MOV  @PAD_ARG+4,R10                           ; R10 = the next two digits: high * 256 + low
+       MOVB R10,@PAD_GPL_WORKSPACE+1                 ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R10                                   ; R10 = high * 100 + low
+       MOV  @PAD_ARG+6,R11                           ; R11 = the next two digits: high * 256 + low
+       MOVB R11,@PAD_GPL_WORKSPACE+1                 ; R0 = the high one (its high byte is 0 already)
+       MPY  R12,R0                                   ; R0,R1 = high * 156; R0 is 0 again
+       S    R1,R11                                   ; R11 = high * 100 + low
+       LI   R12,10000                                ; each place goes from 0 to 9999
+       B    *R3                                      ; return to the caller
+*
+* --- REALMATH_MULTIPLY
+* FAC = ARG times FAC. Called by MATHTOOL_MULTIPLY in bank 3, through
+* ARITH_RUN_IN_BANK_2. Neither number is 0. Uses the console workspace.
+* R2,R3 = sum of one place of the product. It is at most 4 * 9999 * 9999 plus
+* a carry, so it fits, and the division by 10000 cannot overflow.
+REALMATH_MULTIPLY
+       LI   R3,REALMATH_MULTIPLY_EXPONENT            ; R3 = where to go on
+       JMP  REALMATH_JOIN_DIGITS                     ; A0 to A3 = places of FAC, B0 to B3 = those of ARG
+REALMATH_MULTIPLY_EXPONENT
+       MOV  R4,R2                                    ; exponent of FAC
+       SRL  R2,8                                     ; as a number
+       MOV  R8,R3                                    ; exponent of ARG
+       SRL  R3,8                                     ; as a number
+       A    R3,R2                                    ; add them
+       AI   R2,-63                                   ; exponent of the product, if its first digit is not 0
+       MOV  R2,@PAD_EXPONENT                         ; store it for the ROM
+       ANDI R4,>00FF                                 ; A0 = first digit of FAC
+       ANDI R8,>00FF                                 ; B0 = first digit of ARG
+* Place 6: only the carry is needed, its digits are too far to the right.
+       MOV  R7,R2                                    ; A3
+       MPY  R11,R2                                   ; R2,R3 = A3 times B3
+       DIV  R12,R2                                   ; R2 = carry to the next place
+* Place 5: the products A*B whose numbers add up to 5, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R7,R2                                    ; A3
+       MPY  R10,R2                                   ; R2,R3 = A3 times B2
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_1                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_1
+       MOV  R6,R0                                    ; A2
+       MPY  R11,R0                                   ; times B3
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_2                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_2
+       DIV  R12,R2                                   ; R2 = carry to the next place, R3 = this place
+* Place 4: the products A*B whose numbers add up to 4, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R7,R2                                    ; A3
+       MPY  R9,R2                                    ; R2,R3 = A3 times B1
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_3                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_3
+       MOV  R6,R0                                    ; A2
+       MPY  R10,R0                                   ; times B2
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_4                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_4
+       MOV  R5,R0                                    ; A1
+       MPY  R11,R0                                   ; times B3
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_5                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_5
+       DIV  R12,R2                                   ; R2 = carry to the next place, R3 = this place
+       MOV  R3,@PAD_ARG+8                            ; store place 4
+* Place 3: the products A*B whose numbers add up to 3, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R7,R2                                    ; A3
+       MPY  R8,R2                                    ; R2,R3 = A3 times B0
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_6                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_6
+       MOV  R6,R0                                    ; A2
+       MPY  R9,R0                                    ; times B1
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_7                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_7
+       MOV  R5,R0                                    ; A1
+       MPY  R10,R0                                   ; times B2
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_8                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_8
+       MOV  R4,R0                                    ; A0
+       MPY  R11,R0                                   ; times B3
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_9                      ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_9
+       DIV  R12,R2                                   ; R2 = carry to the next place, R3 = this place
+       MOV  R3,@PAD_ARG+6                            ; store place 3
+* Place 2: the products A*B whose numbers add up to 2, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R6,R2                                    ; A2
+       MPY  R8,R2                                    ; R2,R3 = A2 times B0
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_10                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_10
+       MOV  R5,R0                                    ; A1
+       MPY  R9,R0                                    ; times B1
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_11                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_11
+       MOV  R4,R0                                    ; A0
+       MPY  R10,R0                                   ; times B2
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_12                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_12
+       DIV  R12,R2                                   ; R2 = carry to the next place, R3 = this place
+       MOV  R3,@PAD_ARG+4                            ; store place 2
+* Place 1: the products A*B whose numbers add up to 1, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R5,R2                                    ; A1
+       MPY  R8,R2                                    ; R2,R3 = A1 times B0
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_13                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_13
+       MOV  R4,R0                                    ; A0
+       MPY  R9,R0                                    ; times B1
+       A    R0,R2                                    ; add the high word to the sum
+       A    R1,R3                                    ; add the low word
+       JNC  REALMATH_NO_CARRY_14                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_14
+       DIV  R12,R2                                   ; R2 = carry to the next place, R3 = this place
+       MOV  R3,@PAD_ARG+2                            ; store place 1
+* Place 0: the products A*B whose numbers add up to 0, plus the carry.
+       MOV  R2,R1                                    ; R1 = carry from the place to the right
+       MOV  R4,R2                                    ; A0
+       MPY  R8,R2                                    ; R2,R3 = A0 times B0
+       A    R1,R3                                    ; add the carry
+       JNC  REALMATH_NO_CARRY_15                     ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_NO_CARRY_15
+       MOV  R3,@PAD_ARG+0                            ; store place 0
+       LI   R5,PAD_ARG                               ; R5 = address of place 0
+       LI   R6,PAD_FAC+1                             ; R6 = where its first digit goes
+*
+* --- REALMATH_FINISH
+* Split the five places at R5 into digits and store them from R6 on, up to
+* FAC + 9 or 10. Then the console ROM makes the result from them.
+REALMATH_FINISH
+       LI   R4,100                                   ; R4 = 100
+REALMATH_SPLIT_PLACE
+       CLR  R0                                       ; R0,R1 = this place
+       MOV  *R5+,R1                                  ;
+       DIV  R4,R0                                    ; R0 = high digit, R1 = low digit
+       MOVB @PAD_GPL_WORKSPACE+1,*R6+                ; store the high digit
+       MOVB @PAD_GPL_WORKSPACE+3,*R6+                ; and the low one
+       CI   R6,PAD_FAC+10                            ; were these the last two?
+       JL   REALMATH_SPLIT_PLACE                     ; if not, do the next place
+       LI   R10,PROGREAD_SELECT_BANK_3               ; the ROM returns here: select bank 3
+       LI   R11,ARITH_CALL_63F4                      ; and from there to the end of ARITH_CALL
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       B    @CONSOLE_REAL_FINISH                     ; remove a leading 0, round, set exponent and sign
+*
+* --- REALMATH_DIVIDE
+* FAC = ARG divided by FAC. Called by MATHTOOL_DIVIDE in bank 3, through
+* ARITH_RUN_IN_BANK_2. Neither number is 0. Uses the console workspace.
+* First both numbers are multiplied by the same factor, so that place 0 of the
+* divisor is at least 5000: call its places V0 to V3 (R4 to R7), those of the
+* other number U0 to U3. Then each place of the result is Q(k) = T(k) / V0, with
+*   T(k+1) = rest * 10000 + U(k+1) - Q(k)*V1 - Q(k-1)*V2 - Q(k-2)*V3
+* If T gets negative, the last Q was too large: lower it by 1 and add
+* W = V0 * 10000 + V1 to T. In rare cases, for example if there is no rest, the
+* last T does not show that the last place is right. Then the console ROM does
+* the division instead; FAC and ARG are not changed until the end.
+* Work area GFXDATA_WORK_AREA, used by drawing calls only while they run:
+*   +0,+2 two zeros (places before Q0)   +4 to +12 Q0 to Q4 (first T0 at +4,+6)
+*   +14 to +18 U1 to U3   +20,+22 two zeros
+REALMATH_DIVIDE
+       LI   R3,REALMATH_DIVIDE_EXPONENT              ; R3 = where to go on
+       B    @REALMATH_JOIN_DIGITS                    ; R4 to R7 = places of FAC, R8 to R11 = those of ARG
+REALMATH_DIVIDE_EXPONENT
+       MOV  R8,R2                                    ; exponent of ARG
+       SRL  R2,8                                     ; as a number
+       MOV  R4,R3                                    ; exponent of FAC
+       SRL  R3,8                                     ; as a number
+       S    R3,R2                                    ; subtract them
+       AI   R2,64                                    ; exponent of the result, if its first digit is not 0
+       MOV  R2,@PAD_EXPONENT                         ; store it for the ROM
+       ANDI R4,>00FF                                 ; first digit of FAC
+       ANDI R8,>00FF                                 ; first digit of ARG
+       MOV  R4,R1                                    ; first digit of the divisor
+       INC  R1                                       ; + 1
+       CLR  R2                                       ; R2,R3 = 10000
+       MOV  R12,R3                                   ;
+       DIV  R1,R2                                    ; R2 = factor: 10000 / (first digit + 1)
+* Multiply R11 to R4 by the factor, the last place first.
+       LI   R12,PAD_GPL_WORKSPACE+22                 ; R12 = address of R11
+REALMATH_DIVIDE_NO_CARRY
+       CLR  R3                                       ; no carry yet
+REALMATH_DIVIDE_SCALE
+       MOV  *R12,R0                                  ; R0 = this place
+       MPY  R2,R0                                    ; R0,R1 = times the factor
+       A    R3,R1                                    ; add the carry
+       JNC  REALMATH_DIVIDE_SCALE_SUM                ; did that go over 65535?
+       INC  R0                                       ; if so, carry into the high word
+REALMATH_DIVIDE_SCALE_SUM
+       CI   R12,PAD_GPL_WORKSPACE+16                 ; is this R8, place 0 of ARG?
+       JEQ  REALMATH_DIVIDE_STORE_T0                 ; if so, keep the whole number
+       DIV  @REALMATH_TEN_THOUSAND,R0                ; R0 = carry, R1 = new value of this place
+       MOV  R1,*R12                                  ; store it
+       MOV  R0,R3                                    ; R3 = carry
+       DECT R12                                      ; the place to the left
+       CI   R12,PAD_GPL_WORKSPACE+6                  ; was that R4?
+       JNE  REALMATH_DIVIDE_SCALE                    ; if not, go on
+       LI   R12,10000                                ; each place goes from 0 to 9999
+       LI   R3,GFXDATA_WORK_AREA                     ; R3 = address of the work area
+       CLR  *R3+                                     ; two zeros before Q0
+       CLR  *R3+                                     ;
+       MOV  R3,R0                                    ; R0 = address of Q0
+       AI   R0,10                                    ; address of U1
+       MOV  R9,*R0+                                  ; store U1
+       MOV  R10,*R0+                                 ; U2
+       MOV  R11,*R0+                                 ; U3
+       CLR  *R0+                                     ; and two zeros after it
+       CLR  *R0                                      ;
+       MOV  R3,R10                                   ; R10 = where the next place of the result goes
+       MOV  R4,R8                                    ; V0
+       MPY  R12,R8                                   ; times 10000
+       A    R5,R9                                    ; + V1; R8,R9 = W. Never a carry in practice, but
+       JNC  REALMATH_DIVIDE_GET_T0                   ; it is possible
+       INC  R8                                       ; carry into the high word
+REALMATH_DIVIDE_GET_T0
+       MOV  *R10,R2                                  ; R2,R3 = T0
+       MOV  @2(R10),R3                               ;
+* One place of the result.
+REALMATH_DIVIDE_NEXT_PLACE
+       DIV  R4,R2                                    ; R2 = Q(k) = T(k) / V0, R3 = rest
+REALMATH_DIVIDE_LIMIT
+       C    R2,R12                                   ; is it below 10000?
+       JL   REALMATH_DIVIDE_STORE_PLACE              ; if so, it can be used
+       DEC  R2                                       ; if not, make it smaller
+       A    R4,R3                                    ; and the rest larger
+       JMP  REALMATH_DIVIDE_LIMIT                    ; test again
+REALMATH_DIVIDE_STORE_PLACE
+       MOV  R2,*R10+                                 ; store Q(k)
+       MOV  R3,R2                                    ; rest
+       MPY  R12,R2                                   ; R2,R3 = rest * 10000
+       A    @8(R10),R3                               ; + U(k+1)
+       JNC  REALMATH_DIVIDE_TIMES_V1                 ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_DIVIDE_TIMES_V1
+       MOV  @-2(R10),R0                              ; Q(k)
+       MPY  R5,R0                                    ; times V1
+       S    R1,R3                                    ; subtract the low word
+       JOC  REALMATH_DIVIDE_NO_BORROW_1              ; does the high word have to lend?
+       DEC  R2                                       ; if so, take 1 from it
+REALMATH_DIVIDE_NO_BORROW_1
+       S    R0,R2                                    ; subtract the high word
+       MOV  @-4(R10),R0                              ; Q(k-1)
+       MPY  R6,R0                                    ; times V2
+       S    R1,R3                                    ; subtract the low word
+       JOC  REALMATH_DIVIDE_NO_BORROW_2              ; does the high word have to lend?
+       DEC  R2                                       ; if so, take 1 from it
+REALMATH_DIVIDE_NO_BORROW_2
+       S    R0,R2                                    ; subtract the high word
+       MOV  @-6(R10),R0                              ; Q(k-2)
+       MPY  R7,R0                                    ; times V3
+       S    R1,R3                                    ; subtract the low word
+       JOC  REALMATH_DIVIDE_NO_BORROW_3              ; does the high word have to lend?
+       DEC  R2                                       ; if so, take 1 from it
+REALMATH_DIVIDE_NO_BORROW_3
+       S    R0,R2                                    ; subtract the high word
+       JLT  REALMATH_DIVIDE_LOWER                    ; if T is negative, Q(k) was too large
+REALMATH_DIVIDE_PLACE_DONE
+       CI   R10,GFXDATA_WORK_AREA+14                 ; do we have five places?
+       JNE  REALMATH_DIVIDE_NEXT_PLACE               ; if not, do the next one
+       MOV  R2,R2                                    ; is T surely large enough for what is not subtracted yet?
+       JNE  REALMATH_DIVIDE_STORE                    ; 65536 and more is
+       CI   R3,20000                                 ; so is 20000: that is at most 2 * 9999 * 9999 / 10000
+       JL   REALMATH_DIVIDE_IN_ROM                   ; if not, let the ROM do it
+REALMATH_DIVIDE_STORE
+       LI   R5,GFXDATA_WORK_AREA+4                   ; R5 = address of Q0
+       LI   R6,PAD_FAC                               ; R6 = where it goes; Q0 is one digit, at FAC + 1
+       B    @REALMATH_FINISH                         ; make digits and round
+REALMATH_DIVIDE_LOWER
+       DEC  @-2(R10)                                 ; lower Q(k) by 1
+       JLT  REALMATH_DIVIDE_BORROW                   ; if it was 0, borrow from the place before it
+REALMATH_DIVIDE_ADD_W
+       A    R9,R3                                    ; add W to T, low word
+       JNC  REALMATH_DIVIDE_ADD_HIGH                 ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+REALMATH_DIVIDE_ADD_HIGH
+       A    R8,R2                                    ; add the high word
+       JLT  REALMATH_DIVIDE_LOWER                    ; if T is still negative, once more
+       JMP  REALMATH_DIVIDE_PLACE_DONE               ; go on
+REALMATH_DIVIDE_BORROW
+       A    R12,@-2(R10)                             ; Q(k) = 9999
+       DEC  @-4(R10)                                 ; and Q(k-1) is 1 less
+       JLT  REALMATH_DIVIDE_IN_ROM                   ; if that was 0 too, let the ROM do it
+       A    R6,R3                                    ; then T is V2 larger as well
+       JNC  REALMATH_DIVIDE_ADD_W                    ; did that go over 65535?
+       INC  R2                                       ; if so, carry into the high word
+       JMP  REALMATH_DIVIDE_ADD_W                    ; go on
+REALMATH_DIVIDE_STORE_T0
+       MOV  R0,@GFXDATA_WORK_AREA+4                  ; store T0, high word
+       MOV  R1,@GFXDATA_WORK_AREA+6                  ; and low word
+       DECT R12                                      ; go on with R7, the divisor
+       JMP  REALMATH_DIVIDE_NO_CARRY                 ;
+REALMATH_DIVIDE_IN_ROM
+       LI   R11,MATHTOOL_DIVIDE_IN_ROM               ; go there
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       B    @PROGREAD_SELECT_BANK_3                  ; after selecting bank 3
+REALMATH_TEN_THOUSAND
+       DATA 10000                                    ; constant 10000

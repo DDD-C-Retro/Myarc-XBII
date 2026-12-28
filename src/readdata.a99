@@ -6,29 +6,40 @@
 *
 * Routines:
 *   READDATA_RESTORE_STATEMENT
+*   READDATA_SET_EMPTY_STRING
 *   READDATA_READ_STATEMENT
 *   READDATA_FIND_DATA_LINE
 *   READDATA_NEXT_DATA_LINE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- READDATA_RESTORE_STATEMENT
 * Used for: statement RESTORE
 READDATA_RESTORE_STATEMENT
-       CB   R8,@LINPUT_DATA_3040+1                   ;2CB8 compare byte R8 with LINPUT_DATA_3040+1 [>FD #]
+       CB   R8,@TOKENS_FILE_NUMBER_2                 ;2CB8 is the token # ?
        JNE  READDATA_RESTORE_STATEMENT_2CDC          ;2CBC if not equal (or not zero), go to READDATA_RESTORE_STATEMENT_2CDC
        BL   @FILEIO_READ_FILE_NUMBER                 ;2CBE call FILEIO_READ_FILE_NUMBER
        MOV  @PAD_FAC,R1                              ;2CC2 copy PAD_FAC to R1
        JEQ  READDATA_RESTORE_STATEMENT_GO_TO_FILE_ERROR ;2CC6 if equal (or zero), go to READDATA_RESTORE_STATEMENT_GO_TO_FILE_ERROR
+       MOV  R0,R0                                    ; is the file open?
+       JNE  READDATA_RESTORE_STATEMENT_NOT_OPEN      ; no: FILE ERROR. 2.12 went on with the file used last
        CLR  @PAD_FAC                                 ;2CC8 PAD_FAC = 0
        BL   @FILEIO_READ_REC_CLAUSE                  ;2CCC call FILEIO_READ_REC_CLAUSE
+* Forget items of a record that INPUT has not used yet
+       CB   @SYSDATA_PAB_OPCODE,@PRINT_DATA_24A4+1   ; was the last operation a read (2)?
+       JNE  READDATA_RESTORE_STATEMENT_GO            ; no
+       MOVB @FILEIO_DATA_2000,@SYSDATA_FILE_NUMBER+1 ; yes: start with a new record
+READDATA_RESTORE_STATEMENT_GO
        LI   R0,>0006                                 ;2CD0 R0 = >0006 (6)
        B    @FILEIO_FILE_ERROR_2146                  ;2CD4 go to FILEIO_FILE_ERROR_2146
+READDATA_RESTORE_STATEMENT_NOT_OPEN
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT            ; report FILE ERROR
 READDATA_RESTORE_STATEMENT_GO_TO_FILE_ERROR
        B    @FILEIO_FILE_ERROR                       ;2CD8 go to FILEIO_FILE_ERROR
 READDATA_RESTORE_STATEMENT_2CDC
-       CB   R8,@INPUT_DATA_3364+1                    ;2CDC compare byte R8 with INPUT_DATA_3364+1 [>C9]
+       CB   R8,@TOKENS_LINE_NUMBER_4                 ;2CDC is the token a line number ?
        JEQ  READDATA_RESTORE_STATEMENT_CALL_NEXT_WORD ;2CE0 if equal (or zero), go to READDATA_RESTORE_STATEMENT_CALL_NEXT_WORD
        BL   @VALUE_TEST_STATEMENT_END                ;2CE2 call VALUE_TEST_STATEMENT_END
        JEQ  READDATA_RESTORE_STATEMENT_GET_LINE_TABLE_START ;2CE6 if equal (or zero), go to READDATA_RESTORE_STATEMENT_GET_LINE_TABLE_START
@@ -43,9 +54,7 @@ READDATA_RESTORE_STATEMENT_LOOP
 READDATA_RESTORE_STATEMENT_CALL_NEXT_WORD
        BL   @PROGREAD_NEXT_WORD                      ;2CFC call PROGREAD_NEXT_WORD
        MOV  @PAD_LINE_PTR,@PAD_DATA_LINE             ;2D00 copy PAD_LINE_PTR to PAD_DATA_LINE
-       BL   @BANKCALL_INDEXED                        ;2D06 call BANKCALL_INDEXED
-       DATA >1705                                    ;2D0A inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;2D0C copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  READDATA_RESTORE_STATEMENT_LOOP          ;2D10 if equal (or zero), go to READDATA_RESTORE_STATEMENT_LOOP
        MOV  @PAD_DATA_LINE,@PAD_LINE_PTR             ;2D12 copy PAD_DATA_LINE to PAD_LINE_PTR
        JMP  READDATA_RESTORE_STATEMENT_CALL_FIND_DATA_LINE ;2D18 go to READDATA_RESTORE_STATEMENT_CALL_FIND_DATA_LINE
@@ -55,7 +64,19 @@ READDATA_RESTORE_STATEMENT_CALL_FIND_DATA_LINE
        BL   @READDATA_FIND_DATA_LINE                 ;2D1E call READDATA_FIND_DATA_LINE
        JNE  READDATA_RESTORE_STATEMENT_ERR_DATA_ERROR ;2D22 if not equal (or not zero), go to READDATA_RESTORE_STATEMENT_ERR_DATA_ERROR
 READDATA_RESTORE_STATEMENT_LOOP2
-       B    @PARSE_EXPRESSION_GET_CHAT               ;2D24 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;2D24 go to PARSE_EXPRESSION_CONTINUE
+*
+* --- READDATA_SET_EMPTY_STRING
+* Set FAC to an empty string.
+READDATA_SET_EMPTY_STRING
+       LI   R0,PAD_FAC                               ; R0 = address of FAC
+       MOV  @SYSDATA_CONST_001C,*R0+                 ; temporary string
+       MOV  @SYSDATA_TYPE_STRING,*R0+                ; type: string
+       CLR  *R0+                                     ; no text
+       CLR  *R0                                      ; length 0
+       CLR  @PAD_LENGTH                              ; length of the item 0
+       CLR  @PAD_STRING_PTR                          ; no text of the item
+       B    *R11                                     ; return
 *
 * --- READDATA_READ_STATEMENT
 * Used for: statement READ
@@ -87,13 +108,7 @@ READDATA_READ_STATEMENT_GET_VALUE_STACK
        MOV  @PAD_VALUE_STACK,R6                      ;2D68 copy PAD_VALUE_STACK to R6
        CB   @>0002(R6),@SYSDATA_TYPE_STRING          ;2D6C compare the byte at R6+2 with SYSDATA_TYPE_STRING [>65 'e']
        JNE  READDATA_READ_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;2D72 if not equal (or not zero), go to READDATA_READ_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
-       LI   R0,PAD_FAC                               ;2D74 R0 = address of PAD_FAC
-       MOV  @SYSDATA_CONST_001C,*R0+                 ;2D78 copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
-       MOV  @SYSDATA_TYPE_STRING,*R0+                ;2D7C copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
-       CLR  *R0+                                     ;2D80 the value at R0 (then step R0) = 0
-       CLR  *R0                                      ;2D82 the value at R0 = 0
-       CLR  @PAD_LENGTH                              ;2D84 PAD_LENGTH = 0
-       CLR  @PAD_STRING_PTR                          ;2D88 PAD_STRING_PTR = 0
+       BL   @READDATA_SET_EMPTY_STRING               ; FAC = empty string
        JMP  READDATA_READ_STATEMENT_CALL_ASSIGN      ;2D8C go to READDATA_READ_STATEMENT_CALL_ASSIGN
 READDATA_READ_STATEMENT_2D8E
        JMP  READDATA_READ_STATEMENT_SET_FAC          ;2D8E go to READDATA_READ_STATEMENT_SET_FAC
@@ -111,8 +126,7 @@ READDATA_READ_STATEMENT_GET_VALUE_STACK2
        MOV  R2,@PAD_FAC+6                            ;2DB4 copy R2 to PAD_FAC+6
        A    R2,@PAD_DATA_PTR                         ;2DB8 add R2 to PAD_DATA_PTR
        A    R2,R7                                    ;2DBC add R2 to R7
-       BL   @BANKCALL_INDEXED                        ;2DBE call BANKCALL_INDEXED
-       DATA >1023                                    ;2DC2 inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;2DBE copy R2 bytes from R0 to R1 with bank 0 selected
        BL   @CONVERT_TEXT_TO_NUMBER                  ;2DC4 call CONVERT_TEXT_TO_NUMBER
        C    R7,@PAD_FAC12                            ;2DC8 compare R7 with PAD_FAC12
        JEQ  READDATA_READ_STATEMENT_GET_FAC_ERROR    ;2DCC if equal (or zero), go to READDATA_READ_STATEMENT_GET_FAC_ERROR
@@ -132,8 +146,7 @@ READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE2
        MOV  R1,@PAD_FAC+6                            ;2DEC copy R1 to PAD_FAC+6
        MOV  R1,@PAD_LENGTH                           ;2DF0 copy R1 to PAD_LENGTH
        JEQ  READDATA_READ_STATEMENT_GET_TYPE_STRING  ;2DF4 if equal (or zero), go to READDATA_READ_STATEMENT_GET_TYPE_STRING
-       BL   @BANKCALL_INDEXED                        ;2DF6 call BANKCALL_INDEXED
-       DATA >120A                                    ;2DFA inline: call STRINGMEM_ALLOCATE in bank 2
+       BL   @STRINGMEM_ALLOCATE                      ; reserve string memory
        LI   R0,PAD_FAC                               ;2DFC R0 = address of PAD_FAC
        MOV  @SYSDATA_CONST_001C,*R0+                 ;2E00 copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
        MOV  @SYSDATA_TYPE_STRING,*R0+                ;2E04 copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
@@ -142,30 +155,22 @@ READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE2
        LI   R1,CARTVARS_ARGUMENTS                    ;2E10 R1 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_LENGTH,R2                           ;2E14 copy PAD_LENGTH to R2
        JEQ  READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE3 ;2E18 if equal (or zero), go to READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE3
-       BL   @BANKCALL_INDEXED                        ;2E1A call BANKCALL_INDEXED
-       DATA >1023                                    ;2E1E inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @BANKCOPY_COPY_BYTES_BANK_0              ;2E1A copy R2 bytes from R0 to R1 with bank 0 selected
        A    @PAD_LENGTH,@PAD_DATA_PTR                ;2E20 add PAD_LENGTH to PAD_DATA_PTR
        LI   R0,CARTVARS_ARGUMENTS                    ;2E26 R0 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_STRING_PTR,R1                       ;2E2A copy PAD_STRING_PTR to R1
        MOV  @PAD_LENGTH,R2                           ;2E2E copy PAD_LENGTH to R2
-       BL   @BANKCALL_INDEXED                        ;2E32 call BANKCALL_INDEXED
-       DATA >1223                                    ;2E36 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;2E32 copy R2 bytes from R0 to R1 with bank 2 selected
        JMP  READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE3 ;2E38 go to READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE3
 READDATA_READ_STATEMENT_GET_TYPE_STRING
-       LI   R0,PAD_FAC                               ;2E3A R0 = address of PAD_FAC
-       MOV  @SYSDATA_CONST_001C,*R0+                 ;2E3E copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
-       MOV  @SYSDATA_TYPE_STRING,*R0+                ;2E42 copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
-       CLR  *R0+                                     ;2E46 the value at R0 (then step R0) = 0
-       CLR  *R0                                      ;2E48 the value at R0 = 0
-       CLR  @PAD_LENGTH                              ;2E4A PAD_LENGTH = 0
-       CLR  @PAD_STRING_PTR                          ;2E4E PAD_STRING_PTR = 0
+       BL   @READDATA_SET_EMPTY_STRING               ; FAC = empty string
 READDATA_READ_STATEMENT_CALL_NEXT_DATA_BYTE3
        BL   @PROGREAD_NEXT_DATA_BYTE                 ;2E52 call PROGREAD_NEXT_DATA_BYTE
 READDATA_READ_STATEMENT_CALL_ASSIGN
        BL   @VARIABLE_ASSIGN                         ;2E56 call VARIABLE_ASSIGN
        MOVB @PAD_CHAT,R8                             ;2E5A copy byte PAD_CHAT to R8
        JEQ  READDATA_READ_STATEMENT_LOOP             ;2E5E if equal (or zero), go to READDATA_READ_STATEMENT_LOOP
-       CB   R8,@READDATA_DATA_2E6A+1                 ;2E60 compare byte R8 with READDATA_DATA_2E6A+1 [>82 ::]
+       CB   R8,@TOKENS_NEXT_STATEMENT_3              ;2E60 is the token :: ?
        JEQ  READDATA_READ_STATEMENT_LOOP             ;2E64 if equal (or zero), go to READDATA_READ_STATEMENT_LOOP
        BL   @VALUE_EXPECT_TOKEN                      ;2E66 call VALUE_EXPECT_TOKEN
 READDATA_DATA_2E6A
@@ -187,12 +192,10 @@ READDATA_FIND_DATA_LINE
        MOV  R0,@PAD_FAC+8                            ;2E8A copy R0 to PAD_FAC+8
 READDATA_FIND_DATA_LINE_LOOP
        INCT R0                                       ;2E8E add 2 to R0
-       BL   @BANKCALL_INDEXED                        ;2E90 call BANKCALL_INDEXED
-       DATA >1024                                    ;2E94 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;2E90 R1 = word at R0 in bank 0
        MOV  R1,R0                                    ;2E96 copy R1 to R0
        MOV  R1,@PAD_FAC_ERROR                        ;2E98 copy R1 to PAD_FAC_ERROR
-       BL   @BANKCALL_INDEXED                        ;2E9C call BANKCALL_INDEXED
-       DATA >1025                                    ;2EA0 inline: call BANKCOPY_READ_BYTE in bank 0
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;2E9C R1 = byte at R0 in bank 0
        CB   R1,@LINPUT_DATA_2FB4+1                   ;2EA2 compare byte R1 with LINPUT_DATA_2FB4+1 [>93]
        JEQ  READDATA_NEXT_DATA_LINE_SET_DATA_LINE    ;2EA6 if equal (or zero), go to READDATA_NEXT_DATA_LINE_SET_DATA_LINE
 *

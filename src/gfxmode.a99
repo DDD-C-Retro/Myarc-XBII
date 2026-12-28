@@ -1,36 +1,27 @@
 * ======================================================================
-* Module GFXMODE - CALL GRAPHICS and CALL MARGINS
+* Module GFXMODE - CALL GRAPHICS
 * Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >23EC
 *
-* Sets up the video chip for each graphics mode, and sets the text
-* margins.
+* Sets up the video chip for each graphics mode. Holds the ways back to
+* BASIC for all calls in bank 2, too, and the last part of CALL MARGINS;
+* the first part is in margins.a99.
 *
 * Routines:
 *   GFXMODE_SET_VIDEO_REGISTERS
 *   GFXMODE_CALL_GRAPHICS
-*   GFXMODE_CALL_MARGINS
+*   GFXMODE_LOAD_CHARACTERS
+*   GFXMODE_CALL_MARGINS_SET_LAST_ROW
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- GFXMODE_SET_VIDEO_REGISTERS
 GFXMODE_SET_VIDEO_REGISTERS
        BL   @SPRITE_SET_VIDEO_POINTERS               ;23EC call SPRITE_SET_VIDEO_POINTERS
-       LI   R0,>48F0                                 ;23F0 R0 = >48F0
-       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;23F4 copy byte PAD_XB_WORKSPACE+1 to the value at R15
-       MOVB R0,*R15                                  ;23F8 copy byte R0 to the value at R15
-       LI   R1,GFXDATA_VAR_20DC                      ;23FA R1 = address of GFXDATA_VAR_20DC
-       LI   R2,>0310                                 ;23FE R2 = >0310 (784)
-GFXMODE_SET_VIDEO_REGISTERS_LOOP
-       MOVB *R1+,*R13                                ;2402 copy the byte at R1 (then step R1) to the value at R13
-       DEC  R2                                       ;2404 subtract 1 from R2
-       JNE  GFXMODE_SET_VIDEO_REGISTERS_LOOP         ;2406 if not equal (or not zero), go to GFXMODE_SET_VIDEO_REGISTERS_LOOP
-       LI   R2,>0300                                 ;2408 R2 = >0300 (768)
-       LI   R1,GFXDATA_VAR_20EC                      ;240C R1 = address of GFXDATA_VAR_20EC
-GFXMODE_SET_VIDEO_REGISTERS_LOOP2
-       MOVB *R1+,*R13                                ;2410 copy the byte at R1 (then step R1) to the value at R13
-       DEC  R2                                       ;2412 subtract 1 from R2
-       JNE  GFXMODE_SET_VIDEO_REGISTERS_LOOP2        ;2414 if not equal (or not zero), go to GFXMODE_SET_VIDEO_REGISTERS_LOOP2
+       LI   R5,>08F0                                 ; address of the shapes from character 30 on
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
+       BL   @GFXMODE_LOAD_CHARACTERS                 ; copy the character shapes to the video chip
        MOV  @GFXDATA_FREE_VIDEO_MEMORY(R12),@CARTVARS_FREE_VIDEO_MEMORY ;2416 copy entry R12 of GFXDATA_FREE_VIDEO_MEMORY to CARTVARS_FREE_VIDEO_MEMORY
        B    @BANKRETURN_TO_BANK_3                    ;241C go to BANKRETURN_TO_BANK_3
 GFXMODE_SET_VIDEO_REGISTERS_CALL_SET_VIDEO_POINTERS
@@ -47,10 +38,8 @@ GFXMODE_SET_VIDEO_REGISTERS_CALL_SET_VIDEO_POINTERS2
        MOV  @GFXDATA_VDP_REGISTER_LISTS(R12),R7      ;243E copy entry R12 of GFXDATA_VDP_REGISTER_LISTS to R7
        AI   R7,>0008                                 ;2442 add >0008 (8) to R7
        MOVB *R7,@PAD_VDP_REGISTER1                   ;2446 copy the byte at R7 to PAD_VDP_REGISTER1
-       MOV  @GFXDATA_SCREEN_SIZE(R12),R3             ;244A copy entry R12 of GFXDATA_SCREEN_SIZE to R3
-       MOVB @PAD_XB_WORKSPACE+7,*R15                 ;244E copy byte PAD_XB_WORKSPACE+7 to the value at R15
-       ORI  R3,>4000                                 ;2452 turn on bits >4000 in R3
-       MOVB R3,*R15                                  ;2456 copy byte R3 to the value at R15
+       MOV  @GFXDATA_SCREEN_SIZE(R12),R5             ; R5 = address behind the screen
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
        JMP  GFXMODE_CALL_GRAPHICS_24B2               ;2458 go to GFXMODE_CALL_GRAPHICS_24B2
 GFXMODE_SET_VIDEO_REGISTERS_LOOP3
        B    @GFXMODE_CALL_MARGINS_ERR_BAD_VALUE      ;245A go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
@@ -81,73 +70,32 @@ GFXMODE_CALL_GRAPHICS_LOOP
        CI   R12,>0004                                ;2496 compare R12 with >0004 (4)
        JEQ  GFXMODE_CALL_GRAPHICS_2570               ;249A if equal (or zero), go to GFXMODE_CALL_GRAPHICS_2570
        MOV  @GFXDATA_SCREEN_SIZE(R12),R2             ;249C copy entry R12 of GFXDATA_SCREEN_SIZE to R2
-       MOVB R8,*R15                                  ;24A0 copy byte R8 to the value at R15
-       LI   R5,>4000                                 ;24A2 R5 = >4000
-       MOVB R5,*R15                                  ;24A6 copy byte R5 to the value at R15
-       LI   R1,>2020                                 ;24A8 R1 = >2020
-GFXMODE_CALL_GRAPHICS_LOOP2
-       MOVB R1,*R13                                  ;24AC copy byte R1 to the value at R13
-       DEC  R2                                       ;24AE subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP2              ;24B0 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP2
+       CLR  R5                                       ; video address 0, the screen
+       LI   R1,>2020                                 ; a blank
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY             ; clear the screen, R2 bytes
 GFXMODE_CALL_GRAPHICS_24B2
        CLR  R2                                       ;24B2 R2 = 0
        MOVB R2,@PAD_MOTION_COUNT                     ;24B4 copy byte R2 to PAD_MOTION_COUNT
        CI   R12,>0002                                ;24B8 compare R12 with >0002 (2)
        JEQ  GFXMODE_CALL_GRAPHICS_2504               ;24BC if equal (or zero), go to GFXMODE_CALL_GRAPHICS_2504
-       LI   R2,>0020                                 ;24BE R2 = >0020 (32)
-GFXMODE_CALL_GRAPHICS_LOOP3
-       MOVB @GFXDATA_VAR_2000,*R13                   ;24C2 copy byte GFXDATA_VAR_2000 to the value at R13
-       LI   R3,>0003                                 ;24C6 R3 = >0003 (3)
-GFXMODE_CALL_GRAPHICS_LOOP4
-       MOVB R2,*R13                                  ;24CA copy byte R2 to the value at R13
-       DEC  R3                                       ;24CC subtract 1 from R3
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP4              ;24CE if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP4
-       DEC  R2                                       ;24D0 subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP3              ;24D2 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP3
-       MOVB R2,@PAD_MOTION_COUNT                     ;24D4 copy byte R2 to PAD_MOTION_COUNT
-       LI   R1,CARTVARS_USER_INTERRUPT+2             ;24D8 R1 = address of CARTVARS_USER_INTERRUPT+2
-       LI   R2,>0040                                 ;24DC R2 = >0040 (64)
-GFXMODE_CALL_GRAPHICS_LOOP5
-       MOV  R3,*R1+                                  ;24E0 copy R3 to the value at R1 (then step R1)
-       DEC  R2                                       ;24E2 subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP5              ;24E4 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP5
+       BL   @SPRITE_CLEAR_ALL                        ; no sprites and no motion; R2 = 0
        CI   R12,>0004                                ;24E6 compare R12 with >0004 (4)
        JNE  GFXMODE_CALL_GRAPHICS_24F6               ;24EA if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_24F6
-       MOVB R2,*R15                                  ;24EC copy byte R2 to the value at R15
-       LI   R2,>4000                                 ;24EE R2 = >4000
-       MOVB R2,*R15                                  ;24F2 copy byte R2 to the value at R15
+       CLR  R5                                       ; video address 0
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
        JMP  GFXMODE_CALL_GRAPHICS_2504               ;24F4 go to GFXMODE_CALL_GRAPHICS_2504
 GFXMODE_CALL_GRAPHICS_24F6
        LI   R2,>0020                                 ;24F6 R2 = >0020 (32)
        LI   R1,>1000                                 ;24FA R1 = >1000
-GFXMODE_CALL_GRAPHICS_LOOP6
-       MOVB R1,*R13                                  ;24FE copy byte R1 to the value at R13
-       DEC  R2                                       ;2500 subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP6              ;2502 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP6
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY_267A        ; write R1 R2 times
 GFXMODE_CALL_GRAPHICS_2504
        CLR  R1                                       ;2504 R1 = 0
        MOV  @GFXDATA_VAR_205C(R12),R2                ;2506 copy entry R12 of GFXDATA_VAR_205C to R2
-GFXMODE_CALL_GRAPHICS_LOOP7
-       MOVB R1,*R13                                  ;250A copy byte R1 to the value at R13
-       DEC  R2                                       ;250C subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP7              ;250E if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP7
-       LI   R3,GFXDATA_VAR_20DC                      ;2510 R3 = address of GFXDATA_VAR_20DC
-       LI   R2,>0310                                 ;2514 R2 = >0310 (784)
-GFXMODE_CALL_GRAPHICS_LOOP8
-       MOVB *R3+,*R13                                ;2518 copy the byte at R3 (then step R3) to the value at R13
-       DEC  R2                                       ;251A subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP8              ;251C if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP8
-       LI   R3,GFXDATA_VAR_20EC                      ;251E R3 = address of GFXDATA_VAR_20EC
-       LI   R2,>0300                                 ;2522 R2 = >0300 (768)
-GFXMODE_CALL_GRAPHICS_LOOP9
-       MOVB *R3+,*R13                                ;2526 copy the byte at R3 (then step R3) to the value at R13
-       DEC  R2                                       ;2528 subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP9              ;252A if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP9
-       LI   R3,>0100                                 ;252C R3 = >0100 (256)
-GFXMODE_CALL_GRAPHICS_LOOP10
-       MOVB R1,*R13                                  ;2530 copy byte R1 to the value at R13
-       DEC  R3                                       ;2532 subtract 1 from R3
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP10             ;2534 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP10
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY_267A        ; write R1 R2 times
+       BL   @GFXMODE_LOAD_CHARACTERS                 ; copy the character shapes to the video chip
+       CLR  R1                                       ; 0 for the rest
+       LI   R2,>0100                                 ; 256 bytes
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY_267A        ; write R1 R2 times
        MOVB *R7+,*R15                                ;2536 copy the byte at R7 (then step R7) to the value at R15
        MOV  @GFXDATA_STANDARD_SCREEN_COLOR,@GFXDATA_SCREEN_COLOR ;2538 copy GFXDATA_STANDARD_SCREEN_COLOR to GFXDATA_SCREEN_COLOR
        MOVB *R7,*R15                                 ;253E copy the byte at R7 to the value at R15
@@ -156,7 +104,12 @@ GFXMODE_CALL_GRAPHICS_LOOP10
        B    @GFXMODE_CALL_MARGINS_2634               ;2544 go to GFXMODE_CALL_MARGINS_2634
 GFXMODE_CALL_GRAPHICS_CALL_SILENCE
        MOV  @GFXDATA_COLUMNS_ON_SCREEN(R12),R5       ;2548 copy entry R12 of GFXDATA_COLUMNS_ON_SCREEN to R5
-       BL   @SOUND_SILENCE                           ;254C call SOUND_SILENCE
+       MOVB @SYSDATA_CONST_0001,@PAD_SOUND_TIMER     ; no sound list is playing [>00]
+       LI   R0,>9F00                                 ; turn off sound channel 1
+GFXMODE_SILENCE_LOOP
+       MOVB R0,@CONSOLE_SOUND                        ; send it to the sound chip
+       AI   R0,>2000                                 ; the next channel: >BF, >DF and >FF
+       JNC  GFXMODE_SILENCE_LOOP                     ; there is a carry after the fourth
        MOV  R5,@SYSDATA_SCREEN_WIDTH                 ;2550 copy R5 to SYSDATA_SCREEN_WIDTH
        MOV  @GFXDATA_STANDARD_MARGINS,@SYSDATA_MARGINS ;2554 copy GFXDATA_STANDARD_MARGINS to SYSDATA_MARGINS
        LI   R3,>0017                                 ;255A R3 = >0017 (23)
@@ -165,22 +118,18 @@ GFXMODE_CALL_GRAPHICS_CALL_SILENCE
        MOV  @GFXDATA_SPRITE_TABLE_ADDRESS(R12),@MOTION_VDP_ADDRESS ;2568 copy entry R12 of GFXDATA_SPRITE_TABLE_ADDRESS to MOTION_VDP_ADDRESS
        JMP  GFXMODE_CALL_MARGINS_SET_LAST_ROW        ;256E go to GFXMODE_CALL_MARGINS_SET_LAST_ROW
 GFXMODE_CALL_GRAPHICS_2570
-       BL   @BANKCALL_INDEXED                        ;2570 call BANKCALL_INDEXED
-       DATA >171C                                    ;2574 inline: call DIRCHANGE_CHANGE_DIRECTORY (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;2570 call the routine named next, keeping the bank
+       DATA DIRCHANGE_CHANGE_DIRECTORY               ;2574 inline: routine to call
        BL   @SPRITE_SET_VIDEO_POINTERS               ;2576 call SPRITE_SET_VIDEO_POINTERS
        CLR  R8                                       ;257A R8 = 0
-       LI   R5,>6000                                 ;257C R5 = >6000
-       MOVB @PAD_XB_WORKSPACE+11,*R15                ;2580 copy byte PAD_XB_WORKSPACE+11 to the value at R15
-       LI   R1,>1000                                 ;2584 R1 = >1000
-       MOVB R5,*R15                                  ;2588 copy byte R5 to the value at R15
+       LI   R5,>2000                                 ; address of the color table
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
+       LI   R1,>1000                                 ; black on transparent
        MOVB R1,@GFXDATA_DRAW_COLOR                   ;258A copy byte R1 to GFXDATA_DRAW_COLOR
        CLR  @GFXDATA_WORK_AREA+30                    ;258E GFXDATA_WORK_AREA+30 = 0
        CLR  @GFXDATA_WORK_AREA+32                    ;2592 GFXDATA_WORK_AREA+32 = 0
        LI   R2,>1800                                 ;2596 R2 = >1800
-GFXMODE_CALL_GRAPHICS_LOOP11
-       MOVB R1,*R13                                  ;259A copy byte R1 to the value at R13
-       DEC  R2                                       ;259C subtract 1 from R2
-       JNE  GFXMODE_CALL_GRAPHICS_LOOP11             ;259E if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP11
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY_267A        ; write R1 R2 times
        LI   R3,>0003                                 ;25A0 R3 = >0003 (3)
        CLR  R1                                       ;25A4 R1 = 0
 GFXMODE_CALL_GRAPHICS_LOOP12
@@ -191,42 +140,27 @@ GFXMODE_CALL_GRAPHICS_LOOP12
        JNE  GFXMODE_CALL_GRAPHICS_LOOP12             ;25B0 if not equal (or not zero), go to GFXMODE_CALL_GRAPHICS_LOOP12
        B    @GFXMODE_CALL_GRAPHICS_24B2              ;25B2 go to GFXMODE_CALL_GRAPHICS_24B2
 *
-* --- GFXMODE_CALL_MARGINS
-* Used for: CALL MARGINS
-GFXMODE_CALL_MARGINS
-       MOV  @SYSDATA_SCREEN_WIDTH,R4                 ;25B6 copy SYSDATA_SCREEN_WIDTH to R4
-       MOV  R4,R5                                    ;25BA copy R4 to R5
-       INCT R9                                       ;25BC add 2 to R9
-       MOV  *R9+,R0                                  ;25BE pop from the data stack to R0
-       MOV  *R9+,R1                                  ;25C0 pop from the data stack to R1
-       MOV  *R9+,R2                                  ;25C2 pop from the data stack to R2
-       MOV  *R9+,R3                                  ;25C4 pop from the data stack to R3
-       MOV  R1,R8                                    ;25C6 copy R1 to R8
-       S    R0,R8                                    ;25C8 subtract R0 from R8
-       JLT  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25CA if less, signed, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       JEQ  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25CC if equal (or zero), go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       DEC  R0                                       ;25CE subtract 1 from R0
-       C    R0,R4                                    ;25D0 compare R0 with R4
-       JHE  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25D2 if higher or same, unsigned, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       INC  R8                                       ;25D4 add 1 to R8
-       S    R1,R4                                    ;25D6 subtract R1 from R4
-       C    R4,R5                                    ;25D8 compare R4 with R5
-       JHE  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25DA if higher or same, unsigned, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       DEC  R2                                       ;25DC subtract 1 from R2
-       CI   R2,>0017                                 ;25DE compare R2 with >0017 (23)
-       JH   GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25E2 if higher, unsigned, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       DEC  R3                                       ;25E4 subtract 1 from R3
-       CI   R3,>0017                                 ;25E6 compare R3 with >0017 (23)
-       JH   GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25EA if higher, unsigned, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       MOV  R3,R6                                    ;25EC copy R3 to R6
-       S    R2,R6                                    ;25EE subtract R2 from R6
-       INC  R6                                       ;25F0 add 1 to R6
-       MPY  R8,R6                                    ;25F2 multiply R8 by R6
-       CI   R7,>0018                                 ;25F4 compare R7 with >0018 (24)
-       JLT  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;25F8 if less, signed, go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
-       MOVB @PAD_XB_WORKSPACE+1,R4                   ;25FA copy byte PAD_XB_WORKSPACE+1 to R4
-       MOV  R4,@SYSDATA_MARGINS                      ;25FE copy R4 to SYSDATA_MARGINS
-       MOVB @PAD_XB_WORKSPACE+5,R3                   ;2602 copy byte PAD_XB_WORKSPACE+5 to R3
+* --- GFXMODE_LOAD_CHARACTERS
+* Copy the character shapes twice: >310 bytes for characters 30 to 127, and
+* >300 bytes for 128 up. The video address must be set. R1, R2 and R3 change.
+GFXMODE_LOAD_CHARACTERS
+       MOV  R11,R3                                   ; save the return address
+       LI   R1,GFXDATA_VAR_20DC                      ; R1 = address of the shapes from the cursor on
+       LI   R2,5                                     ; R2 = number of words: 15 of the 16 rows of 2 characters
+       BL   @CHARCOLOR_WRITE_SHAPES                  ; write them to the video chip
+       MOVB *R1,*R13                                 ; the 16th row is the high byte of the last word: >10
+       BL   @GFXMODE_LOAD_CHARACTERS_FROM_BLANK      ; write the shapes from the blank on once,
+       MOV  R3,R11                                   ; and then once more; that returns to our caller
+GFXMODE_LOAD_CHARACTERS_FROM_BLANK
+       LI   R1,GFXDATA_VAR_20EC                      ; R1 = address of the shapes from the blank on
+       LI   R2,256                                   ; R2 = number of words: 768 rows, 96 characters
+       B    @CHARCOLOR_WRITE_SHAPES                  ; write them to the video chip and return
+*
+* --- GFXMODE_CALL_MARGINS_SET_LAST_ROW
+* Last part of CALL GRAPHICS and CALL MARGINS (margins.a99): work out the screen
+* addresses that depend on the last row, and put the cursor there.
+* R0 = left margin from 0, R3 = first and last row from 0, one in each byte, R5 = screen width.
+* The labels GFXMODE_CALL_MARGINS_... behind it are the ways back to BASIC from bank 2.
 GFXMODE_CALL_MARGINS_SET_LAST_ROW
        MOV  R3,@SYSDATA_LAST_ROW                     ;2606 copy R3 to SYSDATA_LAST_ROW
        ANDI R3,>00FF                                 ;260A keep only bits >00FF of R3

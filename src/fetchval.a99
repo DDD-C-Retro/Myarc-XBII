@@ -7,52 +7,35 @@
 * Routines:
 *   FETCHVAL_TO_FAC
 *
-* The number after each ; is the address in the original 2.12 program.
+* All of this was added after 2.12.
 * ======================================================================
 *
 * --- FETCHVAL_TO_FAC
-* Used for: call index >08
-* Called from 8 places
+* Called from 9 places
+* FAC = type bits, 0, address of the value. Call it with a plain BL.
+* For a string FAC becomes: address of the variable, type, address of the
+* text, length. R0, R1, R3, R12 and R13 change.
 FETCHVAL_TO_FAC
-       LI   R0,PAD_FAC                               ;6892 R0 = address of PAD_FAC
-       MOV  @PAD_FAC+4,R3                            ;6896 copy PAD_FAC+4 to R3
-       MOV  @PAD_FAC,R1                              ;689A copy PAD_FAC to R1
-       COC  @SYSDATA_CONST_1000,R1                   ;689E test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
-       JEQ  FETCHVAL_TO_FAC_GET_TYPE_INTEGER         ;68A2 if equal (or zero), go to FETCHVAL_TO_FAC_GET_TYPE_INTEGER
-       COC  @SYSDATA_CONST_2000,R1                   ;68A4 test that all bits of SYSDATA_CONST_2000 are on in R1 [>2000]
-       JEQ  FETCHVAL_TO_FAC_GET_FAC                  ;68A8 if equal (or zero), go to FETCHVAL_TO_FAC_GET_FAC
-       MOV  *R3+,*R0+                                ;68AA copy the value at R3 (then step R3) to the value at R0 (then step R0)
-       MOV  *R3+,*R0+                                ;68AC copy the value at R3 (then step R3) to the value at R0 (then step R0)
-       MOV  *R3+,*R0+                                ;68AE copy the value at R3 (then step R3) to the value at R0 (then step R0)
-       MOV  *R3,*R0                                  ;68B0 copy the value at R3 to the value at R0
-       JMP  MEMINIT_CLEAR_FREE_MEMORY_RETURN         ;68B2 go to MEMINIT_CLEAR_FREE_MEMORY_RETURN
-FETCHVAL_TO_FAC_GET_TYPE_INTEGER
-       MOV  *R3,*R0+                                 ;68B4 copy the value at R3 to the value at R0 (then step R0)
-       MOV  @SYSDATA_TYPE_INTEGER,*R0+               ;68B6 copy SYSDATA_TYPE_INTEGER to the value at R0 (then step R0) [>6400]
-       CLR  *R0+                                     ;68BA the value at R0 (then step R0) = 0
-       CLR  *R0                                      ;68BC the value at R0 = 0
-       JMP  MEMINIT_CLEAR_FREE_MEMORY_RETURN         ;68BE go to MEMINIT_CLEAR_FREE_MEMORY_RETURN
-FETCHVAL_TO_FAC_GET_FAC
-       MOV  @PAD_FAC+4,R4                            ;68C0 copy PAD_FAC+4 to R4
-       JEQ  FETCHVAL_TO_FAC_GET_TYPE_STRING          ;68C4 if equal (or zero), go to FETCHVAL_TO_FAC_GET_TYPE_STRING
-       C    @PAD_FAC+4,@PAD_FAC+6                    ;68C6 compare PAD_FAC+4 with PAD_FAC+6
-       JEQ  FETCHVAL_TO_FAC_SET_FAC_TYPE             ;68CC if equal (or zero), go to FETCHVAL_TO_FAC_SET_FAC_TYPE
-FETCHVAL_TO_FAC_GET_TYPE_STRING
-       MOV  R3,*R0+                                  ;68CE copy R3 to the value at R0 (then step R0)
-       MOV  @SYSDATA_TYPE_STRING,*R0+                ;68D0 copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
-       MOV  *R3,*R0                                  ;68D4 copy the value at R3 to the value at R0
-       MOV  *R3,R1                                   ;68D6 copy the value at R3 to R1
-       JEQ  FETCHVAL_TO_FAC_SET_FAC                  ;68D8 if equal (or zero), go to FETCHVAL_TO_FAC_SET_FAC
-       DECT R10                                      ;68DA make room on the return stack
-       MOV  R11,*R10                                 ;68DC save the return address
-       MOV  @PAD_FAC+4,R0                            ;68DE copy PAD_FAC+4 to R0
-       DECT R0                                       ;68E2 subtract 2 from R0
-       BL   @BANKCALL_INDEXED                        ;68E4 call BANKCALL_INDEXED
-       DATA >1224                                    ;68E8 inline: call BANKCOPY_READ_WORD in bank 2
-       MOV  *R10+,R11                                ;68EA restore the return address
-FETCHVAL_TO_FAC_SET_FAC
-       MOV  R1,@PAD_FAC+6                            ;68EC copy R1 to PAD_FAC+6
-       JMP  MEMINIT_CLEAR_FREE_MEMORY_RETURN         ;68F0 go to MEMINIT_CLEAR_FREE_MEMORY_RETURN
-FETCHVAL_TO_FAC_SET_FAC_TYPE
-       MOV  @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;68F2 copy SYSDATA_TYPE_STRING to PAD_FAC+2 [>6500]
-       JMP  MEMINIT_CLEAR_FREE_MEMORY_RETURN         ;68F8 go to MEMINIT_CLEAR_FREE_MEMORY_RETURN
+       MOV  @PAD_FAC,R1                              ; R1 = type bits
+       COC  @SYSDATA_CONST_2000,R1                   ; is it a string?
+       JNE  FETCHVAL_NUMBER                          ; if not, read a number
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       MOV  @PAD_FAC+4,R3                            ; R3 = address of the variable
+       JEQ  FETCHVAL_STRING                          ; 0 is not a whole array
+       C    R3,@PAD_FAC+6                            ; are both addresses the same?
+       JEQ  FETCHVAL_SET_TYPE                        ; if so, it is a whole array: only set the type
+FETCHVAL_STRING
+       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1, the variables
+       MOV  *R3,R1                                   ; R1 = address of the text
+       MOV  R3,@PAD_FAC                              ; word 0 = address of the variable
+       MOV  R1,@PAD_FAC+4                            ; word 2 = address of the text
+       JEQ  FETCHVAL_SET_LENGTH                      ; 0 means an empty string: the length is 0, too
+       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2, the strings
+       MOV  @-2(R1),R1                               ; R1 = length, it is stored in front of the text
+FETCHVAL_SET_LENGTH
+       MOV  R1,@PAD_FAC+6                            ; word 3 = length
+FETCHVAL_SET_TYPE
+       MOV  @SYSDATA_TYPE_STRING,@PAD_FAC+2          ; word 1 = type string
+       B    @BANKCOPY_RESTORE_BANK                   ; select the bank of the caller and return
+FETCHVAL_NUMBER
+       B    @PROGREAD_READ_VARIABLE_TO_FAC           ; read the number and return from there

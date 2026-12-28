@@ -9,20 +9,34 @@
 *   SOUND_POLL_INTERRUPTS
 *   SOUND_BEEP
 *   SOUND_HONK
-*   SOUND_SILENCE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- SOUND_POLL_INTERRUPTS
-* Used for: call index >0D
-* Called from 4 places
+* Called from 6 places
+* Call it with a plain BL. R12 and R13 change. Letting interrupts in means changing
+* the bank and the workspace, and nearly always none is waiting. So look first.
 SOUND_POLL_INTERRUPTS
+       CLR  R12                                      ; CRU address of the console I/O chip (TMS9901)
+       TB   2                                        ; is the interrupt of the video chip waiting? The bit is 0 then
+       JNE  SOUND_LET_INTERRUPTS_IN                  ; if so, let it in
+       TB   1                                        ; is an interrupt of a card waiting?
+       JEQ  SOUND_POLL_RETURN                        ; if not, there is nothing to do
+SOUND_LET_INTERRUPTS_IN
+       MOV  @SYSDATA_CURRENT_BANK,R13                ; R13 = bank of the caller
+       CLR  @SYSDATA_CURRENT_BANK                    ; bank 0 is the current bank while interrupts run
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
        LWPI PAD_GPL_WORKSPACE                        ;6712 use workspace PAD_GPL_WORKSPACE
        LIMI >0003                                    ;6716 let interrupts in
        LIMI >0000                                    ;671A and keep them out again
        LWPI PAD_XB_WORKSPACE                         ;671E use workspace PAD_XB_WORKSPACE
-       B    @BANKRETURN_TO_PREVIOUS_BANK             ;6722 go to BANKRETURN_TO_PREVIOUS_BANK
+       MOV  R13,@SYSDATA_CURRENT_BANK                ; the bank of the caller is current again
+       LDCR @CARD_BANK_BITS(R13),4                   ; select it
+SOUND_POLL_RETURN
+       B    *R11                                     ; return to the caller
 SOUND_DATA_6726
        DATA >06BF                                    ;6726 constant, bytes 6 and 191
 SOUND_DATA_6728
@@ -58,13 +72,3 @@ SOUND_START_LIST
        MOVB @SOUND_DATA_672E,@PAD_SOUND_TIMER        ;6758 copy byte SOUND_DATA_672E to PAD_SOUND_TIMER [>01]
        SOCB @SOUND_DATA_672E,@PAD_GPL_WORKSPACE+29   ;675E turn on bits of byte SOUND_DATA_672E in PAD_GPL_WORKSPACE+29 [>01]
        B    @BANKRETURN_TO_BANK_3                    ;6764 go to BANKRETURN_TO_BANK_3
-*
-* --- SOUND_SILENCE
-* Called from 1 place
-SOUND_SILENCE
-       MOVB @SYSDATA_CONST_0001,@PAD_SOUND_TIMER     ;6768 copy byte SYSDATA_CONST_0001 to PAD_SOUND_TIMER [>00]
-       MOVB @SOUND_DATA_672E+1,@CONSOLE_SOUND        ;676E send SOUND_DATA_672E+1 to the sound chip [>9F]
-       MOVB @SOUND_DATA_6726+1,@CONSOLE_SOUND        ;6774 send SOUND_DATA_6726+1 to the sound chip [>BF]
-       MOVB @SOUND_DATA_6728,@CONSOLE_SOUND          ;677A send SOUND_DATA_6728 to the sound chip [>DF]
-       MOVB @SOUND_DATA_6728+1,@CONSOLE_SOUND        ;6780 send SOUND_DATA_6728+1 to the sound chip [>FF]
-       B    *R11                                     ;6786 return to the caller

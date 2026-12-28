@@ -1,0 +1,50 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+  >430 SUB D(X(,))::X(2,2)=8::
+  SUBEND
+  >440 SUB N(X,Y)::PRINT "N";X
+  ;Y::SUBEND
+  >450 SUB T(X$)::PRINT "T ";X
+  $::SUBEND
+  >380 CALL ERR(E1,E2,E3,E4)::
+  PRINT E4;E1;::ON ERROR 380::
+  RETURN NEXT
+  >RUN
+   22.5
+   7
+  FOUR!
+   8
+   180  81  190  81  200  81
+   210  81  220  81  230  81
+   240  81  250  81  260  81
+   270  81  280  81  290  81 N
+   .3333333333  1
+   310  81 T OK
+   2  23  1 FOUR 3  33  9 NINE
+   340  24  350  24  360  81
+  * READY *
+  >_

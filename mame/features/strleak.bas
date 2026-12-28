@@ -1,0 +1,8 @@
+100 DIM S$(120)::A$=RPT$("A",30)::B$=RPT$("B",31)
+105 FOR I=1 TO 110::S$(I)=RPT$("S",200)::NEXT I
+110 FOR I=1 TO 150::T$=SEG$(A$&B$,5,40)::T$=RPT$(T$&"",2)::IF (A$&B$)=(B$&A$)THEN PRINT "?"
+120 P=POS(A$&B$,"AB"&"",1)::T$=CHR$(65)&STR$(I)::NEXT I
+130 PRINT P;T$;LEN(A$);LEN(B$)
+140 FOR I=1 TO 5::S$(110+I)=RPT$("X",200)::PRINT I;::NEXT I
+RUN
+#wait 6000

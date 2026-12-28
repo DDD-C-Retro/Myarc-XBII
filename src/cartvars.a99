@@ -7,8 +7,10 @@
 * disk was saved.
 *
 * Routines:
+*   CARTVARS_MESSAGE
+*   CARTVARS_FREE_SPACE
 *   CARTVARS_SAVED_R1
-*   CARTVARS_GRAPHICS_MODE
+*   CARTVARS_DRAW_MODE
 *   CARTVARS_IO_ERROR
 *   CARTVARS_MEMORY_LOW
 *   CARTVARS_MEMORY_HIGH
@@ -17,26 +19,37 @@
 *   CARTVARS_ARGUMENTS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
-CARTVARS_VAR_792C
+* --- CARTVARS_MESSAGE
+* An unpacked error message: a length byte and at most 26 characters. The line
+* buffer at >7D9C cannot be used for this, because scrolling needs it.
+CARTVARS_MESSAGE
+       BSS  28                                       ; the message being printed
+*
+* --- CARTVARS_FREE_SPACE
+* Unused bytes. New cartridge code can use them; the variables must stay at >792C.
+CARTVARS_FREE_SPACE
+       BSS  >792C-$                                  ; free space
+CARTVARS_TEXT_STRING_FREE
        DATA >0F53                                    ;792C value >0F53, bytes 15 and 83
 CARTVARS_VAR_792E
        TEXT 'TRING   FREE '                          ;792E text
        BYTE >0F                                      ;793B byte value 15
        TEXT 'PROGRAM  FREE '                         ;793C text
-CARTVARS_VAR_794A
+CARTVARS_TEXT_VARIABLE_FREE
        DATA >0F56                                    ;794A value >0F56, bytes 15 and 86
        TEXT 'ARIABLE FREE '                          ;794C text
        BYTE >00                                      ;7959 byte value 0
        DATA >0F0F                                    ;795A value >0F0F, bytes 15 and 15
 CARTVARS_GROM_ADDRESS
        DATA >0379                                    ;795C value 889
-CARTVARS_VAR_795E
+CARTVARS_FOUND_LINE_LOW
        DATA >0F0F                                    ;795E value >0F0F, bytes 15 and 15
-CARTVARS_VAR_7960
+CARTVARS_FOUND_LINE_HIGH
        DATA >F0B0                                    ;7960 value >F0B0, bytes 240 and 176
-CARTVARS_VAR_7962
+CARTVARS_ARGUMENT_COUNT
        DATA >F2F0                                    ;7962 value >F2F0, bytes 242 and 240
 CARTVARS_ARGUMENT_KINDS
        DATA >F0F0                                    ;7964 value >F0F0, bytes 240 and 240
@@ -74,23 +87,23 @@ CARTVARS_OLD_LINE_NUMBER
        DATA >0F0F                                    ;798A value >0F0F, bytes 15 and 15
 CARTVARS_OLD_LINE_ADDRESS
        DATA >0F0F                                    ;798C value >0F0F, bytes 15 and 15
-CARTVARS_VAR_798E
+CARTVARS_START_LINE_GIVEN
        DATA >0F0F                                    ;798E value >0F0F, bytes 15 and 15
-CARTVARS_VAR_7990
+CARTVARS_BUILTIN_NEXT_STEP
        DATA >F0F0                                    ;7990 value >F0F0, bytes 240 and 240
-CARTVARS_VAR_7992
+CARTVARS_BUILTIN_ROUTINE
        DATA >F070                                    ;7992 value >F070, bytes 240 and 112
-CARTVARS_VAR_7994
+CARTVARS_BUILTIN_DATA_STACK
        DATA >F0F0                                    ;7994 value >F0F0, bytes 240 and 240
-CARTVARS_VAR_7996
+CARTVARS_BUILTIN_RESULT_BYTES
        DATA >70F3                                    ;7996 value >70F3, bytes 112 and 243
-CARTVARS_VAR_7998
+CARTVARS_BUILTIN_REPEAT_STEP
        DATA >0F0F                                    ;7998 value >0F0F, bytes 15 and 15
-CARTVARS_VAR_799A
+CARTVARS_BUILTIN_ARGUMENT_BYTES
        DATA >0F0F                                    ;799A value >0F0F, bytes 15 and 15
-CARTVARS_VAR_799C
+CARTVARS_BUILTIN_HAS_RESULT
        DATA >0F0F                                    ;799C value >0F0F, bytes 15 and 15
-CARTVARS_VAR_799E
+CARTVARS_BUILTIN_ARGUMENTS
        DATA >0F0F                                    ;799E value >0F0F, bytes 15 and 15
        DATA >F0E0                                    ;79A0 value >F0E0, bytes 240 and 224
        DATA >F0E0                                    ;79A2 value >F0E0, bytes 240 and 224
@@ -126,12 +139,12 @@ CARTVARS_IMAGE_LENGTH
 CARTVARS_IMAGE_ADDRESS
        DATA >0F0F                                    ;79C8 value >0F0F, bytes 15 and 15
        DATA >0F0F                                    ;79CA value >0F0F, bytes 15 and 15
-CARTVARS_VAR_79CC
+CARTVARS_SAVE_BYTES_LEFT
        DATA >0F0F                                    ;79CC value >0F0F, bytes 15 and 15
        DATA >0F0F                                    ;79CE value >0F0F, bytes 15 and 15
 CARTVARS_VAR_79D0
        DATA >F0F0                                    ;79D0 value >F0F0, bytes 240 and 240
-CARTVARS_VAR_79D2
+CARTVARS_SAVE_ERROR
        DATA >F0F0                                    ;79D2 value >F0F0, bytes 240 and 240
 CARTVARS_VAR_79D4
        DATA >F0F0                                    ;79D4 value >F0F0, bytes 240 and 240
@@ -152,8 +165,8 @@ CARTVARS_SAVED_VALUE_STACK
 CARTVARS_ARGUMENTS_BASE
        DATA >FCF0                                    ;79E2 value >FCF0, bytes 252 and 240
 *
-* --- CARTVARS_GRAPHICS_MODE
-CARTVARS_GRAPHICS_MODE
+* --- CARTVARS_DRAW_MODE
+CARTVARS_DRAW_MODE
        DATA >F0D0                                    ;79E4 value >F0D0, bytes 240 and 208
 CARTVARS_WORD_COUNT
        DATA >0004                                    ;79E6 value 4
@@ -193,8 +206,20 @@ CARTVARS_IO_ERROR
        DATA >0000                                    ;7A1C value 0
 CARTVARS_FILE_ERROR_CODE
        DATA >0104                                    ;7A1E value 260
-CARTVARS_VAR_7A20
-       TEXT '                        '               ;7A20 text
+CARTVARS_UNUSED_7A20
+       TEXT '  '                                     ;7A20 not used
+CARTVARS_RUN_FIRST_LINE
+       TEXT '  '                                     ;7A22 place in the line table where RUN starts
+CARTVARS_UNUSED_7A24
+       TEXT '          '                             ;7A24 not used
+CARTVARS_ACCEPT_OPTIONS
+       TEXT '  '                                     ;7A2E options of ACCEPT and DISPLAY, one bit each
+CARTVARS_UNUSED_7A30
+       TEXT '    '                                   ;7A30 not used
+CARTVARS_ACCEPT_SIZE
+       TEXT '  '                                     ;7A34 number after SIZE
+CARTVARS_PRINT_PENDING
+       TEXT '  '                                     ;7A36 not 0: the print record is not complete yet
 CARTVARS_FREE_VIDEO_MEMORY
        DATA >1000                                    ;7A38 value >1000, bytes 16 and 0
 CARTVARS_TOKEN_OUTPUT_PTR
@@ -360,6 +385,6 @@ CARTVARS_INPUT_BUFFER
 * --- CARTVARS_ARGUMENTS
 CARTVARS_ARGUMENTS
        DATA >0014                                    ;7BF8 value 20
-       DATA >0420                                    ;---- value >0420, bytes 4 and 32
+       DATA >0420                                    ; ---- value >0420, bytes 4 and 32
        DATA >2024                                    ;7BFC value >2024, bytes 32 and 36
        DATA >0201                                    ;7BFE value 513

@@ -19,12 +19,11 @@
 *   MOVE_START_MACHINE_PROGRAM
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- MOVE_WORDS_UPWARD
 * Copy words in bank 0, lowest address first (call index >2A)
-* Used for: call index >2A
-* Called from 1 place
 MOVE_WORDS_UPWARD
        DECT R10                                      ;6788 make room on the return stack
        MOV  R11,*R10                                 ;678A save the return address
@@ -44,8 +43,6 @@ MOVE_WORDS_UPWARD_RETURN
 *
 * --- MOVE_WORDS_DOWNWARD
 * Copy words in bank 0, highest address first (call index >29)
-* Used for: call index >29
-* Called from 2 places
 MOVE_WORDS_DOWNWARD
        DECT R10                                      ;67AC make room on the return stack
        MOV  R11,*R10                                 ;67AE save the return address
@@ -71,7 +68,7 @@ MOVE_CONSTANT_TO_ARG
        JMP  MOVE_EIGHT_BYTES_FROM_ARGUMENT           ;67D6 go to MOVE_EIGHT_BYTES_FROM_ARGUMENT
 *
 * --- MOVE_CONSTANT_TO_FAC
-* Called from 8 places
+* Called from 7 places
 MOVE_CONSTANT_TO_FAC
        LI   R0,PAD_FAC                               ;67D8 R0 = address of PAD_FAC
 *
@@ -83,12 +80,12 @@ MOVE_EIGHT_BYTES_FROM_ARGUMENT
 *
 * --- MOVE_EIGHT_BYTES
 * Copy 8 bytes from R3 to R0
-* Called from 6 places
+* Called from 5 places
 MOVE_EIGHT_BYTES
        LI   R2,>0008                                 ;67DE R2 = >0008 (8)
 *
 * --- MOVE_COPY_LOOP
-* Called from 6 places
+* Called from 5 places
 MOVE_COPY_LOOP
        MOVB *R3+,*R0+                                ;67E2 copy the byte at R3 (then step R3) to the value at R0 (then step R0)
        DEC  R2                                       ;67E4 subtract 1 from R2
@@ -96,7 +93,6 @@ MOVE_COPY_LOOP
        B    *R11                                     ;67E8 return to the caller
 *
 * --- MOVE_VDP_READ_BANKED
-* Used for: call index >20
 * Called from 3 places
 MOVE_VDP_READ_BANKED
        DECT R10                                      ;67EA make room on the return stack
@@ -106,7 +102,6 @@ MOVE_VDP_READ_BANKED_RETURN
        B    @BANKRETURN_TO_PREVIOUS_BANK             ;67F2 go to BANKRETURN_TO_PREVIOUS_BANK
 *
 * --- MOVE_VDP_WRITE_BANKED
-* Used for: call index >1D
 * Called from 3 places
 MOVE_VDP_WRITE_BANKED
        DECT R10                                      ;67F6 make room on the return stack
@@ -116,7 +111,6 @@ MOVE_VDP_WRITE_BANKED
 *
 * --- MOVE_CALL_DEVICE_SUBPROGRAM
 * Call a subprogram in the ROM of a card (call index >0F)
-* Used for: call index >0F
 * Called from 1 place
 MOVE_CALL_DEVICE_SUBPROGRAM
        DECT R10                                      ;6800 make room on the return stack
@@ -129,7 +123,6 @@ MOVE_CALL_DEVICE_SUBPROGRAM
 *
 * --- MOVE_START_MACHINE_PROGRAM
 * Start a machine language program (call index >0E)
-* Used for: call index >0E
 * Called from 1 place
 MOVE_START_MACHINE_PROGRAM
        LWPI PAD_GPL_WORKSPACE                        ;6812 use workspace PAD_GPL_WORKSPACE

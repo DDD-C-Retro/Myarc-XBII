@@ -52,7 +52,9 @@ PAD_KEY_MODE             EQU  >8374  ; keyboard mode for the key scan
 PAD_KEY_VALUE            EQU  >8375  ; key found by the key scan
 PAD_EXPONENT             EQU  >8376  ; exponent for the math routines
 PAD_RANDOM_BYTE          EQU  >8378  ; random byte; +1 is a timer that counts screens
+PAD_INTERRUPT_COUNT      EQU  >8379  ; counts video interrupts, one for each screen drawn
 PAD_MOTION_COUNT         EQU  >837A  ; number of sprites that can be in motion
+PAD_VDP_STATUS_COPY      EQU  >837B  ; video chip status, saved by the console interrupt routine
 PAD_GPL_STATUS           EQU  >837C  ; GPL status byte
 PAD_DISPLAY_POSITION     EQU  >837E  ; DISPLAY AT: +0 column, +1 row
 PAD_SPEECH_WORKSPACE     EQU  >8380  ; workspace of the speech routines

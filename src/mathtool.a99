@@ -2,11 +2,13 @@
 * Module MATHTOOL - Helper routines of the math functions
 * Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >FB62
 *
-* Whole part, copies between FAC, ARG and the value stack, constants to FAC
-* and ARG.
+* Multiply and divide with the fast routines or the console ROM, whole part,
+* and copies between FAC, ARG and the value stack.
 *
 * Routines:
 *   MATHTOOL_INTEGER_PART
+*   MATHTOOL_MULTIPLY
+*   MATHTOOL_DIVIDE
 *   MATHTOOL_PUSH_FAC
 *   MATHTOOL_POP_TO_FAC
 *   MATHTOOL_COPY_8_BYTES
@@ -19,6 +21,7 @@
 *   MATHTOOL_SET_FAC_TO_ONE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- MATHTOOL_INTEGER_PART
@@ -86,6 +89,48 @@ MATHTOOL_INTEGER_PART_GET_CHAT
        MOV  *R10+,R11                                ;FBFA restore the return address
        B    *R11                                     ;FBFC return to the caller
 *
+* --- MATHTOOL_MULTIPLY
+* FAC = ARG times FAC, both real. Uses the console workspace; called through
+* SYSDATA_FLOAT_ROUTINES or ARITH_REAL_CALL. If both numbers have many digits,
+* the routine in bank 2 is faster, otherwise the console ROM is.
+MATHTOOL_MULTIPLY
+       MOV  @PAD_FAC+4,R1                            ; digits 4 and 5 of FAC
+       JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if both are 0, it is a short number
+       MOV  @PAD_ARG+4,R1                            ; digits 4 and 5 of ARG
+       JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if both are 0, it is a short number
+       MOV  @PAD_FAC+6,R1                            ; digits 6 and 7 of FAC
+       SOC  @PAD_ARG+6,R1                            ; and of ARG
+       JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if all are 0, use the ROM
+       MOV  @PAD_FAC,R1                              ; is FAC 0? Then its other words mean nothing
+       JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if so, use the ROM
+       MOV  @PAD_ARG,R1                              ; is ARG 0?
+       JEQ  MATHTOOL_MULTIPLY_IN_ROM                 ; if so, use the ROM
+       LI   R9,REALMATH_MULTIPLY                     ; R9 = address of the fast routine
+MATHTOOL_MULTIPLY_IN_BANK_2
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       B    @ARITH_RUN_IN_BANK_2                     ; go to the routine at R9; it returns to the caller
+MATHTOOL_MULTIPLY_IN_ROM
+       B    @CONSOLE_REAL_MULTIPLY                   ; multiply in the console ROM
+*
+* --- MATHTOOL_DIVIDE
+* FAC = ARG divided by FAC, both real. Uses the console workspace. The console
+* ROM is faster if the divisor has only one or two digits.
+MATHTOOL_DIVIDE
+       MOVB @PAD_FAC+3,R1                            ; third digit of the divisor
+       JNE  MATHTOOL_DIVIDE_TEST_ZERO                ; if it is not 0, this is a long number
+       MOV  @PAD_FAC+4,R1                            ; the next two digits
+       JEQ  MATHTOOL_DIVIDE_IN_ROM                   ; if they are 0 too, use the ROM
+MATHTOOL_DIVIDE_TEST_ZERO
+       MOV  @PAD_FAC,R1                              ; is the divisor 0?
+       JEQ  MATHTOOL_DIVIDE_IN_ROM                   ; if so, use the ROM
+       MOV  @PAD_ARG,R1                              ; is the other number 0?
+       JEQ  MATHTOOL_DIVIDE_IN_ROM                   ; if so, use the ROM
+       LI   R9,REALMATH_DIVIDE                       ; R9 = address of the fast routine
+       JMP  MATHTOOL_MULTIPLY_IN_BANK_2              ; go there
+MATHTOOL_DIVIDE_IN_ROM
+       LI   R11,ARITH_CALL_63F4                      ; the ROM returns to the end of ARITH_CALL
+       B    @CONSOLE_REAL_DIVIDE                     ; divide in the console ROM
+*
 * --- MATHTOOL_PUSH_FAC
 * Called from 18 places
 MATHTOOL_PUSH_FAC
@@ -103,7 +148,7 @@ MATHTOOL_POP_TO_FAC_LOOP
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;FC16 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
 *
 * --- MATHTOOL_COPY_8_BYTES
-* Called from 6 places
+* Called from 7 places
 MATHTOOL_COPY_8_BYTES
        MOV  *R1+,*R2+                                ;FC1C copy the value at R1 (then step R1) to the value at R2 (then step R2)
        MOV  *R1+,*R2+                                ;FC1E copy the value at R1 (then step R1) to the value at R2 (then step R2)
@@ -126,7 +171,7 @@ MATHTOOL_SWAP_FAC_WITH_STACK_LOOP
        B    *R11                                     ;FC3C return to the caller
 *
 * --- MATHTOOL_POP_TO_ARG
-* Called from 5 places
+* Called from 4 places
 MATHTOOL_POP_TO_ARG
        LI   R2,PAD_ARG                               ;FC3E R2 = address of PAD_ARG
        JMP  MATHTOOL_POP_TO_FAC_LOOP                 ;FC42 go to MATHTOOL_POP_TO_FAC_LOOP

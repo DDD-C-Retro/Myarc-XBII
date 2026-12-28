@@ -7,6 +7,7 @@
 *   NUMBERING_TOKENIZE_INPUT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- NUMBERING_NUM_COMMAND
@@ -21,9 +22,7 @@ NUMBERING_NUM_COMMAND_C890
 NUMBERING_NUM_COMMAND_LOOP
        MOV  @PAD_LINE_NUMBER,@PAD_FAC                ;C89A copy PAD_LINE_NUMBER to PAD_FAC
 NUMBERING_NUM_COMMAND_LOOP2
-       BL   @BANKCALL_INDEXED                        ;C8A0 call BANKCALL_INDEXED
-       DATA >1705                                    ;C8A4 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;C8A6 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  NUMBERING_NUM_COMMAND_C8DA               ;C8AA if equal (or zero), go to NUMBERING_NUM_COMMAND_C8DA
        BL   @EDITOR_SHOW_LINE                        ;C8AC call EDITOR_SHOW_LINE
        MOV  @PAD_LINE_NUMBER,@PAD_FAC                ;C8B0 copy PAD_LINE_NUMBER to PAD_FAC
@@ -57,8 +56,8 @@ NUMBERING_TOKENIZE_INPUT
        LI   R0,>7CF8                                 ;C8F2 R0 = address of the line buffer
        MOV  R0,@CARTVARS_TOKEN_OUTPUT_PTR            ;C8F6 copy R0 to CARTVARS_TOKEN_OUTPUT_PTR
        CLR  R3                                       ;C8FA R3 = 0
-       BL   @BANKCALL_INDEXED                        ;C8FC call BANKCALL_INDEXED
-       DATA >110B                                    ;C900 inline: call TOKENIZE_LINE in bank 1
+       BL   @BANKCALL_TO_BANK_1                      ;C8FC call the routine named next, in bank 1
+       DATA TOKENIZE_LINE                            ;C900 inline: routine to call
        MOV  *R10+,R11                                ;C902 restore the return address
        MOV  @CARTVARS_IO_ERROR,R1                    ;C904 copy CARTVARS_IO_ERROR to R1
        B    *R11                                     ;C908 return to the caller

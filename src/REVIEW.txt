@@ -1,0 +1,318 @@
+Values whose address/constant status is not proven. Check these before moving code.
+data word left numeric, could be an address      gfxdata.a99 at >2176 value >3010
+data word left numeric, could be an address      gfxdata.a99 at >21B8 value >3808
+data word left numeric, could be an address      gfxdata.a99 at >22A0 value >2810
+data word left numeric, could be an address      gfxdata.a99 at >22AE value >2810
+data word left numeric, could be an address      gfxdata.a99 at >22B6 value >2810
+data word left numeric, could be an address      gfxdata.a99 at >22D4 value >3808
+data word left numeric, could be an address      gfxdata.a99 at >22F6 value >3008
+data word left numeric, could be an address      gfxdata.a99 at >2388 value >3804
+data word left numeric, could be an address      gfxdata.a99 at >23B8 value >241C
+data word left numeric, could be an address      sprite.a99 at >27D8 value >2A18
+data word left numeric, could be an address      draw.a99 at >2FCA value >20D6
+data word left numeric, could be an address      speech.a99 at >3202 value >2C12
+data word left numeric, could be an address      speech.a99 at >320A value >2D0C
+data word left numeric, could be an address      speech.a99 at >3212 value >3B1E
+data word left numeric, could be an address      using.a99 at >2916 value >2D06
+data word left numeric, could be an address      using.a99 at >2948 value >2E08
+data word left numeric, could be an address      using.a99 at >2950 value >2E0A
+data word left numeric, could be an address      using.a99 at >295E value >2B0E
+data word left numeric, could be an address      sysdata.a99 at >603A value >A004
+data word left numeric, could be an address      sysdata.a99 at >6048 value >B0F0
+data word left numeric, could be an address      sysdata.a99 at >604E value >D0F8
+data word left numeric, could be an address      sysdata.a99 at >605A value >C0E4
+data word left numeric, could be an address      lowmem.a99 at >6BB0 value >24F4
+data word left numeric, could be an address      asmrun.a99 at >7504 value >24F4
+data word left numeric, could be an address      inttext.a99 at >78C4 value >2710
+data word left numeric, could be an address      cartvars.a99 at >7962 value >F2F0
+data word left numeric, could be an address      cartvars.a99 at >7970 value >B0F0
+data word left numeric, could be an address      cartvars.a99 at >7972 value >F0F8
+data word left numeric, could be an address      cartvars.a99 at >7984 value >F0D0
+data word left numeric, could be an address      cartvars.a99 at >79A0 value >F0E0
+data word left numeric, could be an address      cartvars.a99 at >79A2 value >F0E0
+data word left numeric, could be an address      cartvars.a99 at >79C0 value >F0F8
+data word left numeric, could be an address      cartvars.a99 at >79C2 value >B070
+data word left numeric, could be an address      cartvars.a99 at >79C6 value >F8B0
+data word left numeric, could be an address      cartvars.a99 at >79E4 value >F0D0
+data word left numeric, could be an address      cartvars.a99 at >79F2 value >F4F0
+data word left numeric, could be an address      cartvars.a99 at >79F6 value >F0F2
+data word left numeric, could be an address      cartvars.a99 at >7B20 value >20C4
+data word left numeric, could be an address      mathdata.a99 at >FD4E value >621E
+data word left numeric, could be an address      loader.a99 at >7D7E value >F0BE
+immediate left numeric, could be an address      tokenize.a99 at >3888 value >7AF8
+immediate left numeric, could be an address      numformat.a99 at >3BD8 value >FFFC
+immediate left numeric, could be an address      numformat.a99 at >3BE0 value >FFFE
+immediate left numeric, could be an address      numformat.a99 at >3BF8 value >FFFA
+immediate left numeric, could be an address      numformat.a99 at >3BFE value >FFF6
+immediate left numeric, could be an address      numformat.a99 at >3CA4 value >FFFF
+immediate left numeric, could be an address      numformat.a99 at >3EA6 value >FFFB
+immediate left numeric, could be an address      gfxmode.a99 at >24A8 value >2020
+immediate left numeric, could be an address      gfxmode.a99 at >257C value >6000
+immediate left numeric, could be an address      gfxmode.a99 at >263E value >3700
+immediate left numeric, could be an address      charcolor.a99 at >2666 value >2020
+immediate left numeric, could be an address      charcolor.a99 at >268C value >2000
+immediate left numeric, could be an address      sprite.a99 at >28A8 value >7A5C
+immediate left numeric, could be an address      sprite.a99 at >29DC value >7A5C
+immediate left numeric, could be an address      fill.a99 at >2CD4 value >2000
+immediate left numeric, could be an address      fill.a99 at >2D60 value >FFF8
+immediate left numeric, could be an address      chario.a99 at >30E6 value >2000
+immediate left numeric, could be an address      chario.a99 at >31B2 value >FFF0
+immediate left numeric, could be an address      fileio.a99 at >2078 value >2200
+immediate left numeric, could be an address      fileio.a99 at >2156 value >2403
+immediate left numeric, could be an address      readdata.a99 at >2CE8 value >2103
+immediate left numeric, could be an address      linput.a99 at >301E value >B500
+immediate left numeric, could be an address      accept.a99 at >310E value >2000
+immediate left numeric, could be an address      arith.a99 at >637C value >FFEC
+immediate left numeric, could be an address      stringmem.a99 at >64C2 value >FFFA
+immediate left numeric, could be an address      stringmem.a99 at >6508 value >FFFC
+immediate left numeric, could be an address      stringmem.a99 at >6548 value >3650
+immediate left numeric, could be an address      meminit.a99 at >6842 value >3800
+immediate left numeric, could be an address      meminit.a99 at >6888 value >3650
+immediate left numeric, could be an address      file.a99 at >6A34 value >3600
+immediate left numeric, could be an address      file.a99 at >6A4A value >3800
+immediate left numeric, could be an address      file.a99 at >6A50 value >2200
+immediate left numeric, could be an address      file.a99 at >6AA8 value >3600
+immediate left numeric, could be an address      file.a99 at >6ACC value >3800
+immediate left numeric, could be an address      file.a99 at >6B36 value >3600
+immediate left numeric, could be an address      file.a99 at >6B6E value >3800
+immediate left numeric, could be an address      fileop.a99 at >6D34 value >FFF7
+immediate left numeric, could be an address      fileop.a99 at >6E18 value >2403
+immediate left numeric, could be an address      objload.a99 at >6FCA value >FFF7
+immediate left numeric, could be an address      objload.a99 at >7050 value >2403
+immediate left numeric, could be an address      objload.a99 at >70A0 value >3B00
+immediate left numeric, could be an address      objload.a99 at >718A value >FFF8
+immediate left numeric, could be an address      objload.a99 at >71E6 value >FFF9
+immediate left numeric, could be an address      objload.a99 at >71F2 value >3E00
+immediate left numeric, could be an address      objload.a99 at >7260 value >2403
+immediate left numeric, could be an address      device.a99 at >7310 value >FFF8
+immediate left numeric, could be an address      device.a99 at >736A value >2000
+immediate left numeric, could be an address      asmrun.a99 at >74D6 value >3A00
+immediate left numeric, could be an address      motion.a99 at >75D2 value >2000
+immediate left numeric, could be an address      startup.a99 at >A136 value >6000
+immediate left numeric, could be an address      startup.a99 at >A222 value >3650
+immediate left numeric, could be an address      startup.a99 at >A34A value >3500
+immediate left numeric, could be an address      startup.a99 at >A400 value >A000
+immediate left numeric, could be an address      command.a99 at >A52E value >6100
+immediate left numeric, could be an address      command.a99 at >A534 value >7A00
+immediate left numeric, could be an address      command.a99 at >A682 value >3200
+immediate left numeric, could be an address      command.a99 at >A6E8 value >3300
+immediate left numeric, could be an address      resequence.a99 at >A712 value >2700
+immediate left numeric, could be an address      list.a99 at >A84C value >2700
+immediate left numeric, could be an address      list.a99 at >A91A value >3300
+immediate left numeric, could be an address      progfile.a99 at >AA7C value >3300
+immediate left numeric, could be an address      progfile.a99 at >AA82 value >3400
+immediate left numeric, could be an address      progfile.a99 at >AA88 value >3500
+immediate left numeric, could be an address      progfile.a99 at >AAC2 value >3400
+immediate left numeric, could be an address      progfile.a99 at >AB0C value >FFFA
+immediate left numeric, could be an address      progfile.a99 at >AB66 value >FFFC
+immediate left numeric, could be an address      progfile.a99 at >AD8C value >3200
+immediate left numeric, could be an address      progfile.a99 at >ADDA value >FFFD
+immediate left numeric, could be an address      progfile.a99 at >AE28 value >3400
+immediate left numeric, could be an address      progsave.a99 at >AEA2 value >3400
+immediate left numeric, could be an address      progsave.a99 at >AEAE value >2700
+immediate left numeric, could be an address      progsave.a99 at >AECC value >3300
+immediate left numeric, could be an address      run.a99 at >B31C value >3500
+immediate left numeric, could be an address      run.a99 at >B38E value >3650
+immediate left numeric, could be an address      run.a99 at >B422 value >3650
+immediate left numeric, could be an address      error.a99 at >B982 value >2403
+immediate left numeric, could be an address      lineinput.a99 at >BDDC value >2000
+immediate left numeric, could be an address      lineinput.a99 at >BDEC value >3000
+immediate left numeric, could be an address      lineinput.a99 at >BDF2 value >3A00
+immediate left numeric, could be an address      lineinput.a99 at >BE04 value >2E00
+immediate left numeric, could be an address      lineinput.a99 at >BE0A value >2B00
+immediate left numeric, could be an address      lineinput.a99 at >BE10 value >2D00
+immediate left numeric, could be an address      lineinput.a99 at >BE20 value >2000
+immediate left numeric, could be an address      lineinput.a99 at >BE26 value >6100
+immediate left numeric, could be an address      lineinput.a99 at >BE2C value >7B00
+immediate left numeric, could be an address      screentext.a99 at >C034 value >3800
+immediate left numeric, could be an address      screentext.a99 at >C188 value >FFFA
+immediate left numeric, could be an address      screentext.a99 at >C25E value >2000
+immediate left numeric, could be an address      editor.a99 at >C3EC value >2700
+immediate left numeric, could be an address      value.a99 at >C9E8 value >6000
+immediate left numeric, could be an address      value.a99 at >CA34 value >FFFC
+immediate left numeric, could be an address      value.a99 at >CA64 value >3650
+immediate left numeric, could be an address      value.a99 at >CAA0 value >3650
+immediate left numeric, could be an address      variable.a99 at >CD26 value >FFF0
+immediate left numeric, could be an address      variable.a99 at >CDBA value >FFFC
+immediate left numeric, could be an address      variable.a99 at >CE20 value >FFFC
+immediate left numeric, could be an address      variable.a99 at >CFA4 value >FFF8
+immediate left numeric, could be an address      variable.a99 at >CFCA value >FFF8
+immediate left numeric, could be an address      trace.a99 at >D004 value >3C00
+immediate left numeric, could be an address      trace.a99 at >D010 value >3E00
+immediate left numeric, could be an address      fornext.a99 at >D3F8 value >FFF8
+immediate left numeric, could be an address      fornext.a99 at >D406 value >FFF8
+immediate left numeric, could be an address      fornext.a99 at >D57E value >FFF8
+immediate left numeric, could be an address      fornext.a99 at >D5D6 value >FFF8
+immediate left numeric, could be an address      fornext.a99 at >D654 value >FFF8
+immediate left numeric, could be an address      branch.a99 at >D75E value >2600
+immediate left numeric, could be an address      operator.a99 at >DBD2 value >3FC0
+immediate left numeric, could be an address      operator.a99 at >DBDC value >3650
+immediate left numeric, could be an address      subprogram.a99 at >E2A4 value >6000
+immediate left numeric, could be an address      subprogram.a99 at >E2DC value >2503
+immediate left numeric, could be an address      syscall.a99 at >E882 value >FFFF
+immediate left numeric, could be an address      stringfn.a99 at >EB32 value >3000
+immediate left numeric, could be an address      stringfn.a99 at >EB38 value >3900
+immediate left numeric, could be an address      peekload.a99 at >EDE0 value >2006
+immediate left numeric, could be an address      random.a99 at >F20C value >7AB9
+immediate left numeric, could be an address      convert.a99 at >F4E0 value >2710
+immediate left numeric, could be an address      convert.a99 at >F574 value >2D00
+immediate left numeric, could be an address      loader.a99 at >7C44 value >3100
+immediate left numeric, could be an address      loader.a99 at >7C86 value >3800
+immediate symbolized on inference only           prescan.a99 at >28C0 value >7BF8
+immediate symbolized on inference only           prescan.a99 at >28CC value >7BF8
+immediate symbolized on inference only           prescan.a99 at >2BC8 value >7BF8
+immediate symbolized on inference only           prescan.a99 at >2BD8 value >7BF8
+immediate symbolized on inference only           listline.a99 at >3972 value >7BF9
+immediate symbolized on inference only           listline.a99 at >39C8 value >7BF8
+immediate symbolized on inference only           listline.a99 at >3B28 value >7A40
+immediate symbolized on inference only           numformat.a99 at >3F84 value >7A40
+immediate symbolized on inference only           gfxmode.a99 at >24D8 value >7A5C
+immediate symbolized on inference only           charcolor.a99 at >266A value >2634
+immediate symbolized on inference only           drawline.a99 at >2FE0 value >2FA0
+immediate symbolized on inference only           chario.a99 at >3048 value >3090
+immediate symbolized on inference only           chario.a99 at >3052 value >3098
+immediate symbolized on inference only           speech.a99 at >33F4 value >340C
+immediate symbolized on inference only           fileio.a99 at >2020 value >60EE
+immediate symbolized on inference only           fileio.a99 at >2032 value >7A40
+immediate symbolized on inference only           fileio.a99 at >21C0 value >60F7
+immediate symbolized on inference only           print.a99 at >2360 value >25BC
+immediate symbolized on inference only           print.a99 at >2376 value >25AE
+immediate symbolized on inference only           print.a99 at >2386 value >25AA
+immediate symbolized on inference only           print.a99 at >2390 value >257A
+immediate symbolized on inference only           print.a99 at >250C value >2020
+immediate symbolized on inference only           output.a99 at >2BEE value >2020
+immediate symbolized on inference only           readdata.a99 at >2DA4 value >7BF8
+immediate symbolized on inference only           readdata.a99 at >2E10 value >7BF8
+immediate symbolized on inference only           readdata.a99 at >2E26 value >7BF8
+immediate symbolized on inference only           readdata.a99 at >2E70 value >2E82
+immediate symbolized on inference only           linput.a99 at >302A value >60C9
+immediate symbolized on inference only           input.a99 at >3554 value >7BF8
+immediate symbolized on inference only           arith.a99 at >63EC value >63F4
+immediate symbolized on inference only           romtext.a99 at >65D4 value >7BF8
+immediate symbolized on inference only           meminit.a99 at >683E value >3602
+immediate symbolized on inference only           file.a99 at >6ADE value >60E0
+immediate symbolized on inference only           file.a99 at >6AFC value >60E0
+immediate symbolized on inference only           file.a99 at >6B2C value >60E0
+immediate symbolized on inference only           file.a99 at >6B44 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6CD2 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6D20 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6D56 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6D6E value >60E0
+immediate symbolized on inference only           fileop.a99 at >6DC6 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6E08 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6E42 value >2020
+immediate symbolized on inference only           fileop.a99 at >6E60 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6E8A value >60E0
+immediate symbolized on inference only           fileop.a99 at >6EB6 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6EF4 value >60E0
+immediate symbolized on inference only           fileop.a99 at >6F5A value >60F4
+immediate symbolized on inference only           device.a99 at >72DA value >60E0
+immediate symbolized on inference only           device.a99 at >7412 value >6954
+immediate symbolized on inference only           motion.a99 at >7596 value >7A5C
+immediate symbolized on inference only           asmlink.a99 at >77A6 value >7BF8
+immediate symbolized on inference only           asmlink.a99 at >77B6 value >7BF8
+immediate symbolized on inference only           asmlink.a99 at >7802 value >7BF8
+immediate symbolized on inference only           asmlink.a99 at >781A value >7BF8
+immediate symbolized on inference only           inttext.a99 at >7886 value >7A41
+immediate symbolized on inference only           startup.a99 at >A00E value >603E
+immediate symbolized on inference only           startup.a99 at >A012 value >607E
+immediate symbolized on inference only           startup.a99 at >A056 value >603E
+immediate symbolized on inference only           startup.a99 at >A05A value >607E
+immediate symbolized on inference only           startup.a99 at >A07C value >607E
+immediate symbolized on inference only           startup.a99 at >A080 value >603E
+immediate symbolized on inference only           startup.a99 at >A092 value >60C6
+immediate symbolized on inference only           startup.a99 at >A2BC value >792C
+immediate symbolized on inference only           startup.a99 at >A2D8 value >7A40
+immediate symbolized on inference only           startup.a99 at >A2E4 value >794A
+immediate symbolized on inference only           startup.a99 at >A304 value >7A40
+immediate symbolized on inference only           startup.a99 at >A310 value >793B
+immediate symbolized on inference only           startup.a99 at >A338 value >7A40
+immediate symbolized on inference only           startup.a99 at >A3D4 value >7A40
+immediate symbolized on inference only           command.a99 at >A64E value >60CC
+immediate symbolized on inference only           command.a99 at >A658 value >60F7
+immediate symbolized on inference only           command.a99 at >A68C value >60F7
+immediate symbolized on inference only           list.a99 at >A89A value >60F7
+immediate symbolized on inference only           list.a99 at >A96C value >7BF8
+immediate symbolized on inference only           list.a99 at >AA18 value >7BF9
+immediate symbolized on inference only           progfile.a99 at >AA3E value >60CC
+immediate symbolized on inference only           progfile.a99 at >AA6E value >60CC
+immediate symbolized on inference only           progfile.a99 at >AADC value >79C2
+immediate symbolized on inference only           progfile.a99 at >AB2A value >60F7
+immediate symbolized on inference only           progfile.a99 at >AB40 value >79C2
+immediate symbolized on inference only           progfile.a99 at >AC56 value >79C2
+immediate symbolized on inference only           progfile.a99 at >AD1C value >60E0
+immediate symbolized on inference only           progfile.a99 at >AD26 value >611E
+immediate symbolized on inference only           progfile.a99 at >AD2C value >79C2
+immediate symbolized on inference only           progsave.a99 at >AFEA value >79B4
+immediate symbolized on inference only           progsave.a99 at >B02A value >79B4
+immediate symbolized on inference only           progsave.a99 at >B044 value >79B4
+immediate symbolized on inference only           progsave.a99 at >B15E value >7BF8
+immediate symbolized on inference only           progsave.a99 at >B182 value >7BF8
+immediate symbolized on inference only           progsave.a99 at >B22E value >7BF8
+immediate symbolized on inference only           run.a99 at >B2AA value >60F7
+immediate symbolized on inference only           run.a99 at >B386 value >607E
+immediate symbolized on inference only           run.a99 at >B38A value >603E
+immediate symbolized on inference only           run.a99 at >B41A value >607E
+immediate symbolized on inference only           run.a99 at >B41E value >603E
+immediate symbolized on inference only           run.a99 at >B43A value >60F7
+immediate symbolized on inference only           error.a99 at >B99A value >7A40
+immediate symbolized on inference only           error.a99 at >B9B4 value >7A40
+immediate symbolized on inference only           error.a99 at >B9F0 value >7A40
+immediate symbolized on inference only           error.a99 at >BA4A value >607E
+immediate symbolized on inference only           error.a99 at >BA4E value >603E
+immediate symbolized on inference only           error.a99 at >BA98 value >603E
+immediate symbolized on inference only           error.a99 at >BA9C value >607E
+immediate symbolized on inference only           lineinput.a99 at >BC96 value >7AF7
+immediate symbolized on inference only           lineinput.a99 at >BD14 value >2020
+immediate symbolized on inference only           screentext.a99 at >C20C value >7AF8
+immediate symbolized on inference only           editor.a99 at >C394 value >7BF8
+immediate symbolized on inference only           editor.a99 at >C3B0 value >797C
+immediate symbolized on inference only           editor.a99 at >C3B6 value >798C
+immediate symbolized on inference only           editor.a99 at >C464 value >60C6
+immediate symbolized on inference only           editor.a99 at >C480 value >7A40
+immediate symbolized on inference only           trace.a99 at >CFF6 value >7BF9
+immediate symbolized on inference only           trace.a99 at >CFFA value >7A40
+immediate symbolized on inference only           trace.a99 at >D01E value >7BF8
+immediate symbolized on inference only           trace.a99 at >D098 value >7A40
+immediate symbolized on inference only           trace.a99 at >D0B4 value >603E
+immediate symbolized on inference only           trace.a99 at >D0B8 value >607E
+immediate symbolized on inference only           parse.a99 at >D1C6 value >6002
+immediate symbolized on inference only           parse.a99 at >D364 value >607E
+immediate symbolized on inference only           parse.a99 at >D368 value >603E
+immediate symbolized on inference only           operator.a99 at >DCFA value >7BF8
+immediate symbolized on inference only           operator.a99 at >DD0C value >7BF8
+immediate symbolized on inference only           operator.a99 at >DD42 value >7BF8
+immediate symbolized on inference only           subprogram.a99 at >E1B0 value >799E
+immediate symbolized on inference only           subprogram.a99 at >E4B8 value >796C
+immediate symbolized on inference only           subprogram.a99 at >E4C6 value >7964
+immediate symbolized on inference only           stringfn.a99 at >EA86 value >7BF8
+immediate symbolized on inference only           stringfn.a99 at >EAA0 value >7BF8
+immediate symbolized on inference only           stringfn.a99 at >EB1C value >7BF8
+immediate symbolized on inference only           peekload.a99 at >EDBA value >60F7
+immediate symbolized on inference only           linkload.a99 at >F002 value >2020
+immediate symbolized on inference only           random.a99 at >F238 value >7AE4
+immediate symbolized on inference only           random.a99 at >F2B4 value >7AEC
+immediate symbolized on inference only           random.a99 at >F34A value >7AE4
+immediate symbolized on inference only           random.a99 at >F3F2 value >7AE4
+immediate symbolized on inference only           random.a99 at >F410 value >7AEC
+immediate symbolized on inference only           mathfn.a99 at >F7BE value >7A48
+immediate symbolized on inference only           mathfn.a99 at >F7D4 value >7A48
+immediate symbolized on inference only           inputitem.a99 at >FE42 value >2C22
+immediate symbolized on inference only           inputitem.a99 at >FECC value >7BF8
+immediate symbolized on inference only           inputitem.a99 at >FEEA value >7BF8
+low-memory operand, bank not proven              objload.a99 at >6FD2 value >2020
+low-memory operand, bank not proven              objload.a99 at >6FDC value >2002
+low-memory operand, bank not proven              objload.a99 at >7026 value >2020
+low-memory operand, bank not proven              objload.a99 at >707A value >2002
+low-memory operand, bank not proven              objload.a99 at >7082 value >2004
+low-memory operand, bank not proven              objload.a99 at >7088 value >2002
+low-memory operand, bank not proven              objload.a99 at >708C value >2002
+low-memory operand, bank not proven              objload.a99 at >7186 value >2004
+low-memory operand, bank not proven              objload.a99 at >7190 value >2002
+low-memory operand, bank not proven              objload.a99 at >7196 value >2004
+low-memory operand, bank not proven              objload.a99 at >722E value >202C
+low-memory operand, bank not proven              objload.a99 at >7244 value >202C
+low-memory operand, bank not proven              device.a99 at >7380 value >2048
+low-memory operand, bank not proven              device.a99 at >73FE value >204E
+low-memory operand, bank not proven              asmrun.a99 at >746E value >2004
+low-memory operand, bank not proven              asmrun.a99 at >756A value >203D

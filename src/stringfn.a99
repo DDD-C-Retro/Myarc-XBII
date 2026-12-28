@@ -7,6 +7,7 @@
 *
 * Routines:
 *   STRINGFN_ALLOCATE
+*   STRINGFN_REFRESH_ADDRESS
 *   STRINGFN_JOIN_OPERATOR
 *   STRINGFN_ERR_STRING_NUMBER_EXIT
 *   STRINGFN_ERR_BAD_VALUE_EXIT
@@ -26,6 +27,7 @@
 *   STRINGFN_POS_FUNCTION
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- STRINGFN_ALLOCATE
@@ -33,8 +35,7 @@
 STRINGFN_ALLOCATE
        DECT R10                                      ;E89C make room on the return stack
        MOV  R11,*R10                                 ;E89E save the return address
-       BL   @BANKCALL_INDEXED                        ;E8A0 call BANKCALL_INDEXED
-       DATA >120A                                    ;E8A4 inline: call STRINGMEM_ALLOCATE in bank 2
+       BL   @STRINGMEM_ALLOCATE                      ; reserve string memory
 STRINGFN_ALLOCATE_GET_TYPE_STRING
        LI   R1,PAD_FAC                               ;E8A6 R1 = address of PAD_FAC
        MOV  @SYSDATA_CONST_001C,*R1+                 ;E8AA copy SYSDATA_CONST_001C to the value at R1 (then step R1) [>001C]
@@ -42,6 +43,25 @@ STRINGFN_ALLOCATE_GET_TYPE_STRING
        MOV  @PAD_STRING_PTR,*R1                      ;E8B2 copy PAD_STRING_PTR to the value at R1
        MOV  *R10+,R11                                ;E8B6 restore the return address
        B    *R11                                     ;E8B8 return to the caller
+*
+* --- STRINGFN_REFRESH_ADDRESS
+* R3 = address of a string value: FAC, ARG or an entry of the value stack.
+* Cleaning up string memory moves the text of variables without telling the
+* values that point to it, so read the address from the variable again.
+* R0 = address of the text. R1, R4, R12 and R13 change.
+STRINGFN_REFRESH_ADDRESS
+       MOV  @4(R3),R0                                ; R0 = address of the text
+       JEQ  STRINGFN_REFRESH_ADDRESS_RETURN          ; an empty string has none
+       C    *R3,@SYSDATA_CONST_001C                  ; is it a temporary string?
+       JEQ  STRINGFN_REFRESH_ADDRESS_RETURN          ; if so, the clean-up has updated the address
+       MOV  R11,R4                                   ; save the return address
+       MOV  *R3,R0                                   ; R0 = address of the variable
+       BL   @BANKCOPY_READ_WORD_BANK_1               ; R1 = address of its text
+       MOV  R1,R0                                    ; return it in R0
+       MOV  R0,@4(R3)                                ; and store it in the value
+       B    *R4                                      ; return to the caller
+STRINGFN_REFRESH_ADDRESS_RETURN
+       B    *R11                                     ; return to the caller
 *
 * --- STRINGFN_JOIN_OPERATOR
 * Used for: operator &
@@ -61,42 +81,41 @@ STRINGFN_JOIN_OPERATOR
        MOV  @SYSDATA_CONST_00FF,@PAD_LENGTH          ;E8EA copy SYSDATA_CONST_00FF to PAD_LENGTH [>00FF]
        BL   @ERROR_WARNING                           ;E8F0 call ERROR_WARNING
        DATA >1303                                    ;E8F4 inline: argument for the call above
+* Both strings stay on the value stack until they are copied, so that they
+* survive if reserving memory causes a clean-up.
 STRINGFN_JOIN_OPERATOR_CALL_POP_TO_ARG
-       BL   @VALUE_POP_TO_ARG                        ;E8F6 call VALUE_POP_TO_ARG
-       BL   @VALUE_PUSH_FAC                          ;E8FA call VALUE_PUSH_FAC
-       BL   @STRINGFN_ALLOCATE                       ;E8FE call STRINGFN_ALLOCATE
-       MOV  @PAD_LENGTH,@PAD_FAC+6                   ;E902 copy PAD_LENGTH to PAD_FAC+6
-       CLR  @PAD_FAC12                               ;E908 PAD_FAC12 = 0
-       MOV  @PAD_FAC+4,R1                            ;E90C copy PAD_FAC+4 to R1
-       MOV  @PAD_ARG+4,R0                            ;E910 copy PAD_ARG+4 to R0
-       MOV  @PAD_ARG+6,R2                            ;E914 copy PAD_ARG+6 to R2
-       JEQ  STRINGFN_JOIN_OPERATOR_SET_FAC_ERROR     ;E918 if equal (or zero), go to STRINGFN_JOIN_OPERATOR_SET_FAC_ERROR
-       A    R2,@PAD_FAC12                            ;E91A add R2 to PAD_FAC12
-       BL   @BANKCALL_INDEXED                        ;E91E call BANKCALL_INDEXED
-       DATA >1223                                    ;E922 inline: call BANKCOPY_COPY_BYTES in bank 2
-STRINGFN_JOIN_OPERATOR_SET_FAC_ERROR
-       MOV  R1,@PAD_FAC_ERROR                        ;E924 copy R1 to PAD_FAC_ERROR
-       BL   @VALUE_POP_TO_ARG                        ;E928 call VALUE_POP_TO_ARG
-       MOV  @PAD_ARG+6,R2                            ;E92C copy PAD_ARG+6 to R2
-       JEQ  STRINGFN_JOIN_OPERATOR_GO_TO_EXPRESSION_GET_CHAT ;E930 if equal (or zero), go to STRINGFN_JOIN_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
-       A    R2,@PAD_FAC12                            ;E932 add R2 to PAD_FAC12
-       C    @PAD_FAC12,@SYSDATA_CONST_00FF           ;E936 compare PAD_FAC12 with SYSDATA_CONST_00FF [>00FF]
-       JLE  STRINGFN_JOIN_OPERATOR_GET_FAC_ERROR     ;E93C if lower or same, unsigned, go to STRINGFN_JOIN_OPERATOR_GET_FAC_ERROR
-       S    @SYSDATA_CONST_00FF,@PAD_FAC12           ;E93E subtract SYSDATA_CONST_00FF from PAD_FAC12 [>00FF]
-       S    @PAD_FAC12,R2                            ;E944 subtract PAD_FAC12 from R2
-STRINGFN_JOIN_OPERATOR_GET_FAC_ERROR
-       MOV  @PAD_FAC_ERROR,R1                        ;E948 copy PAD_FAC_ERROR to R1
-       MOV  @PAD_ARG+4,R0                            ;E94C copy PAD_ARG+4 to R0
-       BL   @BANKCALL_INDEXED                        ;E950 call BANKCALL_INDEXED
-       DATA >1223                                    ;E954 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @VALUE_PUSH_FAC                          ; put the right string on the value stack, too
+       BL   @STRINGFN_ALLOCATE                       ; FAC = new temporary string
+       MOV  @PAD_LENGTH,@PAD_FAC+6                   ; store its length
+       MOV  @PAD_VALUE_STACK,R3                      ; R3 = address of the right string
+       AI   R3,-8                                    ; R3 = address of the left string
+       BL   @STRINGFN_REFRESH_ADDRESS                ; R0 = where the left text is now
+       MOV  @PAD_FAC+4,R1                            ; R1 = address of the new string
+       MOV  @PAD_LENGTH,R7                           ; R7 = total length
+       MOV  @6(R3),R2                                ; R2 = length of the left string
+       JEQ  STRINGFN_JOIN_OPERATOR_RIGHT             ; if it is empty, go to the right one
+       S    R2,R7                                    ; R7 = bytes that come from the right string
+       BL   @BANKCOPY_COPY_STRING_BANK_2             ; copy the left text
+STRINGFN_JOIN_OPERATOR_RIGHT
+       MOV  R7,R7                                    ; is there anything to copy from the right one?
+       JEQ  STRINGFN_JOIN_OPERATOR_DROP              ; if not, the work is done
+       AI   R3,8                                     ; R3 = address of the right string
+       BL   @STRINGFN_REFRESH_ADDRESS                ; R0 = where the right text is now
+       MOV  @PAD_FAC+4,R1                            ; R1 = address of the new string
+       A    @PAD_LENGTH,R1                           ; R1 = address of its end
+       S    R7,R1                                    ; R1 = where the right part starts
+       MOV  R7,R2                                    ; R2 = number of bytes
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ; copy the right text
+STRINGFN_JOIN_OPERATOR_DROP
+       BL   @VALUE_POP_TO_ARG                        ; take the right string off the value stack
+       BL   @VALUE_POP_TO_ARG                        ; and the left one
 STRINGFN_JOIN_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
-       B    @PARSE_EXPRESSION_GET_CHAT               ;E956 go to PARSE_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_CONTINUE               ;E956 go to PARSE_EXPRESSION_CONTINUE
 *
 * --- STRINGFN_ERR_STRING_NUMBER_EXIT
 * Called from 2 places
 STRINGFN_ERR_STRING_NUMBER_EXIT
-       LI   R0,>0703                                 ;E95A error number: STRING-NUMBER MISMATCH
-       JMP  STRINGFN_ERR_BAD_VALUE_EXIT_RAISE_ERROR  ;E95E go to STRINGFN_ERR_BAD_VALUE_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH
 *
 * --- STRINGFN_ERR_BAD_VALUE_EXIT
 * Called from 1 place
@@ -121,26 +140,23 @@ STRINGFN_CHR_STR_FUNCTION
        BL   @STRINGFN_READ_ONLY_ARG                  ;E97C call STRINGFN_READ_ONLY_ARG
        JEQ  STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH_E9BC ;E980 if equal (or zero), go to STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH_E9BC
        BL   @MISCFN_FAC_TO_INTEGER                   ;E982 call MISCFN_FAC_TO_INTEGER
-       BL   @VALUE_PUSH_FAC                          ;E986 call VALUE_PUSH_FAC
+       MOV  @PAD_FAC,R5                              ; keep the character code in R5
        MOV  @SYSDATA_CONST_0001,R0                   ;E98A copy SYSDATA_CONST_0001 to R0 [>0001]
        MOV  R0,@PAD_FAC+6                            ;E98E copy R0 to PAD_FAC+6
        MOV  R0,@PAD_LENGTH                           ;E992 copy R0 to PAD_LENGTH
-       BL   @STRINGFN_ALLOCATE                       ;E996 call STRINGFN_ALLOCATE
-       BL   @VALUE_POP_TO_ARG                        ;E99A call VALUE_POP_TO_ARG
-       MOV  @PAD_FAC+4,R0                            ;E99E copy PAD_FAC+4 to R0
-       MOV  @PAD_ARG,R1                              ;E9A2 copy PAD_ARG to R1
-       SLA  R1,8                                     ;E9A6 shift R1 left by 8 bits
-       BL   @BANKCALL_INDEXED                        ;E9A8 call BANKCALL_INDEXED
-       DATA >1227                                    ;E9AC inline: call BANKCOPY_WRITE_WORD in bank 2
+       BL   @STRINGFN_ALLOCATE                       ; FAC = new temporary string; R5 stays the same
+       MOV  @PAD_FAC+4,R0                            ; R0 = address of the string
+       MOV  R5,R1                                    ; R1 = character code
+       SLA  R1,8                                     ; move it to the high byte
+       BL   @BANKCOPY_WRITE_WORD_BANK_2              ; store it
        JMP  STRINGFN_SEG_STR_FUNCTION_EA40           ;E9AE go to STRINGFN_SEG_STR_FUNCTION_EA40
+* Errors: whatever is still on the value stack is dropped by VARIABLE_LEAVE_FUNCTIONS.
 STRINGFN_CHR_STR_FUNCTION_E9B0
-       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;E9B0 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
 *
 * --- STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH
 * Take a value off the stack and report STRING-NUMBER MISMATCH
 * Called from 1 place
 STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH
-       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;E9B6 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
 STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH_E9BC
        JMP  STRINGFN_ERR_STRING_NUMBER_EXIT          ;E9BC go to STRINGFN_ERR_STRING_NUMBER_EXIT
 *
@@ -157,46 +173,39 @@ STRINGFN_SEG_STR_FUNCTION
        BL   @STRINGFN_READ_LAST_ARG                  ;E9D6 call STRINGFN_READ_LAST_ARG
        JEQ  STRINGFN_CHR_STR_FUNCTION_E9B0           ;E9DA if equal (or zero), go to STRINGFN_CHR_STR_FUNCTION_E9B0
        BL   @MISCFN_FAC_TO_INTEGER                   ;E9DC call MISCFN_FAC_TO_INTEGER
-       MOV  @PAD_FAC,R2                              ;E9E0 copy PAD_FAC to R2
-       MOV  R2,@PAD_FAC12                            ;E9E4 copy R2 to PAD_FAC12
-       JEQ  STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_FAC ;E9E8 if equal (or zero), go to STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_FAC
-       BL   @VALUE_POP_TO_FAC                        ;E9EA call VALUE_POP_TO_FAC
-       MOV  @PAD_FAC,@PAD_FAC_ERROR                  ;E9EE copy PAD_FAC to PAD_FAC_ERROR
-       JEQ  STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_ARG ;E9F4 if equal (or zero), go to STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_ARG
-       DEC  @PAD_FAC_ERROR                           ;E9F6 subtract 1 from PAD_FAC_ERROR
-STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_ARG
-       BL   @VALUE_POP_TO_ARG                        ;E9FA call VALUE_POP_TO_ARG
-       MOV  @PAD_ARG+6,R5                            ;E9FE copy PAD_ARG+6 to R5
-       JEQ  STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING ;EA02 if equal (or zero), go to STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING
-       MOV  @PAD_FAC_ERROR,R3                        ;EA04 copy PAD_FAC_ERROR to R3
-       C    R3,R5                                    ;EA08 compare R3 with R5
-       JH   STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING ;EA0A if higher, unsigned, go to STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING
-       MOV  R2,R1                                    ;EA0C copy R2 to R1
-       A    R3,R1                                    ;EA0E add R3 to R1
-       C    R1,R5                                    ;EA10 compare R1 with R5
-       JH   STRINGFN_SEG_STR_FUNCTION_EA42           ;EA12 if higher, unsigned, go to STRINGFN_SEG_STR_FUNCTION_EA42
-       MOV  @PAD_FAC12,R1                            ;EA14 copy PAD_FAC12 to R1
-STRINGFN_SEG_STR_FUNCTION_LOOP
-       MOV  R1,@PAD_LENGTH                           ;EA18 copy R1 to PAD_LENGTH
-       MOV  R1,@PAD_FAC+6                            ;EA1C copy R1 to PAD_FAC+6
-       BL   @STRINGFN_ALLOCATE                       ;EA20 call STRINGFN_ALLOCATE
-       MOV  @PAD_ARG+4,R0                            ;EA24 copy PAD_ARG+4 to R0
-       MOV  @PAD_FAC_ERROR,R1                        ;EA28 copy PAD_FAC_ERROR to R1
-       A    @PAD_FAC_ERROR,R0                        ;EA2C add PAD_FAC_ERROR to R0
-       MOV  @PAD_STRING_PTR,R1                       ;EA30 copy PAD_STRING_PTR to R1
-       MOV  @PAD_FAC+6,R2                            ;EA34 copy PAD_FAC+6 to R2
-       JEQ  STRINGFN_SEG_STR_FUNCTION_EA40           ;EA38 if equal (or zero), go to STRINGFN_SEG_STR_FUNCTION_EA40
-       BL   @BANKCALL_INDEXED                        ;EA3A call BANKCALL_INDEXED
-       DATA >1223                                    ;EA3E inline: call BANKCOPY_COPY_BYTES in bank 2
+* The string stays on the value stack until it is copied, so that it survives
+* if reserving memory causes a clean-up.
+       MOV  @PAD_FAC,@PAD_FAC12                      ; keep the number of characters
+       BL   @VALUE_POP_TO_FAC                        ; FAC = first position
+       MOV  @PAD_FAC,R5                              ; R5 = first position
+       JEQ  STRINGFN_SEG_STR_FUNCTION_CHECK_LENGTH   ; 0 means the same as 1
+       DEC  R5                                       ; R5 = number of characters to skip
+STRINGFN_SEG_STR_FUNCTION_CHECK_LENGTH
+       MOV  @PAD_VALUE_STACK,R3                      ; R3 = address of the string
+       MOV  @6(R3),R4                                ; R4 = length of the string
+       C    R5,R4                                    ; does the part start behind the end?
+       JHE  STRINGFN_SEG_STR_FUNCTION_EMPTY          ; if so, the result is empty
+       S    R5,R4                                    ; R4 = characters from there to the end
+       MOV  @PAD_FAC12,R1                            ; R1 = number of characters wanted
+       JEQ  STRINGFN_SEG_STR_FUNCTION_EMPTY          ; if none, the result is empty
+       C    R1,R4                                    ; are there that many?
+       JLE  STRINGFN_SEG_STR_FUNCTION_SET_LENGTH     ; if so, take that number
+       MOV  R4,R1                                    ; if not, take the rest
+STRINGFN_SEG_STR_FUNCTION_SET_LENGTH
+       MOV  R1,@PAD_LENGTH                           ; memory to reserve
+       MOV  R1,@PAD_FAC+6                            ; length of the result
+       BL   @STRINGFN_ALLOCATE                       ; FAC = new temporary string; R5 stays the same
+       MOV  @PAD_VALUE_STACK,R3                      ; R3 = address of the string
+       BL   @STRINGFN_REFRESH_ADDRESS                ; R0 = where its text is now
+       A    R5,R0                                    ; R0 = address of the first character
+       MOV  @PAD_FAC+4,R1                            ; R1 = address of the result
+       MOV  @PAD_FAC+6,R2                            ; R2 = length of the result
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ; copy the characters
+       BL   @VALUE_POP_TO_ARG                        ; take the string off the value stack
 STRINGFN_SEG_STR_FUNCTION_EA40
        JMP  STRINGFN_JOIN_OPERATOR_GO_TO_EXPRESSION_GET_CHAT ;EA40 go on with the expression
-STRINGFN_SEG_STR_FUNCTION_EA42
-       MOV  R5,R1                                    ;EA42 copy R5 to R1
-       S    R3,R1                                    ;EA44 subtract R3 from R1
-       JMP  STRINGFN_SEG_STR_FUNCTION_LOOP           ;EA46 go to STRINGFN_SEG_STR_FUNCTION_LOOP
-STRINGFN_SEG_STR_FUNCTION_CALL_POP_TO_FAC
-       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;EA48 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
-       BL   @VALUE_POP_TO_FAC                        ;EA4E call VALUE_POP_TO_FAC
+STRINGFN_SEG_STR_FUNCTION_EMPTY
+       BL   @VALUE_POP_TO_ARG                        ; take the string off the value stack
 STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING
        LI   R0,PAD_FAC                               ;EA52 R0 = address of PAD_FAC
        MOV  @SYSDATA_CONST_001C,*R0+                 ;EA56 copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
@@ -231,8 +240,7 @@ STRINGFN_STR_STR_FUNCTION_LOOP2
        LI   R0,CARTVARS_ARGUMENTS                    ;EAA0 R0 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_FAC+4,R1                            ;EAA4 copy PAD_FAC+4 to R1
        MOV  @PAD_FAC+6,R2                            ;EAA8 copy PAD_FAC+6 to R2
-       BL   @BANKCALL_INDEXED                        ;EAAC call BANKCALL_INDEXED
-       DATA >1223                                    ;EAB0 inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;EAAC copy R2 bytes from R0 to R1 with bank 2 selected
 STRINGFN_STR_STR_FUNCTION_LOOP3
        JMP  STRINGFN_SEG_STR_FUNCTION_EA40           ;EAB2 go to STRINGFN_SEG_STR_FUNCTION_EA40
 STRINGFN_STR_STR_FUNCTION_STEP_LENGTH
@@ -250,8 +258,8 @@ STRINGFN_VAL_FUNCTION
        JNE  STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT ;EAC8 if not equal (or not zero), go to STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT
        MOV  @PAD_FAC+6,R0                            ;EACA copy PAD_FAC+6 to R0
        JEQ  STRINGFN_STR_STR_FUNCTION_ERR_BAD_ARGUMENT ;EACE if equal (or zero), go to STRINGFN_STR_STR_FUNCTION_ERR_BAD_ARGUMENT
-       BL   @BANKCALL_INDEXED                        ;EAD0 call BANKCALL_INDEXED
-       DATA >121F                                    ;EAD4 inline: call ROMTEXT_REMOVE_SPACES in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;EAD0 call the routine named next, in bank 2
+       DATA ROMTEXT_REMOVE_SPACES                    ;EAD4 inline: routine to call
        BL   @CONVERT_TEXT_TO_NUMBER                  ;EAD6 call CONVERT_TEXT_TO_NUMBER
        C    R7,@PAD_FAC12                            ;EADA compare R7 with PAD_FAC12
        JNE  STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT ;EADE if not equal (or not zero), go to STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT
@@ -271,8 +279,7 @@ STRINGFN_ASC_FUNCTION
        MOV  @PAD_FAC+6,R0                            ;EAF8 copy PAD_FAC+6 to R0
        JEQ  STRINGFN_STR_STR_FUNCTION_ERR_BAD_ARGUMENT ;EAFC if equal (or zero), go to STRINGFN_STR_STR_FUNCTION_ERR_BAD_ARGUMENT
        MOV  @PAD_FAC+4,R0                            ;EAFE copy PAD_FAC+4 to R0
-       BL   @BANKCALL_INDEXED                        ;EB02 call BANKCALL_INDEXED
-       DATA >1224                                    ;EB06 inline: call BANKCOPY_READ_WORD in bank 2
+       BL   @BANKCOPY_READ_WORD_BANK_2               ; R1 = first two characters
        SRL  R1,8                                     ;EB08 shift R1 right by 8 bits
        MOV  R1,@PAD_FAC                              ;EB0A copy R1 to PAD_FAC
        JMP  STRINGFN_VALHEX_FUNCTION_GO_TO_LEN_FUNCTION_SET_FAC_TYPE ;EB0E go to STRINGFN_VALHEX_FUNCTION_GO_TO_LEN_FUNCTION_SET_FAC_TYPE
@@ -282,8 +289,8 @@ STRINGFN_ASC_FUNCTION
 STRINGFN_VALHEX_FUNCTION
        BL   @STRINGFN_READ_ONLY_ARG                  ;EB10 call STRINGFN_READ_ONLY_ARG
        JNE  STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT ;EB14 if not equal (or not zero), go to STRINGFN_VAL_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT
-       BL   @BANKCALL_INDEXED                        ;EB16 call BANKCALL_INDEXED
-       DATA >121F                                    ;EB1A inline: call ROMTEXT_REMOVE_SPACES in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;EB16 call the routine named next, in bank 2
+       DATA ROMTEXT_REMOVE_SPACES                    ;EB1A inline: routine to call
        LI   R1,CARTVARS_ARGUMENTS                    ;EB1C R1 = address of CARTVARS_ARGUMENTS
        MOV  @PAD_FAC+6,R2                            ;EB20 copy PAD_FAC+6 to R2
 STRINGFN_VALHEX_FUNCTION_LOOP
@@ -351,7 +358,7 @@ STRINGFN_READ_LAST_ARG
 STRINGFN_READ_LAST_ARG_LOOP
        BL   @PARSE_EXPRESSION                        ;EB94 call PARSE_EXPRESSION
        DATA >B600                                    ;EB98 inline: stop at token >B6 ()) or lower priority
-       CB   R8,@STRINGFN_DATA_EB86                   ;EB9A compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
+       CB   R8,@TOKENS_COMMA                         ;EB9A is the token , ?
        JEQ  STRINGFN_READ_LAST_ARG_CHECK_FAC_TYPE    ;EB9E if equal (or zero), go to STRINGFN_READ_LAST_ARG_CHECK_FAC_TYPE
        BL   @VALUE_EXPECT_TOKEN                      ;EBA0 call VALUE_EXPECT_TOKEN
        DATA >B600                                    ;EBA4 inline: require token >B6 ())
@@ -378,23 +385,30 @@ STRINGFN_RPT_STR_FUNCTION
        BL   @STRINGFN_READ_LAST_ARG                  ;EBC6 call STRINGFN_READ_LAST_ARG
        JEQ  STRINGFN_RPT_STR_FUNCTION_EC54           ;EBCA if equal (or zero), go to STRINGFN_RPT_STR_FUNCTION_EC54
        BL   @MISCFN_FAC_TO_INTEGER                   ;EBCC call MISCFN_FAC_TO_INTEGER
-       BL   @VALUE_POP_TO_ARG                        ;EBD0 call VALUE_POP_TO_ARG
-       MOV  @PAD_FAC,R0                              ;EBD4 copy PAD_FAC to R0
-       JLT  STRINGFN_RPT_STR_FUNCTION_EC62           ;EBD8 if less, signed, go to STRINGFN_RPT_STR_FUNCTION_EC62
-       MOV  @PAD_ARG+6,R0                            ;EBDA copy PAD_ARG+6 to R0
-       MPY  @PAD_FAC,R0                              ;EBDE multiply PAD_FAC by R0
-       MOV  R1,@PAD_LENGTH                           ;EBE2 copy R1 to PAD_LENGTH
-       JEQ  STRINGFN_RPT_STR_FUNCTION_GO_TO_SEG_STR_FUNCTION_GET_TYPE_STRING ;EBE6 if equal (or zero), go to STRINGFN_RPT_STR_FUNCTION_GO_TO_SEG_STR_FUNCTION_GET_TYPE_STRING
-       MOVB R1,R1                                    ;EBE8 test byte R1 against zero
-       JEQ  STRINGFN_RPT_STR_FUNCTION_CLEAR_FAC12    ;EBEA if equal (or zero), go to STRINGFN_RPT_STR_FUNCTION_CLEAR_FAC12
+       MOV  @PAD_FAC,R2                              ; R2 = number of copies
+       JLT  STRINGFN_RPT_STR_FUNCTION_LOOP4          ; less than 0 is a BAD VALUE
+       MOV  @PAD_VALUE_STACK,R3                      ; R3 = address of the string
+       MPY  @6(R3),R2                                ; multiply by its length: R2 = high word, R3 = low word
+       MOV  R2,R2                                    ; is it more than 65535?
+       JNE  STRINGFN_RPT_STR_FUNCTION_TOO_LONG       ; if so, it is too long
+       MOV  R3,@PAD_LENGTH                           ; memory to reserve
+       JEQ  STRINGFN_RPT_STR_FUNCTION_EMPTY          ; if it is 0, the result is empty
+       MOVB R3,R3                                    ; is it more than 255?
+       JEQ  STRINGFN_RPT_STR_FUNCTION_CLEAR_FAC12    ; if not, go on
+STRINGFN_RPT_STR_FUNCTION_TOO_LONG
        BL   @ERROR_WARNING                           ;EBEC call ERROR_WARNING
        DATA >2A00                                    ;EBF0 inline: STRING TRUNCATED
        MOV  @SYSDATA_CONST_00FF,@PAD_LENGTH          ;EBF2 make 255 characters
+* The string stays on the value stack until memory is reserved, so that it
+* survives if that causes a clean-up.
 STRINGFN_RPT_STR_FUNCTION_CLEAR_FAC12
        CLR  @PAD_FAC12                               ;EBF8 no characters copied yet
        MOV  @PAD_FAC,@PAD_FAC_ERROR                  ;EBFC keep the number of copies
        MOV  @PAD_LENGTH,@PAD_FAC+6                   ;EC02 length of the result
        BL   @STRINGFN_ALLOCATE                       ;EC08 FAC = new temporary string
+       BL   @VALUE_POP_TO_ARG                        ; ARG = the string to repeat
+       LI   R3,PAD_ARG                               ; R3 = its address
+       BL   @STRINGFN_REFRESH_ADDRESS                ; make ARG+4 the place where its text is now
        MOV  @PAD_FAC+4,R1                            ;EC0C R1 = address of the result
 STRINGFN_RPT_STR_FUNCTION_LOOP
        MOV  @PAD_ARG+6,R2                            ;EC10 copy PAD_ARG+6 to R2
@@ -405,13 +419,12 @@ STRINGFN_RPT_STR_FUNCTION_LOOP
        MOV  @PAD_ARG+6,R2                            ;EC22 copy PAD_ARG+6 to R2
 STRINGFN_RPT_STR_FUNCTION_LOOP2
        MOV  @PAD_ARG+4,R0                            ;EC26 copy PAD_ARG+4 to R0
-       BL   @BANKCALL_INDEXED                        ;EC2A call BANKCALL_INDEXED
-       DATA >1223                                    ;EC2E inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;EC2A copy R2 bytes from R0 to R1 with bank 2 selected
        DEC  @PAD_FAC_ERROR                           ;EC30 subtract 1 from PAD_FAC_ERROR
        JEQ  MISCFN_PI_FUNCTION_GO_TO_EXPRESSION_GET_CHAT ;EC34 if equal (or zero), go to MISCFN_PI_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
        JMP  STRINGFN_RPT_STR_FUNCTION_LOOP           ;EC36 go to STRINGFN_RPT_STR_FUNCTION_LOOP
-STRINGFN_RPT_STR_FUNCTION_GO_TO_SEG_STR_FUNCTION_GET_TYPE_STRING
-       B    @STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING ;EC38 go to STRINGFN_SEG_STR_FUNCTION_GET_TYPE_STRING
+STRINGFN_RPT_STR_FUNCTION_EMPTY
+       B    @STRINGFN_SEG_STR_FUNCTION_EMPTY         ; the result is empty
 STRINGFN_RPT_STR_FUNCTION_EC3C
        S    @PAD_FAC+6,R2                            ;EC3C subtract PAD_FAC+6 from R2
        NEG  R2                                       ;EC40 negate R2
@@ -425,10 +438,10 @@ STRINGFN_RPT_STR_FUNCTION_EC54
        B    @STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH ;EC54 go to STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH
 STRINGFN_RPT_STR_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT
        BL   @STRINGFN_ERR_STRING_NUMBER_EXIT         ;EC58 call STRINGFN_ERR_STRING_NUMBER_EXIT
+* Errors: whatever is still on the value stack is dropped by VARIABLE_LEAVE_FUNCTIONS.
 STRINGFN_RPT_STR_FUNCTION_LOOP4
-       S    @RANDOM_DATA_F496,@PAD_VALUE_STACK       ;EC5C subtract RANDOM_DATA_F496 from PAD_VALUE_STACK [>0010]
 STRINGFN_RPT_STR_FUNCTION_EC62
-       JMP  STRINGFN_VALHEX_FUNCTION_CALL_ERR_BAD_VALUE_EXIT ;EC62 go to STRINGFN_VALHEX_FUNCTION_CALL_ERR_BAD_VALUE_EXIT
+       B    @STRINGFN_VALHEX_FUNCTION_CALL_ERR_BAD_VALUE_EXIT ;EC62 go to STRINGFN_VALHEX_FUNCTION_CALL_ERR_BAD_VALUE_EXIT
 *
 * --- STRINGFN_POS_FUNCTION
 * Used for: function POS
@@ -448,8 +461,12 @@ STRINGFN_POS_FUNCTION
        BL   @VALUE_POP_TO_ARG                        ;EC8E call VALUE_POP_TO_ARG
        C    @PAD_FAC_ERROR,@PAD_ARG+6                ;EC92 compare PAD_FAC_ERROR with PAD_ARG+6
        JH   STRINGFN_POS_FUNCTION_CLEAR_FAC          ;EC98 if higher, unsigned, go to STRINGFN_POS_FUNCTION_CLEAR_FAC
-       BL   @BANKCALL_INDEXED                        ;EC9A call BANKCALL_INDEXED
-       DATA >121E                                    ;EC9E inline: call ROMTEXT_FIND_SUBSTRING in bank 2
+       LI   R3,PAD_FAC                               ; R3 = address of the string to look for
+       BL   @STRINGFN_REFRESH_ADDRESS                ; make FAC+4 the place where its text is now
+       LI   R3,PAD_ARG                               ; R3 = address of the string to look in
+       BL   @STRINGFN_REFRESH_ADDRESS                ; make ARG+4 the place where its text is now
+       BL   @BANKCALL_TO_BANK_2                      ;EC9A call the routine named next, in bank 2
+       DATA ROMTEXT_FIND_SUBSTRING                   ;EC9E inline: routine to call
 STRINGFN_POS_FUNCTION_LOOP
        B    @STRINGFN_LEN_FUNCTION_SET_FAC_TYPE      ;ECA0 go to STRINGFN_LEN_FUNCTION_SET_FAC_TYPE
 STRINGFN_POS_FUNCTION_CLEAR_FAC

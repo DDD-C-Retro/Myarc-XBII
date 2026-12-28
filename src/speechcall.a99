@@ -11,6 +11,7 @@
 *   SPEECHCALL_CALL_SPGET
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- SPEECHCALL_READ_ARGUMENT
@@ -23,7 +24,7 @@ SPEECHCALL_READ_ARGUMENT
        BL   @TOKEN_FETCH_NEXT                        ;359E call TOKEN_FETCH_NEXT
        CB   R7,@SPEECHCALL_DATA_35BE                 ;35A2 compare byte R7 with SPEECHCALL_DATA_35BE [>B6]
        JEQ  INPUT_READ_DISPLAY_RECORD_LOOP3          ;35A6 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_LOOP3
-       CB   R8,@SPEECHCALL_DATA_35BE                 ;35A8 compare byte R8 with SPEECHCALL_DATA_35BE [>B6 )]
+       CB   R8,@TOKENS_CLOSE_PAREN_3                 ;35A8 is the token ) ?
        JEQ  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;35AC if equal (or zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
        BL   @VALUE_TEST_STATEMENT_END                ;35AE call VALUE_TEST_STATEMENT_END
        JEQ  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;35B2 if equal (or zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
@@ -39,8 +40,7 @@ SPEECHCALL_DATA_35BE
        MOV  @PAD_FAC+6,R2                            ;35D0 copy PAD_FAC+6 to R2
        MOVB @PAD_FAC+7,*R1+                          ;35D4 copy byte PAD_FAC+7 to the value at R1 (then step R1)
        JEQ  INPUT_READ_NEXT_ITEM_RETURN              ;35D8 if equal (or zero), go to INPUT_READ_NEXT_ITEM_RETURN
-       BL   @BANKCALL_INDEXED                        ;35DA call BANKCALL_INDEXED
-       DATA >1223                                    ;35DE inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;35DA copy R2 bytes from R0 to R1 with bank 2 selected
        MOV  *R10+,R11                                ;35E0 restore the return address
        INCT R11                                      ;35E2 add 2 to R11
        B    *R11                                     ;35E4 return to the caller
@@ -49,15 +49,15 @@ SPEECHCALL_DATA_35BE
 * CALL SAY
 SPEECHCALL_CALL_SAY
        CLR  @PAD_LINE_STEP                           ;35E6 PAD_LINE_STEP = 0
-       CB   @FILEIO_DATA_22A8,R8                     ;35EA compare byte FILEIO_DATA_22A8 with R8 [>B7 (]
+       CB   @TOKENS_OPEN_PAREN,R8                    ;35EA is the token ( ?
        JEQ  SPEECHCALL_CALL_SAY_35F4                 ;35EE if equal (or zero), go to SPEECHCALL_CALL_SAY_35F4
 SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
        BL   @FILEIO_ERR_SYNTAX_EXIT                  ;35F0 call FILEIO_ERR_SYNTAX_EXIT
 SPEECHCALL_CALL_SAY_35F4
        BL   @SPEECHCALL_READ_ARGUMENT                ;35F4 call SPEECHCALL_READ_ARGUMENT
        JMP  SPEECHCALL_CALL_SAY_3604                 ;35F8 go to SPEECHCALL_CALL_SAY_3604
-       BL   @BANKCALL_INDEXED                        ;35FA call BANKCALL_INDEXED
-       DATA >122C                                    ;35FE inline: call SPEECH_SAY in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;35FA call the routine named next, in bank 2
+       DATA SPEECH_SAY                               ;35FE inline: routine to call
        MOV  R0,R0                                    ;3600 test R0 against zero
 SPEECHCALL_CALL_SAY_3602
        JNE  SPEECHCALL_CALL_SAY_RAISE_ERROR          ;3602 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_RAISE_ERROR
@@ -72,13 +72,13 @@ SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT
 * --- SPEECHCALL_CALL_SPGET
 * CALL SPGET
 SPEECHCALL_CALL_SPGET
-       CB   @FILEIO_DATA_22A8,R8                     ;3612 compare byte FILEIO_DATA_22A8 with R8 [>B7 (]
+       CB   @TOKENS_OPEN_PAREN,R8                    ;3612 is the token ( ?
        JNE  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;3616 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
 SPEECHCALL_CALL_SPGET_LOOP
        BL   @SPEECHCALL_READ_ARGUMENT                ;3618 call SPEECHCALL_READ_ARGUMENT
        JMP  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;361C go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
-       BL   @BANKCALL_INDEXED                        ;361E call BANKCALL_INDEXED
-       DATA >122D                                    ;3622 inline: call SPEECH_SPGET in bank 2
+       BL   @BANKCALL_TO_BANK_2                      ;361E call the routine named next, in bank 2
+       DATA SPEECH_SPGET                             ;3622 inline: routine to call
        MOV  R0,R0                                    ;3624 test R0 against zero
 SPEECHCALL_CALL_SPGET_3626
        JNE  SPEECHCALL_CALL_SAY_RAISE_ERROR          ;3626 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_RAISE_ERROR

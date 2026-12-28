@@ -7,10 +7,11 @@
 *
 * Routines:
 *   SCREENTEXT_PRINT_CHARACTER
+*   SCREENTEXT_PRINT_TEXT_AT_R0
+*   SCREENTEXT_PRINT_TEXT_AT_R1
 *   SCREENTEXT_PRINT_TEXT
 *   SCREENTEXT_GET_LAST_LINE_ADDRESS
 *   SCREENTEXT_ADD_LEFT_MARGIN
-*   SCREENTEXT_ADD_RIGHT_MARGIN
 *   SCREENTEXT_WRITE_PART
 *   SCREENTEXT_GET_TEXT_ARGUMENT
 *   SCREENTEXT_PRINT_LINE
@@ -22,10 +23,11 @@
 *   SCREENTEXT_READ_WHOLE_LINE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- SCREENTEXT_PRINT_CHARACTER
-* Called from 12 places
+* Called from 4 places
 SCREENTEXT_PRINT_CHARACTER
        DECT R10                                      ;BFF0 make room on the return stack
        MOV  R11,*R10                                 ;BFF2 save the return address
@@ -40,24 +42,20 @@ SCREENTEXT_PRINT_CHARACTER
        MOV  @SYSDATA_CONST_0004,*R9                  ;C00A push SYSDATA_CONST_0004 on the data stack [>0004]
        CLR  @PAD_INPUT_ROWS                          ;C00E PAD_INPUT_ROWS = 0
        JMP  SCREENTEXT_PRINT_TEXT_C07C               ;C012 go to SCREENTEXT_PRINT_TEXT_C07C
-       MOV  R11,R7                                   ;C014 copy R11 to R7
-       BL   @SCREENTEXT_GET_WINDOW_WIDTH             ;C016 call SCREENTEXT_GET_WINDOW_WIDTH
-       INCT R9                                       ;C01A add 2 to R9
-       MOVB @SYSDATA_LAST_ROW+1,R3                   ;C01C copy byte SYSDATA_LAST_ROW+1 to R3
-       SB   @SYSDATA_LAST_ROW,R3                     ;C020 subtract byte SYSDATA_LAST_ROW from R3
-       SRL  R3,8                                     ;C024 shift R3 right by 8 bits
-       INC  R3                                       ;C026 add 1 to R3
-       MPY  R3,R0                                    ;C028 multiply R3 by R0
-       MOV  *R9,R0                                   ;C02A copy the value at R9 to R0
-       MOVB *R0,R0                                   ;C02C copy the byte at R0 to R0
-       SRL  R0,8                                     ;C02E shift R0 right by 8 bits
-       C    R0,R1                                    ;C030 compare R0 with R1
-       JL   SCREENTEXT_PRINT_TEXT_CALL_GET_WINDOW_WIDTH ;C032 if lower, unsigned, go to SCREENTEXT_PRINT_TEXT_CALL_GET_WINDOW_WIDTH
-       LI   R0,>3800                                 ;C034 error number: WINDOW TOO SMALL
-       BL   @ERROR_REPORT                            ;C038 call ERROR_REPORT
+*
+* --- SCREENTEXT_PRINT_TEXT_AT_R0
+* Print the text at R0.
+SCREENTEXT_PRINT_TEXT_AT_R0
+       MOV  R0,R1                                    ; R1 = address of the text
+*
+* --- SCREENTEXT_PRINT_TEXT_AT_R1
+* Print the text at R1.
+SCREENTEXT_PRINT_TEXT_AT_R1
+       DECT R9                                       ; make room on the data stack
+       MOV  R1,*R9                                   ; argument: address of the text
 *
 * --- SCREENTEXT_PRINT_TEXT
-* Called from 12 places
+* Called from 2 places
 SCREENTEXT_PRINT_TEXT
        MOV  R11,R7                                   ;C03C copy R11 to R7
 SCREENTEXT_PRINT_TEXT_CALL_GET_WINDOW_WIDTH
@@ -77,8 +75,7 @@ SCREENTEXT_PRINT_TEXT_CALL_GET_WINDOW_WIDTH
        CLR  @PAD_INPUT_ROWS                          ;C060 PAD_INPUT_ROWS = 0
        MOV  @>0002(R9),R0                            ;C064 copy the field at R9+2 to R0
        JNE  SCREENTEXT_PRINT_TEXT_SET_CURSOR         ;C068 if not equal (or not zero), go to SCREENTEXT_PRINT_TEXT_SET_CURSOR
-       BL   @BANKCALL_INDEXED                        ;C06A call BANKCALL_INDEXED
-       DATA >1611                                    ;C06E inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;C06A call VDP_SCROLL_SCREEN
 SCREENTEXT_PRINT_TEXT_SET_CURSOR
        MOV  @>0004(R9),R0                            ;C070 copy the field at R9+4 to R0
        MOV  R0,@PAD_CURSOR                           ;C074 copy R0 to PAD_CURSOR
@@ -100,8 +97,7 @@ SCREENTEXT_PRINT_TEXT_C098
 SCREENTEXT_PRINT_TEXT_CALL_SCROLL_SCREEN
        S    @SYSDATA_SCREEN_WIDTH,@PAD_CURSOR        ;C09C subtract SYSDATA_SCREEN_WIDTH from PAD_CURSOR
        MOV  @>0006(R9),R7                            ;C0A2 copy the field at R9+6 to R7
-       BL   @BANKCALL_INDEXED                        ;C0A6 call BANKCALL_INDEXED
-       DATA >1611                                    ;C0AA inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;C0A6 call VDP_SCROLL_SCREEN
        AB   @SYSDATA_CONST_0001+1,@PAD_INPUT_ROWS    ;C0AC add byte SYSDATA_CONST_0001+1 to PAD_INPUT_ROWS [>01]
        BL   @SCREENTEXT_GET_LAST_LINE_ADDRESS        ;C0B2 call SCREENTEXT_GET_LAST_LINE_ADDRESS
        JMP  SCREENTEXT_PRINT_TEXT_LOOP               ;C0B6 go to SCREENTEXT_PRINT_TEXT_LOOP
@@ -113,26 +109,11 @@ SCREENTEXT_GET_LAST_LINE_ADDRESS
        MOV  @SYSDATA_VAR_60B2,R0                     ;C0B8 copy SYSDATA_VAR_60B2 to R0
 *
 * --- SCREENTEXT_ADD_LEFT_MARGIN
-* Called from 1 place
 SCREENTEXT_ADD_LEFT_MARGIN
        MOVB @SYSDATA_MARGINS,R12                     ;C0BC copy byte SYSDATA_MARGINS to R12
        SRL  R12,8                                    ;C0C0 shift R12 right by 8 bits
        A    R12,R0                                   ;C0C2 add R12 to R0
        B    *R11                                     ;C0C4 return to the caller
-*
-* --- SCREENTEXT_ADD_RIGHT_MARGIN
-* Called from 1 place
-SCREENTEXT_ADD_RIGHT_MARGIN
-       MOVB @SYSDATA_MARGINS+1,R12                   ;C0C6 copy byte SYSDATA_MARGINS+1 to R12
-       SRL  R12,8                                    ;C0CA shift R12 right by 8 bits
-       A    R12,R0                                   ;C0CC add R12 to R0
-       B    *R11                                     ;C0CE return to the caller
-       DECT R10                                      ;C0D0 make room on the return stack
-       MOV  R11,*R10                                 ;C0D2 save the return address
-       BL   @SCREENTEXT_ADD_RIGHT_MARGIN             ;C0D4 call SCREENTEXT_ADD_RIGHT_MARGIN
-       BL   @SCREENTEXT_ADD_LEFT_MARGIN              ;C0D8 call SCREENTEXT_ADD_LEFT_MARGIN
-       MOV  *R10+,R11                                ;C0DC restore the return address
-       B    *R11                                     ;C0DE return to the caller
 *
 * --- SCREENTEXT_WRITE_PART
 * Write the part of the text that fits on the row
@@ -142,8 +123,7 @@ SCREENTEXT_WRITE_PART
        MOV  R11,*R10                                 ;C0E2 save the return address
        MOV  R4,R1                                    ;C0E4 copy R4 to R1
        MOV  R2,R6                                    ;C0E6 copy R2 to R6
-       BL   @BANKCALL_INDEXED                        ;C0E8 call BANKCALL_INDEXED
-       DATA >1614                                    ;C0EC inline: call VDP_WRITE_BLOCK (no bank change)
+       BL   @VDP_WRITE_BLOCK                         ;C0E8 call VDP_WRITE_BLOCK
        MOV  @>0006(R9),R7                            ;C0EE copy the field at R9+6 to R7
        A    R6,R4                                    ;C0F2 add R6 to R4
        S    R6,R5                                    ;C0F4 subtract R6 from R5
@@ -172,8 +152,7 @@ SCREENTEXT_GET_TEXT_ARGUMENT
 SCREENTEXT_PRINT_LINE
        DECT R10                                      ;C110 make room on the return stack
        MOV  R11,*R10                                 ;C112 save the return address
-       BL   @BANKCALL_INDEXED                        ;C114 call BANKCALL_INDEXED
-       DATA >1611                                    ;C118 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;C114 call VDP_SCROLL_SCREEN
        MOV  @>0002(R9),R1                            ;C11A copy the field at R9+2 to R1
 SCREENTEXT_PRINT_LINE_LOOP
        BL   @SCREENTEXT_GET_LAST_LINE_ADDRESS        ;C11E call SCREENTEXT_GET_LAST_LINE_ADDRESS
@@ -188,8 +167,7 @@ SCREENTEXT_PRINT_LINE_LOOP
        C    R2,R3                                    ;C138 compare R2 with R3
        JHE  SCREENTEXT_WRITE_PART_LOOP               ;C13A if higher or same, unsigned, go to SCREENTEXT_WRITE_PART_LOOP
        A    R2,@PAD_CURSOR                           ;C13C add R2 to PAD_CURSOR
-       BL   @BANKCALL_INDEXED                        ;C140 call BANKCALL_INDEXED
-       DATA >1614                                    ;C144 inline: call VDP_WRITE_BLOCK (no bank change)
+       BL   @VDP_WRITE_BLOCK                         ;C140 call VDP_WRITE_BLOCK
        JMP  SCREENTEXT_WRITE_PART_LOOP               ;C146 go to SCREENTEXT_WRITE_PART_LOOP
 *
 * --- SCREENTEXT_PRINT_READY
@@ -197,8 +175,7 @@ SCREENTEXT_PRINT_LINE_LOOP
 SCREENTEXT_PRINT_READY
        DECT R10                                      ;C148 make room on the return stack
        MOV  R11,*R10                                 ;C14A save the return address
-       BL   @BANKCALL_INDEXED                        ;C14C call BANKCALL_INDEXED
-       DATA >1611                                    ;C150 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @VDP_SCROLL_SCREEN                       ;C14C call VDP_SCROLL_SCREEN
        LI   R1,SCREENTEXT_DATA_C15C                  ;C152 R1 = address of SCREENTEXT_DATA_C15C
        DECT R9                                       ;C156 subtract 2 from R9
        CLR  *R9                                      ;C158 the value at R9 = 0
@@ -208,7 +185,7 @@ SCREENTEXT_DATA_C15C
        TEXT ' READY *'                               ;C15E text
 *
 * --- SCREENTEXT_GET_WINDOW_WIDTH
-* Called from 4 places
+* Called from 3 places
 SCREENTEXT_GET_WINDOW_WIDTH
        MOV  @SYSDATA_SCREEN_WIDTH,R0                 ;C166 copy SYSDATA_SCREEN_WIDTH to R0
        MOVB @SYSDATA_MARGINS,R12                     ;C16A copy byte SYSDATA_MARGINS to R12
@@ -295,8 +272,7 @@ SCREENTEXT_READ_SCREEN_LINE_LOOP2
        MOV  @PAD_ARG,R0                              ;C22E copy PAD_ARG to R0
        BL   @LINEINPUT_SPLIT_ROW_COLUMN              ;C232 call LINEINPUT_SPLIT_ROW_COLUMN
        JNE  SCREENTEXT_READ_SCREEN_LINE_STEP_ARG     ;C236 if not equal (or not zero), go to SCREENTEXT_READ_SCREEN_LINE_STEP_ARG
-       BL   @BANKCALL_INDEXED                        ;C238 call BANKCALL_INDEXED
-       DATA >1613                                    ;C23C inline: call VDP_READ_BYTE (no bank change)
+       BL   @VDP_READ_BYTE                           ;C238 call VDP_READ_BYTE
        INC  @SCREENTEXT_DATA_C280                    ;C23E add 1 to SCREENTEXT_DATA_C280
        MOVB R1,*R3+                                  ;C242 copy byte R1 to the value at R3 (then step R3)
 SCREENTEXT_READ_SCREEN_LINE_STEP_ARG

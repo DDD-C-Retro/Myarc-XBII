@@ -13,6 +13,7 @@ CONSOLE_KEY_SCAN         EQU  >000E  ; console ROM: key scan
 CONSOLE_REAL_SUBTRACT    EQU  >0D7C  ; console ROM: real subtract
 CONSOLE_REAL_ADD         EQU  >0D80  ; console ROM: real add
 CONSOLE_REAL_MULTIPLY    EQU  >0E88  ; console ROM: real multiply
+CONSOLE_REAL_FINISH      EQU  >0F18  ; console ROM: end of real multiply: remove a leading 0, round, set exponent and sign
 CONSOLE_REAL_DIVIDE      EQU  >0FF4  ; console ROM: real divide
 CONSOLE_TEXT_TO_REAL     EQU  >11B2  ; console ROM: text to real
 CONSOLE_REAL_TO_INTEGER  EQU  >12B8  ; console ROM: real to integer

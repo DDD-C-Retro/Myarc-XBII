@@ -12,49 +12,51 @@
 *   BRANCH_GOSUB_STATEMENT
 *   BRANCH_GOTO_STATEMENT
 *   BRANCH_RETURN_STATEMENT
+*   BRANCH_ON_WARNING
+*   BRANCH_ON_ERROR
+*   BRANCH_ON_BREAK
 *   BRANCH_IF_STATEMENT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- BRANCH_GO_STATEMENT
 * Used for: statement GO
 BRANCH_GO_STATEMENT
        CLR  R3                                       ;D72A R3 = 0
-       JMP  BRANCH_ERR_LINE_NOT_FOUND_D78E           ;D72C go to BRANCH_ERR_LINE_NOT_FOUND_D78E
+       JMP  BRANCH_GO_TO_OR_SUB                      ;D72C go to BRANCH_GO_TO_OR_SUB
 *
 * --- BRANCH_ON_STATEMENT
 * Used for: statement ON
 BRANCH_ON_STATEMENT
-       CB   R8,@OPERATOR_DATA_DC8C+1                 ;D72E compare byte R8 with OPERATOR_DATA_DC8C+1 [>A6 WARNING]
-       JEQ  FORNEXT_NEXT_STATEMENT_LOOP3             ;D732 if equal (or zero), go to FORNEXT_NEXT_STATEMENT_LOOP3
-       CB   R8,@OPERATOR_DATA_DC78+1                 ;D734 compare byte R8 with OPERATOR_DATA_DC78+1 [>A5 ERROR]
-       JEQ  FORNEXT_NEXT_STATEMENT_LOOP2             ;D738 if equal (or zero), go to FORNEXT_NEXT_STATEMENT_LOOP2
-       CB   R8,@OPERATOR_DATA_DAD2+1                 ;D73A compare byte R8 with OPERATOR_DATA_DAD2+1 [>8E BREAK]
-       JEQ  FORNEXT_NEXT_STATEMENT_LOOP4             ;D73E if equal (or zero), go to FORNEXT_NEXT_STATEMENT_LOOP4
+       CB   R8,@TOKENS_WARNING                       ;D72E is the token WARNING?
+       JEQ  FORNEXT_GO_TO_ON_WARNING                 ;D732 if equal (or zero), go to FORNEXT_GO_TO_ON_WARNING
+       CB   R8,@TOKENS_ERROR                         ;D734 is the token ERROR?
+       JEQ  FORNEXT_GO_TO_ON_ERROR                   ;D738 if equal (or zero), go to FORNEXT_GO_TO_ON_ERROR
+       CB   R8,@TOKENS_BREAK                         ;D73A is the token BREAK?
+       JEQ  FORNEXT_GO_TO_ON_BREAK                   ;D73E if equal (or zero), go to FORNEXT_GO_TO_ON_BREAK
        BL   @PARSE_EXPRESSION                        ;D740 call PARSE_EXPRESSION
-BRANCH_DATA_D744
+BRANCH_ON_STOP_TOKEN
        DATA >B366                                    ;D744 inline: stop at token >B3 (,) or lower priority
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;D746 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
        JEQ  BRANCH_ON_STATEMENT_ERR_STRING_NUMBER_MISMATCH ;D74C if equal (or zero), go to BRANCH_ON_STATEMENT_ERR_STRING_NUMBER_MISMATCH
        BL   @CONVERT_FAC_TO_INTEGER                  ;D74E call CONVERT_FAC_TO_INTEGER
        MOVB @PAD_FAC_ERROR,R0                        ;D752 copy byte PAD_FAC_ERROR to R0
-       JNE  BRANCH_ON_STATEMENT_D75E                 ;D756 if not equal (or not zero), go to BRANCH_ON_STATEMENT_D75E
+       JNE  BRANCH_ON_STATEMENT_ERR_OUT_OF_RANGE     ;D756 if not equal (or not zero), go to BRANCH_ON_STATEMENT_ERR_OUT_OF_RANGE
        MOV  @PAD_FAC,R3                              ;D758 copy PAD_FAC to R3
-       JGT  BRANCH_ERR_LINE_NOT_FOUND_D784           ;D75C if greater, signed, go to BRANCH_ERR_LINE_NOT_FOUND_D784
-BRANCH_ON_STATEMENT_D75E
+       JGT  BRANCH_ON_STATEMENT_GO                   ;D75C if greater, signed, go to BRANCH_ON_STATEMENT_GO
+BRANCH_ON_STATEMENT_ERR_OUT_OF_RANGE
        LI   R0,>2600                                 ;D75E error number: INDEX OUT OF RANGE
        JMP  BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR    ;D762 go to BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR
 BRANCH_ON_STATEMENT_ERR_STRING_NUMBER_MISMATCH
-       LI   R0,>0703                                 ;D764 error number: STRING-NUMBER MISMATCH
-       JMP  BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR    ;D768 go to BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR
+       BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH
 *
 * --- BRANCH_ERR_SYNTAX_EXIT
 * Called from 1 place
 BRANCH_ERR_SYNTAX_EXIT
-       LI   R0,>0303                                 ;D76A error number: SYNTAX ERROR
-       JMP  BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR    ;D76E go to BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR
-BRANCH_ERR_SYNTAX_EXIT_LOOP
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR
+BRANCH_RESTORE_LINE_AND_REPORT
        MOV  @PAD_FAC+4,@PAD_LINE_PTR                 ;D770 copy PAD_FAC+4 to PAD_LINE_PTR
 *
 * --- BRANCH_ERR_LINE_NOT_FOUND
@@ -67,70 +69,68 @@ BRANCH_ERR_LINE_NOT_FOUND_ERR_RETURN_WITHOUT_GOSUB
        LI   R0,>1203                                 ;D77C error number: RETURN WITHOUT GOSUB
 BRANCH_ERR_LINE_NOT_FOUND_RAISE_ERROR
        BL   @ERROR_REPORT                            ;D780 call ERROR_REPORT
-BRANCH_ERR_LINE_NOT_FOUND_D784
-       CB   R8,@OPERATOR_DATA_DAA8+1                 ;D784 compare byte R8 with OPERATOR_DATA_DAA8+1 [>85 GO]
-       JNE  BRANCH_ERR_LINE_NOT_FOUND_D79A           ;D788 if not equal (or not zero), go to BRANCH_ERR_LINE_NOT_FOUND_D79A
+BRANCH_ON_STATEMENT_GO
+       CB   R8,@TOKENS_GO                            ;D784 is the token GO?
+       JNE  BRANCH_ON_STATEMENT_GOTO                 ;D788 if not equal (or not zero), go to BRANCH_ON_STATEMENT_GOTO
        BL   @TOKEN_FETCH_NEXT                        ;D78A call TOKEN_FETCH_NEXT
-BRANCH_ERR_LINE_NOT_FOUND_D78E
-       CB   R8,@OPERATOR_DATA_DCA0+1                 ;D78E compare byte R8 with OPERATOR_DATA_DCA0+1 [>B1 TO]
-       JEQ  BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT2   ;D792 if equal (or zero), go to BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT2
-       CB   R8,@OPERATOR_DATA_DC5A+1                 ;D794 compare byte R8 with OPERATOR_DATA_DC5A+1 [>A1 SUB]
-       JMP  BRANCH_ERR_LINE_NOT_FOUND_D7A4           ;D798 go to BRANCH_ERR_LINE_NOT_FOUND_D7A4
-BRANCH_ERR_LINE_NOT_FOUND_D79A
-       CB   R8,@OPERATOR_DATA_DB36+1                 ;D79A compare byte R8 with OPERATOR_DATA_DB36+1 [>86 GOTO]
-       JEQ  BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT2   ;D79E if equal (or zero), go to BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT2
-       CB   R8,@OPERATOR_DATA_DB98+1                 ;D7A0 compare byte R8 with OPERATOR_DATA_DB98+1 [>87 GOSUB]
-BRANCH_ERR_LINE_NOT_FOUND_D7A4
+BRANCH_GO_TO_OR_SUB
+       CB   R8,@TOKENS_TO                            ;D78E is the token TO?
+       JEQ  BRANCH_GOTO_STATEMENT_NEXT_TOKEN         ;D792 if equal (or zero), go to BRANCH_GOTO_STATEMENT_NEXT_TOKEN
+       CB   R8,@TOKENS_SUB                           ;D794 is the token SUB?
+       JMP  BRANCH_CHECK_GOSUB                       ;D798 go to BRANCH_CHECK_GOSUB
+BRANCH_ON_STATEMENT_GOTO
+       CB   R8,@TOKENS_GOTO                          ;D79A is the token GOTO?
+       JEQ  BRANCH_GOTO_STATEMENT_NEXT_TOKEN         ;D79E if equal (or zero), go to BRANCH_GOTO_STATEMENT_NEXT_TOKEN
+       CB   R8,@TOKENS_GOSUB                         ;D7A0 is the token GOSUB?
+BRANCH_CHECK_GOSUB
        JNE  BRANCH_ERR_SYNTAX_EXIT                   ;D7A4 if not equal (or not zero), go to BRANCH_ERR_SYNTAX_EXIT
        BL   @TOKEN_FETCH_NEXT                        ;D7A6 call TOKEN_FETCH_NEXT
-       JMP  BRANCH_GOSUB_STATEMENT_GET_PROGRAM_PTR   ;D7AA go to BRANCH_GOSUB_STATEMENT_GET_PROGRAM_PTR
-BRANCH_ERR_LINE_NOT_FOUND_LOOP
+       JMP  BRANCH_GOSUB_STATEMENT_PUSH_RETURN_PLACE ;D7AA go to BRANCH_GOSUB_STATEMENT_PUSH_RETURN_PLACE
+BRANCH_GO_TO_ERR_SYNTAX
        JMP  BRANCH_ERR_SYNTAX_EXIT                   ;D7AC go to BRANCH_ERR_SYNTAX_EXIT
 *
 * --- BRANCH_GOSUB_STATEMENT
 * Used for: statement GOSUB
 BRANCH_GOSUB_STATEMENT
        CLR  R3                                       ;D7AE R3 = 0
-BRANCH_GOSUB_STATEMENT_GET_PROGRAM_PTR
+BRANCH_GOSUB_STATEMENT_PUSH_RETURN_PLACE
        LI   R1,PAD_FAC                               ;D7B0 R1 = address of PAD_FAC
        MOV  R3,*R1+                                  ;D7B4 copy R3 to the value at R1 (then step R1)
-       MOVB @BRANCH_DATA_D744+1,*R1+                 ;D7B6 copy byte BRANCH_DATA_D744+1 to the value at R1 (then step R1) [>66 'f']
+       MOVB @TOKENS_MARK_GOSUB,*R1+                  ;D7B6 copy byte TOKENS_MARK_GOSUB to the value at R1 (then step R1)
        INC  R1                                       ;D7BA add 1 to R1
        MOV  @PAD_PROGRAM_PTR,*R1                     ;D7BC copy PAD_PROGRAM_PTR to the value at R1
        INCT *R1+                                     ;D7C0 add 2 to the value at R1 (then step R1)
        MOV  @PAD_LINE_PTR,*R1                        ;D7C2 copy PAD_LINE_PTR to the value at R1
        BL   @VALUE_PUSH_FAC                          ;D7C6 call VALUE_PUSH_FAC
        MOV  @PAD_FAC,R3                              ;D7CA copy PAD_FAC to R3
-       JMP  BRANCH_GOTO_STATEMENT_D7D2               ;D7CE go to BRANCH_GOTO_STATEMENT_D7D2
+       JMP  BRANCH_GOTO_STATEMENT_LINE_NUMBER        ;D7CE go to BRANCH_GOTO_STATEMENT_LINE_NUMBER
 *
 * --- BRANCH_GOTO_STATEMENT
 * Used for: statement GOTO
 BRANCH_GOTO_STATEMENT
        CLR  R3                                       ;D7D0 R3 = 0
-BRANCH_GOTO_STATEMENT_D7D2
-       CB   R8,@LET_DATA_DDA8+1                      ;D7D2 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JNE  BRANCH_ERR_LINE_NOT_FOUND_LOOP           ;D7D6 if not equal (or not zero), go to BRANCH_ERR_LINE_NOT_FOUND_LOOP
-BRANCH_GOTO_STATEMENT_CALL_NEXT_WORD
+BRANCH_GOTO_STATEMENT_LINE_NUMBER
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D7D2 is the token a line number ?
+       JNE  BRANCH_GO_TO_ERR_SYNTAX                  ;D7D6 if not equal (or not zero), go to BRANCH_GO_TO_ERR_SYNTAX
+BRANCH_GOTO_STATEMENT_READ_LINE_NUMBER
        BL   @PROGREAD_NEXT_WORD                      ;D7D8 call PROGREAD_NEXT_WORD
        DEC  @PAD_PROGRAM_PTR                         ;D7DC subtract 1 from PAD_PROGRAM_PTR
        DEC  R3                                       ;D7E0 subtract 1 from R3
-       JGT  BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT    ;D7E2 if greater, signed, go to BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT
+       JGT  BRANCH_GOTO_STATEMENT_NOT_THIS_ONE       ;D7E2 if greater, signed, go to BRANCH_GOTO_STATEMENT_NOT_THIS_ONE
        MOV  @PAD_LINE_PTR,@PAD_FAC+4                 ;D7E4 copy PAD_LINE_PTR to PAD_FAC+4
-       BL   @BANKCALL_INDEXED                        ;D7EA call BANKCALL_INDEXED
-       DATA >1705                                    ;D7EE inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;D7F0 copy PAD_LINE_PTR to R0
-       JEQ  BRANCH_ERR_SYNTAX_EXIT_LOOP              ;D7F4 if equal (or zero), go to BRANCH_ERR_SYNTAX_EXIT_LOOP
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
+       JEQ  BRANCH_RESTORE_LINE_AND_REPORT           ;D7F4 if equal (or zero), go to BRANCH_RESTORE_LINE_AND_REPORT
        INCT R10                                      ;D7F6 add 2 to R10
-       B    @PARSE_EXPRESSION_GET_FLAGS              ;D7F8 go to PARSE_EXPRESSION_GET_FLAGS
-BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT
+       B    @PARSE_NEXT_LINE                         ;D7F8 go to PARSE_NEXT_LINE
+BRANCH_GOTO_STATEMENT_NOT_THIS_ONE
        BL   @TOKEN_FETCH_NEXT                        ;D7FC call TOKEN_FETCH_NEXT
        BL   @VALUE_TEST_STATEMENT_END                ;D800 call VALUE_TEST_STATEMENT_END
-       JEQ  BRANCH_ON_STATEMENT_D75E                 ;D804 if equal (or zero), go to BRANCH_ON_STATEMENT_D75E
-       CB   R8,@SUBPROGRAM_DATA_E240                 ;D806 compare byte R8 with SUBPROGRAM_DATA_E240 [>B3 ,]
+       JEQ  BRANCH_ON_STATEMENT_ERR_OUT_OF_RANGE     ;D804 if equal (or zero), go to BRANCH_ON_STATEMENT_ERR_OUT_OF_RANGE
+       CB   R8,@TOKENS_COMMA_2                       ;D806 is the token , ?
        JNE  BRANCH_ERR_SYNTAX_EXIT                   ;D80A if not equal (or not zero), go to BRANCH_ERR_SYNTAX_EXIT
-BRANCH_GOTO_STATEMENT_CALL_FETCH_NEXT2
+BRANCH_GOTO_STATEMENT_NEXT_TOKEN
        BL   @TOKEN_FETCH_NEXT                        ;D80C call TOKEN_FETCH_NEXT
-       JMP  BRANCH_GOTO_STATEMENT_D7D2               ;D810 go to BRANCH_GOTO_STATEMENT_D7D2
+       JMP  BRANCH_GOTO_STATEMENT_LINE_NUMBER        ;D810 go to BRANCH_GOTO_STATEMENT_LINE_NUMBER
 *
 * --- BRANCH_RETURN_STATEMENT
 * Used for: statement RETURN
@@ -138,166 +138,138 @@ BRANCH_RETURN_STATEMENT
        C    @PAD_VALUE_STACK,@PAD_STACK_BASE         ;D812 compare PAD_VALUE_STACK with PAD_STACK_BASE
        JLE  BRANCH_ERR_LINE_NOT_FOUND_ERR_RETURN_WITHOUT_GOSUB ;D818 if lower or same, unsigned, go to BRANCH_ERR_LINE_NOT_FOUND_ERR_RETURN_WITHOUT_GOSUB
        MOV  @PAD_VALUE_STACK,R6                      ;D81A copy PAD_VALUE_STACK to R6
-       CB   @>0002(R6),@BRANCH_DATA_D744+1           ;D81E compare the byte at R6+2 with BRANCH_DATA_D744+1 [>66 'f']
-       JEQ  BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END ;D824 if equal (or zero), go to BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END
-       CB   @>0002(R6),@OPERATOR_DATA_DB7A+1         ;D826 compare the byte at R6+2 with OPERATOR_DATA_DB7A+1 [>69 'i']
-       JEQ  BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END2 ;D82C if equal (or zero), go to BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END2
-       CB   @>0002(R6),@FORNEXT_DATA_D452+1          ;D82E compare the byte at R6+2 with FORNEXT_DATA_D452+1 [>6A 'j']
+       CB   @>0002(R6),@TOKENS_MARK_GOSUB            ;D81E compare the byte at R6+2 with TOKENS_MARK_GOSUB
+       JEQ  BRANCH_RETURN_STATEMENT_FROM_GOSUB       ;D824 if equal (or zero), go to BRANCH_RETURN_STATEMENT_FROM_GOSUB
+       CB   @>0002(R6),@TOKENS_MARK_ERROR            ;D826 compare the byte at R6+2 with TOKENS_MARK_ERROR
+       JEQ  BRANCH_RETURN_STATEMENT_FROM_ERROR       ;D82C if equal (or zero), go to BRANCH_RETURN_STATEMENT_FROM_ERROR
+       CB   @>0002(R6),@TOKENS_MARK_SUB_2            ;D82E compare the byte at R6+2 with TOKENS_MARK_SUB_2
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D834 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
        JMP  BRANCH_RETURN_STATEMENT                  ;D83A go to BRANCH_RETURN_STATEMENT
-BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END
+BRANCH_RETURN_STATEMENT_FROM_GOSUB
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D83C subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
        CLR  R3                                       ;D842 R3 = 0
        BL   @VALUE_TEST_STATEMENT_END                ;D844 call VALUE_TEST_STATEMENT_END
-       JNE  BRANCH_RETURN_STATEMENT_CALL_ERR_SYNTAX_EXIT ;D848 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_CALL_ERR_SYNTAX_EXIT
-BRANCH_RETURN_STATEMENT_LOOP
+       JNE  BRANCH_RETURN_STATEMENT_ERR_SYNTAX       ;D848 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_ERR_SYNTAX
+BRANCH_RETURN_STATEMENT_GO_BACK
        MOV  @>0004(R6),@PAD_PROGRAM_PTR              ;D84A copy the field at R6+4 to PAD_PROGRAM_PTR
        MOV  @>0006(R6),@PAD_LINE_PTR                 ;D850 copy the field at R6+6 to PAD_LINE_PTR
-       B    @PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT2   ;D856 go to PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_CALL_TEST_STATEMENT_END2
+       B    @PARSE_SKIP_STATEMENT_READ_ON            ;D856 go to PARSE_SKIP_STATEMENT_READ_ON
+BRANCH_RETURN_STATEMENT_FROM_ERROR
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;D85A subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
        BL   @VALUE_TEST_STATEMENT_END                ;D860 call VALUE_TEST_STATEMENT_END
-       JEQ  BRANCH_RETURN_STATEMENT_LOOP             ;D864 if equal (or zero), go to BRANCH_RETURN_STATEMENT_LOOP
+       JEQ  BRANCH_RETURN_STATEMENT_GO_BACK          ;D864 if equal (or zero), go to BRANCH_RETURN_STATEMENT_GO_BACK
        CLR  R3                                       ;D866 R3 = 0
-       CB   R8,@LET_DATA_DDA8+1                      ;D868 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JEQ  BRANCH_GOTO_STATEMENT_CALL_NEXT_WORD     ;D86C if equal (or zero), go to BRANCH_GOTO_STATEMENT_CALL_NEXT_WORD
-       CB   R8,@OPERATOR_DATA_DAEA+1                 ;D86E compare byte R8 with OPERATOR_DATA_DAEA+1 [>96 NEXT]
-       JEQ  BRANCH_RETURN_STATEMENT_LOOP             ;D872 if equal (or zero), go to BRANCH_RETURN_STATEMENT_LOOP
-BRANCH_RETURN_STATEMENT_CALL_ERR_SYNTAX_EXIT
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D868 is the token a line number ?
+       JEQ  BRANCH_GOTO_STATEMENT_READ_LINE_NUMBER   ;D86C if equal (or zero), go to BRANCH_GOTO_STATEMENT_READ_LINE_NUMBER
+       CB   R8,@TOKENS_NEXT                          ;D86E is the token NEXT?
+       JEQ  BRANCH_RETURN_STATEMENT_GO_BACK          ;D872 if equal (or zero), go to BRANCH_RETURN_STATEMENT_GO_BACK
+BRANCH_RETURN_STATEMENT_ERR_SYNTAX
        BL   @BRANCH_ERR_SYNTAX_EXIT                  ;D874 call BRANCH_ERR_SYNTAX_EXIT
-BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT
+*
+* --- BRANCH_ON_WARNING
+* ON WARNING
+BRANCH_ON_WARNING
        BL   @TOKEN_FETCH_NEXT                        ;D878 call TOKEN_FETCH_NEXT
-       CB   R8,@OPERATOR_DATA_DC30+1                 ;D87C compare byte R8 with OPERATOR_DATA_DC30+1 [>9C PRINT]
-       JNE  BRANCH_RETURN_STATEMENT_D88E             ;D880 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_D88E
-       LI   R1,>0012                                 ;D882 R1 = >0012 (18)
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D886 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D88C go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_D88E
-       CB   R8,@OPERATOR_DATA_DC1E+1                 ;D88E compare byte R8 with OPERATOR_DATA_DC1E+1 [>98 STOP]
-       JNE  BRANCH_RETURN_STATEMENT_D8A0             ;D892 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_D8A0
-       LI   R1,>0014                                 ;D894 R1 = >0014 (20)
-       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D898 turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D89E go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_D8A0
-       CB   R8,@OPERATOR_DATA_DAEA+1                 ;D8A0 compare byte R8 with OPERATOR_DATA_DAEA+1 [>96 NEXT]
-       JNE  BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;D8A4 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
-       LI   R1,>0012                                 ;D8A6 R1 = >0012 (18)
-       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D8AA turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       INCT R1                                       ;D8B0 add 2 to R1
-       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D8B2 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
+       CB   R8,@TOKENS_PRINT                         ;D87C is the token PRINT?
+       JNE  BRANCH_ON_WARNING_STOP                   ;D880 if not equal (or not zero), go to BRANCH_ON_WARNING_STOP
+       SZC  @SYSDATA_CONST_8000+18,@PAD_FLAGS        ; clear flag bit >0040
+       JMP  BRANCH_ON_CHECK_END                      ;D88C go to BRANCH_ON_CHECK_END
+BRANCH_ON_WARNING_STOP
+       CB   R8,@TOKENS_STOP                          ;D88E is the token STOP?
+       JNE  BRANCH_ON_WARNING_NEXT                   ;D892 if not equal (or not zero), go to BRANCH_ON_WARNING_NEXT
+       SOC  @SYSDATA_CONST_8000+20,@PAD_FLAGS        ; set flag bit >0020
+       JMP  BRANCH_ON_CHECK_END                      ;D89E go to BRANCH_ON_CHECK_END
+BRANCH_ON_WARNING_NEXT
+       CB   R8,@TOKENS_NEXT                          ;D8A0 is the token NEXT?
+       JNE  BRANCH_ON_ERR_SYNTAX                     ;D8A4 if not equal (or not zero), go to BRANCH_ON_ERR_SYNTAX
+       SOC  @SYSDATA_CONST_8000+18,@PAD_FLAGS        ; set flag bit >0040
+       SZC  @SYSDATA_CONST_8000+20,@PAD_FLAGS        ; clear flag bit >0020
+BRANCH_ON_CHECK_END
        BL   @TOKEN_FETCH_NEXT                        ;D8B8 call TOKEN_FETCH_NEXT
        BL   @VALUE_TEST_STATEMENT_END                ;D8BC call VALUE_TEST_STATEMENT_END
-       JEQ  BRANCH_RETURN_STATEMENT_CLEAR_IO_ERROR   ;D8C0 if equal (or zero), go to BRANCH_RETURN_STATEMENT_CLEAR_IO_ERROR
-BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
+       JEQ  BRANCH_ON_DONE                           ;D8C0 if equal (or zero), go to BRANCH_ON_DONE
+BRANCH_ON_ERR_SYNTAX
        B    @BRANCH_ERR_SYNTAX_EXIT                  ;D8C2 go to BRANCH_ERR_SYNTAX_EXIT
-BRANCH_RETURN_STATEMENT_CLEAR_IO_ERROR
+BRANCH_ON_DONE
        CLR  @CARTVARS_IO_ERROR                       ;D8C6 CARTVARS_IO_ERROR = 0
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D8CA go to PARSE_EXPRESSION_GET_CHAT
-BRANCH_RETURN_STATEMENT_LOOP2
+       B    @PARSE_EXPRESSION_CONTINUE               ;D8CA go to PARSE_EXPRESSION_CONTINUE
+BRANCH_ON_ERROR_ERR_LINE_NOT_FOUND
        BL   @BRANCH_ERR_LINE_NOT_FOUND               ;D8CE call BRANCH_ERR_LINE_NOT_FOUND
-BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT3
+*
+* --- BRANCH_ON_ERROR
+* ON ERROR
+BRANCH_ON_ERROR
        BL   @TOKEN_FETCH_NEXT                        ;D8D2 call TOKEN_FETCH_NEXT
-       CB   R8,@LET_DATA_DDA8+1                      ;D8D6 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JNE  BRANCH_RETURN_STATEMENT_D902             ;D8DA if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_D902
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D8D6 is the token a line number ?
+       JNE  BRANCH_ON_ERROR_STOP                     ;D8DA if not equal (or not zero), go to BRANCH_ON_ERROR_STOP
        BL   @PROGREAD_NEXT_WORD                      ;D8DC call PROGREAD_NEXT_WORD
        DEC  @PAD_PROGRAM_PTR                         ;D8E0 subtract 1 from PAD_PROGRAM_PTR
        MOV  @PAD_LINE_PTR,@PAD_FAC+4                 ;D8E4 copy PAD_LINE_PTR to PAD_FAC+4
-       BL   @BANKCALL_INDEXED                        ;D8EA call BANKCALL_INDEXED
-       DATA >1705                                    ;D8EE inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;D8F0 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        MOV  @PAD_FAC+4,@PAD_LINE_PTR                 ;D8F4 copy PAD_FAC+4 to PAD_LINE_PTR
        MOV  R0,@CARTVARS_ON_ERROR_LINE               ;D8FA copy R0 to CARTVARS_ON_ERROR_LINE
-       JEQ  BRANCH_RETURN_STATEMENT_LOOP2            ;D8FE if equal (or zero), go to BRANCH_RETURN_STATEMENT_LOOP2
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D900 go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_D902
-       CB   R8,@OPERATOR_DATA_DC1E+1                 ;D902 compare byte R8 with OPERATOR_DATA_DC1E+1 [>98 STOP]
-       JNE  BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;D906 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
+       JEQ  BRANCH_ON_ERROR_ERR_LINE_NOT_FOUND       ;D8FE if equal (or zero), go to BRANCH_ON_ERROR_ERR_LINE_NOT_FOUND
+       JMP  BRANCH_ON_CHECK_END                      ;D900 go to BRANCH_ON_CHECK_END
+BRANCH_ON_ERROR_STOP
+       CB   R8,@TOKENS_STOP                          ;D902 is the token STOP?
+       JNE  BRANCH_ON_ERR_SYNTAX                     ;D906 if not equal (or not zero), go to BRANCH_ON_ERR_SYNTAX
        CLR  @CARTVARS_ON_ERROR_LINE                  ;D908 CARTVARS_ON_ERROR_LINE = 0
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D90C go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT4
+       JMP  BRANCH_ON_CHECK_END                      ;D90C go to BRANCH_ON_CHECK_END
+*
+* --- BRANCH_ON_BREAK
+* ON BREAK
+BRANCH_ON_BREAK
        BL   @TOKEN_FETCH_NEXT                        ;D90E call TOKEN_FETCH_NEXT
        LI   R1,>001C                                 ;D912 R1 = >001C (28)
-       CB   R8,@OPERATOR_DATA_DC1E+1                 ;D916 compare byte R8 with OPERATOR_DATA_DC1E+1 [>98 STOP]
-       JNE  BRANCH_RETURN_STATEMENT_D924             ;D91A if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_D924
+       CB   R8,@TOKENS_STOP                          ;D916 is the token STOP?
+       JNE  BRANCH_ON_BREAK_NEXT                     ;D91A if not equal (or not zero), go to BRANCH_ON_BREAK_NEXT
        SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D91C turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D922 go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_RETURN_STATEMENT_D924
-       CB   R8,@OPERATOR_DATA_DAEA+1                 ;D924 compare byte R8 with OPERATOR_DATA_DAEA+1 [>96 NEXT]
-       JNE  BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;D928 if not equal (or not zero), go to BRANCH_RETURN_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
+       JMP  BRANCH_ON_CHECK_END                      ;D922 go to BRANCH_ON_CHECK_END
+BRANCH_ON_BREAK_NEXT
+       CB   R8,@TOKENS_NEXT                          ;D924 is the token NEXT?
+       JNE  BRANCH_ON_ERR_SYNTAX                     ;D928 if not equal (or not zero), go to BRANCH_ON_ERR_SYNTAX
        SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D92A turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
-       JMP  BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2 ;D930 go to BRANCH_RETURN_STATEMENT_CALL_FETCH_NEXT2
+       JMP  BRANCH_ON_CHECK_END                      ;D930 go to BRANCH_ON_CHECK_END
 *
 * --- BRANCH_IF_STATEMENT
 * Used for: statement IF
 BRANCH_IF_STATEMENT
        BL   @PARSE_EXPRESSION                        ;D932 call PARSE_EXPRESSION
-BRANCH_DATA_D936
+BRANCH_IF_STOP_TOKEN
        DATA >B367                                    ;D936 inline: stop at token >B3 (,) or lower priority
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;D938 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
        JEQ  BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR     ;D93E if equal (or zero), go to BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR
-       CLR  R3                                       ;D940 R3 = 0
-       CB   R8,@SYSCALL_DATA_E5D2+1                  ;D942 compare byte R8 with SYSCALL_DATA_E5D2+1 [>B0 THEN]
+       CLR  R3                                       ;D940 R3 = 0: THEN with a line number goes on in ON GOTO, which counts R3 down
+       CB   R8,@TOKENS_THEN                          ;D942 is the token THEN?
        JNE  BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR     ;D946 if not equal (or not zero), go to BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR
        MOV  @PAD_FAC,R0                              ;D948 copy PAD_FAC to R0
-       JNE  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT      ;D94C if not equal (or not zero), go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT
+       JNE  BRANCH_IF_STATEMENT_RUN_THIS_PART        ;D94C if not equal (or not zero), go to BRANCH_IF_STATEMENT_RUN_THIS_PART
        BL   @TOKEN_FETCH_NEXT                        ;D94E call TOKEN_FETCH_NEXT
-       CB   R8,@LET_DATA_DDA8+1                      ;D952 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JNE  BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR  ;D956 if not equal (or not zero), go to BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D952 is the token a line number ?
+       JNE  BRANCH_IF_STATEMENT_FIND_ELSE            ;D956 if not equal (or not zero), go to BRANCH_IF_STATEMENT_FIND_ELSE
        INCT @PAD_PROGRAM_PTR                         ;D958 add 2 to PAD_PROGRAM_PTR
        BL   @TOKEN_FETCH_NEXT                        ;D95C call TOKEN_FETCH_NEXT
-BRANCH_IF_STATEMENT_LOOP
-       CB   R8,@SYSCALL_DATA_E586+1                  ;D960 compare byte R8 with SYSCALL_DATA_E586+1 [>81 ELSE]
-       JEQ  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT      ;D964 if equal (or zero), go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT
-       B    @PARSE_NEXT_ON_SAME_LINE_D2F2            ;D966 go to PARSE_NEXT_ON_SAME_LINE_D2F2
-BRANCH_IF_STATEMENT_LOOP2
-       B    @BRANCH_GOTO_STATEMENT_CALL_NEXT_WORD    ;D96A go to BRANCH_GOTO_STATEMENT_CALL_NEXT_WORD
-BRANCH_IF_STATEMENT_CALL_FETCH_NEXT
+BRANCH_IF_STATEMENT_CHECK_ELSE
+       CB   R8,@TOKENS_ELSE                          ;D960 is the token ELSE?
+       JEQ  BRANCH_IF_STATEMENT_RUN_THIS_PART        ;D964 if equal (or zero), go to BRANCH_IF_STATEMENT_RUN_THIS_PART
+       B    @PARSE_AFTER_IF                          ;D966 go to PARSE_AFTER_IF
+BRANCH_IF_STATEMENT_GOTO
+       B    @BRANCH_GOTO_STATEMENT_READ_LINE_NUMBER  ;D96A go to BRANCH_GOTO_STATEMENT_READ_LINE_NUMBER
+BRANCH_IF_STATEMENT_RUN_THIS_PART
        BL   @TOKEN_FETCH_NEXT                        ;D96E call TOKEN_FETCH_NEXT
-       CB   R8,@LET_DATA_DDA8+1                      ;D972 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JEQ  BRANCH_IF_STATEMENT_LOOP2                ;D976 if equal (or zero), go to BRANCH_IF_STATEMENT_LOOP2
+       CB   R8,@TOKENS_LINE_NUMBER                   ;D972 is the token a line number ?
+       JEQ  BRANCH_IF_STATEMENT_GOTO                 ;D976 if equal (or zero), go to BRANCH_IF_STATEMENT_GOTO
        BL   @VALUE_TEST_STATEMENT_END                ;D978 call VALUE_TEST_STATEMENT_END
        JEQ  BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR     ;D97C if equal (or zero), go to BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR
        LI   R8,>8200                                 ;D97E R8 = >8200
        MOVB R8,@PAD_CHAT                             ;D982 copy byte R8 to PAD_CHAT
        DEC  @PAD_PROGRAM_PTR                         ;D986 subtract 1 from PAD_PROGRAM_PTR
-       B    @PARSE_EXPRESSION_GET_CHAT               ;D98A go to PARSE_EXPRESSION_GET_CHAT
-BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR
-       LI   R3,>0001                                 ;D98E R3 = >0001 (1)
+       B    @PARSE_EXPRESSION_CONTINUE               ;D98A go to PARSE_EXPRESSION_CONTINUE
+BRANCH_IF_STATEMENT_FIND_ELSE
        BL   @VALUE_TEST_SEPARATOR                    ;D992 call VALUE_TEST_SEPARATOR
        JEQ  BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR     ;D996 if equal (or zero), go to BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR
-BRANCH_IF_STATEMENT_LOOP3
-       CB   R8,@SYSCALL_DATA_E586+1                  ;D998 compare byte R8 with SYSCALL_DATA_E586+1 [>81 ELSE]
-       JNE  BRANCH_IF_STATEMENT_D9A4                 ;D99C if not equal (or not zero), go to BRANCH_IF_STATEMENT_D9A4
-       DEC  R3                                       ;D99E subtract 1 from R3
-       JEQ  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT      ;D9A0 if equal (or zero), go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT
-       JMP  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2     ;D9A2 go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_IF_STATEMENT_D9A4
-       CB   R8,@SYSCALL_DATA_E5BA+1                  ;D9A4 compare byte R8 with SYSCALL_DATA_E5BA+1 [>84 IF]
-       JNE  BRANCH_IF_STATEMENT_D9AE                 ;D9A8 if not equal (or not zero), go to BRANCH_IF_STATEMENT_D9AE
-       INC  R3                                       ;D9AA add 1 to R3
-       JMP  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2     ;D9AC go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_IF_STATEMENT_D9AE
-       CB   R8,@SYSCALL_DATA_E6A6+1                  ;D9AE compare byte R8 with SYSCALL_DATA_E6A6+1 [>C7]
-       JL   BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR2 ;D9B2 if lower, unsigned, go to BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR2
-       CB   R8,@LET_DATA_DDA8+1                      ;D9B4 compare byte R8 with LET_DATA_DDA8+1 [>C9]
-       JEQ  BRANCH_IF_STATEMENT_STEP_PROGRAM_PTR     ;D9B8 if equal (or zero), go to BRANCH_IF_STATEMENT_STEP_PROGRAM_PTR
-       JL   BRANCH_IF_STATEMENT_CALL_FETCH_NEXT3     ;D9BA if lower, unsigned, go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT3
-BRANCH_IF_STATEMENT_CALL_TEST_SEPARATOR2
-       BL   @VALUE_TEST_SEPARATOR                    ;D9BC call VALUE_TEST_SEPARATOR
-       JEQ  BRANCH_IF_STATEMENT_LOOP                 ;D9C0 if equal (or zero), go to BRANCH_IF_STATEMENT_LOOP
-BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2
-       BL   @TOKEN_FETCH_NEXT                        ;D9C2 call TOKEN_FETCH_NEXT
-       JMP  BRANCH_IF_STATEMENT_LOOP3                ;D9C6 go to BRANCH_IF_STATEMENT_LOOP3
-BRANCH_IF_STATEMENT_STEP_PROGRAM_PTR
-       INCT @PAD_PROGRAM_PTR                         ;D9C8 add 2 to PAD_PROGRAM_PTR
-       JMP  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2     ;D9CC go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2
-BRANCH_IF_STATEMENT_CALL_FETCH_NEXT3
-       BL   @TOKEN_FETCH_NEXT                        ;D9CE call TOKEN_FETCH_NEXT
-       SRL  R8,8                                     ;D9D2 shift R8 right by 8 bits
-       A    R8,@PAD_PROGRAM_PTR                      ;D9D4 add R8 to PAD_PROGRAM_PTR
-       CLR  R8                                       ;D9D8 R8 = 0
-       JMP  BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2     ;D9DA go to BRANCH_IF_STATEMENT_CALL_FETCH_NEXT2
+       DEC  @PAD_PROGRAM_PTR                         ; the search starts with this token
+       BL   @PROGREAD_FIND_ELSE                      ; look for ELSE or the end of the line
+       JMP  BRANCH_IF_STATEMENT_CHECK_ELSE           ; after ELSE go on there, else with the next line
 BRANCH_IF_STATEMENT_ERR_SYNTAX_ERROR
-       LI   R0,>0303                                 ;D9DC error number: SYNTAX ERROR
-       BL   @ERROR_REPORT                            ;D9E0 call ERROR_REPORT
+       BL   @ERROR_REPORT_SYNTAX                     ; report SYNTAX ERROR

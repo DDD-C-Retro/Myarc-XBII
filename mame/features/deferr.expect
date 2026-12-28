@@ -1,0 +1,200 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+  IN 150  7 KEEP 3
+  A 7  3  7
+  IN 170  7 KEEP 3
+  BKEEP65AKEEP
+  IN 190  7 KEEP 3
+  C 7  3  6  7  3
+  IN 210  7 KEEP 3
+  D 7  5 KEEP
+  IN 230  7 KEEP 3
+  E 7 KEEP 3  3
+  IN 250  7 KEEP 3
+  IN 260  7 KEEP 3
+  IN 270  7 KEEP 3
+  IN 500  7 KEEP 3
+  G 7 KEEP 3  0
+
+  * READY *
+  >_
+== PRINT X;X$;Y
+
+
+
+  IN 150  7 KEEP 3
+  A 7  3  7
+  IN 170  7 KEEP 3
+  BKEEP65AKEEP
+  IN 190  7 KEEP 3
+  C 7  3  6  7  3
+  IN 210  7 KEEP 3
+  D 7  5 KEEP
+  IN 230  7 KEEP 3
+  E 7 KEEP 3  3
+  IN 250  7 KEEP 3
+  IN 260  7 KEEP 3
+  IN 270  7 KEEP 3
+  IN 500  7 KEEP 3
+  G 7 KEEP 3  0
+
+  * READY *
+  >PRINT X;X$;Y
+   7 KEEP 3
+
+  >
+== NEW
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >_
+== RUN
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 X=7::X$="KEEP"
+  >110 DEF F(X)=SQR(X)
+  >120 DEF G$(X$)=X$&CHR$(VAL(
+  X$))
+  >130 PRINT G$("ABC"&STR$(F(4
+  )))
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 12
+  0
+
+  >
+== PRINT X;X$
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 X=7::X$="KEEP"
+  >110 DEF F(X)=SQR(X)
+  >120 DEF G$(X$)=X$&CHR$(VAL(
+  X$))
+  >130 PRINT G$("ABC"&STR$(F(4
+  )))
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 12
+  0
+
+  >PRINT X;X$
+   7 KEEP
+
+  >
+== RUN
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 X=7::X$="KEEP"
+  >110 DEF F(X)=SQR(X)
+  >120 DEF G$(X$)=X$&CHR$(VAL(
+  X$))
+  >130 PRINT G$("ABC"&STR$(F(4
+  )))
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 12
+  0
+
+  >PRINT X;X$
+   7 KEEP
+
+  >130 PRINT F(F(16)-9)
+  >RUN
+
+  BAD ARGUMENT IN 110
+
+  >_
+== PRINT X;X$
+  * READY *
+  >100 X=7::X$="KEEP"
+  >110 DEF F(X)=SQR(X)
+  >120 DEF G$(X$)=X$&CHR$(VAL(
+  X$))
+  >130 PRINT G$("ABC"&STR$(F(4
+  )))
+  >RUN
+
+  STRING-NUMBER MISMATCH IN 12
+  0
+
+  >PRINT X;X$
+   7 KEEP
+
+  >130 PRINT F(F(16)-9)
+  >RUN
+
+  BAD ARGUMENT IN 110
+
+  >PRINT X;X$
+   7 KEEP
+
+  >

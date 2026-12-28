@@ -14,9 +14,10 @@
 *   CHARCOLOR_READ_COLOR_PAIR
 *   CHARCOLOR_READ_SECOND_COLOR
 *   CHARCOLOR_CALL_CHARPAT
-*   CHARCOLOR_COPY_TO_VIDEO_MEMORY
+*   CHARCOLOR_WRITE_SHAPES
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- CHARCOLOR_CALL_CLEAR
@@ -25,34 +26,30 @@ CHARCOLOR_CALL_CLEAR
        BL   @SPRITE_SET_VIDEO_POINTERS               ;264E call SPRITE_SET_VIDEO_POINTERS
        CLR  R5                                       ;2652 R5 = 0
        CI   R12,>0004                                ;2654 compare R12 with >0004 (4)
-       JEQ  CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY ;2658 if equal (or zero), go to CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY
-       BL   @BANKCALL_INDEXED                        ;265A call BANKCALL_INDEXED
-       DATA >1610                                    ;265E inline: call VDP_CLEAR_SCREEN (no bank change)
+       JEQ  CHARCOLOR_CALL_CLEAR_BITMAP ;2658 if equal (or zero), go to CHARCOLOR_CALL_CLEAR_BITMAP
+       BL   @VDP_CLEAR_SCREEN                        ;265A call VDP_CLEAR_SCREEN
        JMP  CHARCOLOR_CALL_CHARSET_26CA              ;2660 go to CHARCOLOR_CALL_CHARSET_26CA
-       MOV  @GFXDATA_SCREEN_SIZE(R12),R2             ;2662 copy entry R12 of GFXDATA_SCREEN_SIZE to R2
-       LI   R1,>2020                                 ;2666 R1 = >2020
-CHARCOLOR_CALL_CLEAR_LOOP
-       LI   R11,GFXMODE_CALL_MARGINS_2634            ;266A R11 = address of GFXMODE_CALL_MARGINS_2634
-*
-* --- CHARCOLOR_FILL_VIDEO_MEMORY
-* Called from 2 places
-CHARCOLOR_FILL_VIDEO_MEMORY
-       MOVB @PAD_XB_WORKSPACE+11,*R15                ;266E copy byte PAD_XB_WORKSPACE+11 to the value at R15
-       ORI  R5,>4000                                 ;2672 turn on bits >4000 in R5
-       MOVB R5,*R15                                  ;2676 copy byte R5 to the value at R15
-       JMP  CHARCOLOR_FILL_VIDEO_MEMORY_267A         ;2678 go to CHARCOLOR_FILL_VIDEO_MEMORY_267A
-CHARCOLOR_FILL_VIDEO_MEMORY_267A
-       MOVB R1,*R13                                  ;267A copy byte R1 to the value at R13
-       DEC  R2                                       ;267C subtract 1 from R2
-       JNE  CHARCOLOR_FILL_VIDEO_MEMORY_267A         ;267E if not equal (or not zero), go to CHARCOLOR_FILL_VIDEO_MEMORY_267A
-       B    *R11                                     ;2680 return to the caller
-CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY
+CHARCOLOR_CALL_CLEAR_BITMAP
        CLR  R1                                       ;2682 R1 = 0
        LI   R2,>1800                                 ;2684 R2 = >1800
        BL   @CHARCOLOR_FILL_VIDEO_MEMORY             ;2688 call CHARCOLOR_FILL_VIDEO_MEMORY
        LI   R5,>2000                                 ;268C R5 = >2000
        LI   R2,>1800                                 ;2690 R2 = >1800
-       JMP  CHARCOLOR_CALL_CLEAR_LOOP                ;2694 go to CHARCOLOR_CALL_CLEAR_LOOP
+       LI   R11,GFXMODE_CALL_MARGINS_2634            ;266A R11 = address of GFXMODE_CALL_MARGINS_2634
+*
+* --- CHARCOLOR_FILL_VIDEO_MEMORY
+* Called from 3 places
+CHARCOLOR_FILL_VIDEO_MEMORY
+       MOVB @PAD_XB_WORKSPACE+11,*R15                ;266E copy byte PAD_XB_WORKSPACE+11 to the value at R15
+       ORI  R5,>4000                                 ;2672 turn on bits >4000 in R5
+       MOVB R5,*R15                                  ;2676 copy byte R5 to the value at R15
+* No wait needed: the next write is 30 clock cycles (10 us) after this one, the
+* video chip needs at most 8 us. Only a READ after loading the address needs one.
+CHARCOLOR_FILL_VIDEO_MEMORY_267A
+       MOVB R1,*R13                                  ;267A copy byte R1 to the value at R13
+       DEC  R2                                       ;267C subtract 1 from R2
+       JNE  CHARCOLOR_FILL_VIDEO_MEMORY_267A         ;267E if not equal (or not zero), go to CHARCOLOR_FILL_VIDEO_MEMORY_267A
+       B    *R11                                     ;2680 return to the caller
 *
 * --- CHARCOLOR_CALL_CHARSET
 * Used for: CALL CHARSET
@@ -68,11 +65,14 @@ CHARCOLOR_CALL_CHARSET_CALL_FILL_VIDEO_MEMORY
        LI   R1,>1000                                 ;26AE R1 = >1000
        BL   @CHARCOLOR_FILL_VIDEO_MEMORY             ;26B2 call CHARCOLOR_FILL_VIDEO_MEMORY
 CHARCOLOR_CALL_CHARSET_CALL_COPY_TO_VIDEO_MEMORY
-       MOV  @GFXDATA_CHARSET_ADDRESS(R12),R5         ;26B6 copy entry R12 of GFXDATA_CHARSET_ADDRESS to R5
-       AI   R5,>0010                                 ;26BA add >0010 (16) to R5
-       LI   R1,GFXDATA_VAR_20EC                      ;26BE R1 = address of GFXDATA_VAR_20EC
-       LI   R2,>0200                                 ;26C2 R2 = >0200 (512)
-       BL   @CHARCOLOR_COPY_TO_VIDEO_MEMORY          ;26C6 call CHARCOLOR_COPY_TO_VIDEO_MEMORY
+       MOV  @GFXDATA_PATTERN_TABLE_ADDRESS(R12),R5   ; R5 = address of the character shapes
+       AI   R5,>0100                                 ; 8 rows each: start at the blank, 32
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
+       LI   R1,GFXDATA_VAR_20EC                      ; R1 = address of the shapes from the blank on
+       LI   R2,170                                   ; R2 = number of words: 510 of the 512 rows of 64 characters
+       BL   @CHARCOLOR_WRITE_SHAPES                  ; write them to the video chip
+       MOVB *R1,*R13                                 ; the last character is _: its line is the high byte of the next word
+       MOVB R2,*R13                                  ; and the empty row below it
 CHARCOLOR_CALL_CHARSET_26CA
        JMP  CHARCOLOR_CALL_COLOR_272A                ;26CA go to CHARCOLOR_CALL_COLOR_272A
 *
@@ -111,17 +111,16 @@ CHARCOLOR_CALL_COLOR_2704
        AI   R5,>0003                                 ;2710 add >0003 (3) to R5
        ANDI R5,>001F                                 ;2714 keep only bits >001F of R5
        BL   @CHARCOLOR_READ_COLOR_PAIR               ;2718 call CHARCOLOR_READ_COLOR_PAIR
-       AI   R5,>4380                                 ;271C add >4380 to R5
-       MOVB @PAD_XB_WORKSPACE+11,*R15                ;2720 copy byte PAD_XB_WORKSPACE+11 to the value at R15
-       MOVB R5,*R15                                  ;2724 copy byte R5 to the value at R15
+       AI   R5,>0380                                 ; address in the color table
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
        SWPB R1                                       ;2726 swap the two bytes of R1
        MOVB R1,*R13                                  ;2728 copy byte R1 to the value at R13
 CHARCOLOR_CALL_COLOR_272A
-       B    @GFXMODE_CALL_MARGINS_2634               ;272A go to GFXMODE_CALL_MARGINS_2634
+       JMP  GFXMODE_CALL_MARGINS_2634                ;272A go to GFXMODE_CALL_MARGINS_2634
 CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-       B    @GFXMODE_CALL_MARGINS_ERR_BAD_VALUE      ;272E go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
+       JMP  GFXMODE_CALL_MARGINS_ERR_BAD_VALUE       ;272E go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
 CHARCOLOR_CALL_COLOR_2732
-       B    @GFXMODE_CALL_MARGINS_263E               ;2732 go to GFXMODE_CALL_MARGINS_263E
+       JMP  GFXMODE_CALL_MARGINS_263E                ;2732 go to GFXMODE_CALL_MARGINS_263E
 *
 * --- CHARCOLOR_CALL_DCOLOR
 * Used for: CALL DCOLOR
@@ -164,10 +163,10 @@ CHARCOLOR_CALL_CHARPAT
        MOVB @CHARCOLOR_CALL_CHARPAT_2778+3,*R1+      ;2774 copy byte CHARCOLOR_CALL_CHARPAT_2778+3 to the value at R1 (then step R1)
 CHARCOLOR_CALL_CHARPAT_2778
        LI   R2,>0010                                 ;2778 R2 = >0010 (16)
-       SWPB R5                                       ;277C swap the two bytes of R5
-       MOVB R5,*R15                                  ;277E copy byte R5 to the value at R15
-       SWPB R5                                       ;2780 swap the two bytes of R5
-       MOVB R5,*R15                                  ;2782 copy byte R5 to the value at R15
+       MOVB @PAD_XB_WORKSPACE+11,*R15                ; video address, low byte of R5
+       MOVB R5,*R15                                  ; and high byte, for reading
+* This wait must stay: the read would come about 14 cycles (5 us) after the
+* address, and the video chip needs up to 8 us to fetch the first byte.
        JMP  CHARCOLOR_CALL_CHARPAT_2786              ;2784 go to CHARCOLOR_CALL_CHARPAT_2786
 CHARCOLOR_CALL_CHARPAT_2786
        MOVB *R14,R4                                  ;2786 copy the byte at R14 to R4
@@ -181,15 +180,34 @@ CHARCOLOR_CALL_CHARPAT_2786
        JNE  CHARCOLOR_CALL_CHARPAT_2786              ;279C if not equal (or not zero), go to CHARCOLOR_CALL_CHARPAT_2786
        B    @GFXMODE_CALL_MARGINS_2634               ;279E go to GFXMODE_CALL_MARGINS_2634
 *
-* --- CHARCOLOR_COPY_TO_VIDEO_MEMORY
-* Called from 1 place
-CHARCOLOR_COPY_TO_VIDEO_MEMORY
-       MOVB @PAD_XB_WORKSPACE+11,*R15                ;27A2 copy byte PAD_XB_WORKSPACE+11 to the value at R15
-       ORI  R5,>4000                                 ;27A6 turn on bits >4000 in R5
-       MOVB R5,*R15                                  ;27AA copy byte R5 to the value at R15
-       JMP  CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE      ;27AC go to CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
-CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
-       MOVB *R1+,*R13                                ;27AE copy the byte at R1 (then step R1) to the value at R13
-       DEC  R2                                       ;27B0 subtract 1 from R2
-       JNE  CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE      ;27B2 if not equal (or not zero), go to CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
-       B    *R11                                     ;27B4 return to the caller
+* --- CHARCOLOR_WRITE_SHAPES
+* Unpack R2 words of three pixel rows from R1 on and write them to the video
+* chip, whose address is set already. See GFXDATA_VAR_20DC for the packing.
+* Afterwards R2 = 0 and R1 = the word after the last one, which callers use.
+* R0, R4 and R5 change.
+CHARCOLOR_WRITE_SHAPES
+       LI   R5,>83FF                                 ; R5 = all bits but the five pixels of a row
+CHARCOLOR_WRITE_SHAPES_WORD
+       MOV  *R1+,R4                                  ; R4 = the next three rows
+       JLT  CHARCOLOR_WRITE_SHAPES_PERCENT           ; bit 15 marks the bottom of the % character
+       MOV  R4,R0                                    ; copy it
+       SZC  R5,R0                                    ; keep the first row
+       MOVB R0,*R13                                  ; write it to the video chip
+       SLA  R4,5                                     ; move the second row to the front
+       MOV  R4,R0                                    ; copy it
+       SZC  R5,R0                                    ; keep the second row
+       MOVB R0,*R13                                  ; write it
+       SLA  R4,5                                     ; move the third row to the front
+       SZC  R5,R4                                    ; keep it
+       MOVB R4,*R13                                  ; write it
+CHARCOLOR_WRITE_SHAPES_NEXT
+       DEC  R2                                       ; one word less to do
+       JNE  CHARCOLOR_WRITE_SHAPES_WORD              ; do the next one
+       B    *R11                                     ; return to the caller
+CHARCOLOR_WRITE_SHAPES_PERCENT
+       LI   R0,>4E00                                 ; the row that does not fit in five bits
+       MOVB R0,*R13                                  ; write it
+       MOVB R0,*R13                                  ; twice
+       SWPB R0                                       ; R0 = >004E
+       MOVB R0,*R13                                  ; the last row is empty
+       JMP  CHARCOLOR_WRITE_SHAPES_NEXT              ; go on

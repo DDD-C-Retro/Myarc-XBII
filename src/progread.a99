@@ -6,14 +6,51 @@
 * the BASIC program.
 *
 * Routines:
+*   PROGREAD_LINE_START
+*   PROGREAD_STATEMENT_START
 *   PROGREAD_NEXT_DATA_BYTE
 *   PROGREAD_NEXT_WORD
 *   PROGREAD_WRITE_FAC_TO_VARIABLE
 *   PROGREAD_READ_VARIABLE_TO_FAC
-*   PROGREAD_COLLECT_NAME
+*   PROGREAD_FIND_VARIABLE
+*   PROGREAD_FIND_ELSE
+*   PROGREAD_WHOLE_NUMBER
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
+*
+* --- PROGREAD_LINE_START
+* Reads the start of a program line with one switch to bank 0 instead of four.
+* In:  PAD_LINE_PTR = entry of the line in the line table, R7 = 0
+* Out: R2 = line number, negative if the line has a breakpoint. The rest is as for
+*      PROGREAD_STATEMENT_START. R0, R1 and R12 change. Called from 1 place, in bank 3.
+PROGREAD_LINE_START
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       MOV  @PAD_LINE_PTR,R1                         ; R1 = entry in the line table
+       MOV  *R1+,R2                                  ; R2 = line number
+       MOV  *R1,R0                                   ; R0 = first program byte of the line
+       JMP  PROGREAD_STATEMENT_START_READ            ; read the tokens
+*
+* --- PROGREAD_STATEMENT_START
+* Reads the first token of a statement, and if it is a keyword also the one behind it.
+* In:  PAD_PROGRAM_PTR = start of the statement, R7 = 0
+* Out: PAD_STATEMENT_PTR = start of the statement, PAD_PROGRAM_PTR behind what was read.
+*      Keyword: R7 high byte = keyword, R8 = PAD_CHAT = next token.
+*      Otherwise R7 = 0, R8 = PAD_CHAT = first letter of a name, or 0 at the end of the line.
+*      R0 and R12 change. Called from 1 place, in bank 3.
+PROGREAD_STATEMENT_START
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first byte of the statement
+PROGREAD_STATEMENT_START_READ
+       MOV  R0,@PAD_STATEMENT_PTR                    ; the statement starts here
+       MOVB *R0+,R8                                  ; R8 = first token
+       JEQ  PROGREAD_STORE_TOKEN                     ; end of the line
+       JGT  PROGREAD_STORE_TOKEN                     ; first letter of a name
+       MOVB R8,R7                                    ; R7 = keyword
+       JMP  PROGREAD_READ_TOKEN                      ; read the token behind it, too
 *
 * --- PROGREAD_NEXT_DATA_BYTE
 * Called from 5 places
@@ -23,7 +60,7 @@ PROGREAD_NEXT_DATA_BYTE
        MOV  @PAD_DATA_PTR,R0                         ;62C4 copy PAD_DATA_PTR to R0
        INC  @PAD_DATA_PTR                            ;62C8 add 1 to PAD_DATA_PTR
        MOVB *R0,@PAD_DATA_CHAR                       ;62CC copy the byte at R0 to PAD_DATA_CHAR
-PROGREAD_NEXT_DATA_BYTE_62D0
+PROGREAD_SELECT_BANK_3
        LDCR @>7FFF,4                                 ;62D0 select memory bank 3
        B    *R11                                     ;62D4 return to the caller
 *
@@ -38,10 +75,12 @@ PROGREAD_NEXT_WORD
        MOVB *R0+,R8                                  ;62E6 copy the byte at R0 (then step R0) to R8
        SWPB R8                                       ;62E8 swap the two bytes of R8
        MOV  R8,@PAD_FAC                              ;62EA copy R8 to PAD_FAC
+PROGREAD_READ_TOKEN
        MOVB *R0+,R8                                  ;62EE copy the byte at R0 (then step R0) to R8
+PROGREAD_STORE_TOKEN
        MOVB R8,@PAD_CHAT                             ;62F0 copy byte R8 to PAD_CHAT
        MOV  R0,@PAD_PROGRAM_PTR                      ;62F4 copy R0 to PAD_PROGRAM_PTR
-       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;62F8 go to PROGREAD_NEXT_DATA_BYTE_62D0
+       JMP  PROGREAD_SELECT_BANK_3                   ;62F8 go to PROGREAD_SELECT_BANK_3
 *
 * --- PROGREAD_WRITE_FAC_TO_VARIABLE
 * Called from 2 places
@@ -56,7 +95,7 @@ PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP
        MOV  *R3+,*R0+                                ;630E copy the value at R3 (then step R3) to the value at R0 (then step R0)
 PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2
        MOV  *R3,*R0                                  ;6310 copy the value at R3 to the value at R0
-       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;6312 go to PROGREAD_NEXT_DATA_BYTE_62D0
+       JMP  PROGREAD_SELECT_BANK_3                   ;6312 go to PROGREAD_SELECT_BANK_3
 *
 * --- PROGREAD_READ_VARIABLE_TO_FAC
 * Called from 2 places
@@ -68,25 +107,99 @@ PROGREAD_READ_VARIABLE_TO_FAC
        MOV  *R0,R1                                   ;6324 copy the value at R0 to R1
        COC  @SYSDATA_CONST_1000,R1                   ;6326 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
        JNE  PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP      ;632A if not equal (or not zero), go to PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP
-       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;632C copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
-       JMP  PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2     ;6332 go to PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ; word 1 = type integer
+       CLR  @PAD_FAC+4                               ; word 2 = 0
+       CLR  @PAD_FAC+6                               ; word 3 = 0
+       JMP  PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2     ; word 0 = the value
 *
-* --- PROGREAD_COLLECT_NAME
+* --- PROGREAD_FIND_VARIABLE
+* Called from 2 places in bank 3. R8 = first letter of the name. Collects the
+* rest from the program, looks the name up in the variable list, and
+* returns what NAMEFIND_VARIABLE returns, with bank 3 selected again.
+PROGREAD_FIND_VARIABLE
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       LI   R2,PAD_FAC+1                             ; R2 = where the name goes
+       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = next program byte
+PROGREAD_FIND_VARIABLE_LOOP
+       MOVB R8,*R2+                                  ; store one letter
+       MOVB *R0+,R8                                  ; R8 = next program byte
+       JGT  PROGREAD_FIND_VARIABLE_LOOP              ; if it is not a token or a line end, it is part of the name
+       MOV  R0,@PAD_PROGRAM_PTR                      ; the program continues here
+       MOVB R8,@PAD_CHAT                             ; R8 is the current token
+       AI   R2,-PAD_FAC-1                            ; R2 = length of the name
+       SWPB R2                                       ; as a byte
+       MOVB R2,@PAD_FAC                              ; store the length before the name
+       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1, the variables
+       B    @NAMEFIND_VARIABLE                       ; find the name; it returns to the caller
+*
+* --- PROGREAD_FIND_ELSE
+* For IF: starts at PAD_PROGRAM_PTR and looks for the ELSE that belongs to it. An IF
+* in between takes the next ELSE for itself. Works with bank 0 selected all the time.
+* Out: R8 = PAD_CHAT = token ELSE, ! or 0 (end of the line), and PAD_PROGRAM_PTR
+* behind it. R0, R1, R3 and R12 change. Called from 1 place, in bank 3.
+PROGREAD_FIND_ELSE
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = next program byte
+       LI   R3,1                                     ; R3 = number of ELSE to find
+       CLR  R8                                       ; the low byte must stay 0 for the comparisons
+PROGREAD_FIND_ELSE_NEXT
+       MOVB *R0+,R8                                  ; R8 = next program byte
+       JGT  PROGREAD_FIND_ELSE_NEXT                  ; a letter of a name
+       JEQ  PROGREAD_STORE_TOKEN                     ; 0 is the end of the line
+       CI   R8,>8400                                 ; token IF?
+       JEQ  PROGREAD_FIND_ELSE_IF                    ; if so, count it
+       JH   PROGREAD_FIND_ELSE_TEXT                  ; a higher token
+       CI   R8,>8100                                 ; token ELSE?
+       JEQ  PROGREAD_FIND_ELSE_ELSE                  ; if so, is it the right one?
+       CI   R8,>8300                                 ; token ! (a comment)?
+       JNE  PROGREAD_FIND_ELSE_NEXT                  ; if not, go on
+       JMP  PROGREAD_STORE_TOKEN                     ; nothing can follow a comment
+PROGREAD_FIND_ELSE_TEXT
+       CI   R8,>C700                                 ; token >C7 or >C8, with a text behind it?
+       JL   PROGREAD_FIND_ELSE_NEXT                  ; a lower token has nothing behind it
+       CI   R8,>C900                                 ; token >C9, with a line number behind it?
+       JEQ  PROGREAD_FIND_ELSE_LINE_NUMBER           ; if so, pass over that
+       JH   PROGREAD_FIND_ELSE_NEXT                  ; a higher token has nothing behind it
+       MOVB *R0+,R1                                  ; R1 = length of the text
+       SRL  R1,8                                     ; as a word
+       A    R1,R0                                    ; pass over the text
+       JMP  PROGREAD_FIND_ELSE_NEXT                  ; go on
+PROGREAD_FIND_ELSE_LINE_NUMBER
+       INCT R0                                       ; pass over the line number
+       JMP  PROGREAD_FIND_ELSE_NEXT                  ; go on
+PROGREAD_FIND_ELSE_IF
+       INC  R3                                       ; one ELSE more to find
+       JMP  PROGREAD_FIND_ELSE_NEXT                  ; go on
+PROGREAD_FIND_ELSE_ELSE
+       DEC  R3                                       ; one ELSE less
+       JNE  PROGREAD_FIND_ELSE_NEXT                  ; if it belongs to another IF, go on
+       JMP  PROGREAD_STORE_TOKEN                     ; this is the right one
+*
+* --- PROGREAD_WHOLE_NUMBER
+* Reads the digits of a whole number and the token behind it.
+* In:  PAD_PROGRAM_PTR = first digit, R2 = number of digits less one (0 to 3)
+* Out: R5 = the number and R2 = >FFFF. If there is something else than a digit, R2 is
+*      not negative and PAD_PROGRAM_PTR is as before. R0, R6, R8 and R12 change.
 * Called from 2 places
-PROGREAD_COLLECT_NAME
-       MOV  @CARD_CRU_BASE,R12                       ;6334 copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS,4                        ;6338 select memory bank 0
-       CLR  R13                                      ;633C R13 = 0
-       LI   R2,PAD_FAC+1                             ;633E R2 = address of PAD_FAC+1
-       MOV  @PAD_PROGRAM_PTR,R0                      ;6342 copy PAD_PROGRAM_PTR to R0
-PROGREAD_COLLECT_NAME_LOOP
-       MOVB R8,*R2+                                  ;6346 copy byte R8 to the value at R2 (then step R2)
-       INC  R13                                      ;6348 add 1 to R13
-       MOVB *R0+,R8                                  ;634A copy the byte at R0 (then step R0) to R8
-       MOVB R8,R8                                    ;634C test byte R8 against zero
-       JGT  PROGREAD_COLLECT_NAME_LOOP               ;634E if greater, signed, go to PROGREAD_COLLECT_NAME_LOOP
-       MOV  R0,@PAD_PROGRAM_PTR                      ;6350 copy R0 to PAD_PROGRAM_PTR
-       MOVB R8,@PAD_CHAT                             ;6354 copy byte R8 to PAD_CHAT
-       SWPB R13                                      ;6358 swap the two bytes of R13
-       MOVB R13,@PAD_FAC                             ;635A copy byte R13 to PAD_FAC
-       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;635E go to PROGREAD_NEXT_DATA_BYTE_62D0
+PROGREAD_WHOLE_NUMBER
+       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first digit
+       CLR  R5                                       ; the value so far is 0
+PROGREAD_WHOLE_NUMBER_DIGIT
+       MOVB *R0+,R6                                  ; get a character
+       SRL  R6,8                                     ; as a number in R6
+       AI   R6,->30                                  ; subtract the code of the digit 0
+       CI   R6,9                                     ; is it a digit?
+       JH   PROGREAD_WHOLE_NUMBER_STOP               ; if not, leave it to the console ROM
+       SLA  R5,1                                     ; value times 2
+       A    R5,R6                                    ; add it to the digit
+       SLA  R5,2                                     ; value times 8
+       A    R6,R5                                    ; together: value times 10, plus the digit
+       DEC  R2                                       ; one digit less; no carry after the last one
+       JOC  PROGREAD_WHOLE_NUMBER_DIGIT              ; if there are more, do the next one
+       JMP  PROGREAD_READ_TOKEN                      ; read the token behind the number
+PROGREAD_WHOLE_NUMBER_STOP
+       B    @PROGREAD_SELECT_BANK_3                  ; back to bank 3, and return

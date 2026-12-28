@@ -28,11 +28,11 @@
 *   SYSDATA_TYPE_STRING
 *   SYSDATA_TYPE_INTEGER
 *   SYSDATA_FLOAT_ROUTINES
-*   SYSDATA_CALL_TABLE
 *   SYSDATA_FILE_ROUTINES
 *   SYSDATA_SUBPROGRAM_TABLE
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
        DATA >AA01                                    ;6000 constant, bytes 170 and 1
@@ -91,16 +91,16 @@ SYSDATA_DATA_STACK_TOP
        DATA >F0F0                                    ;606C constant, bytes 240 and 240
        DATA >F0F1                                    ;606E constant, bytes 240 and 241
        DATA >0F0F                                    ;6070 constant, bytes 15 and 15
-       DATA BANKCALL_INDEXED_RETURN                  ;6072 address of BANKCALL_INDEXED_RETURN
+       DATA BANKCALL_RETURN                          ;6072 left over from an old return stack
        DATA STRINGFN_ALLOCATE_GET_TYPE_STRING        ;6074 address of STRINGFN_ALLOCATE_GET_TYPE_STRING
        DATA OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT   ;6076 address of OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
        DATA FILEOP_WRITE_PAB_FROM_R1_6D42            ;6078 address of FILEOP_WRITE_PAB_FROM_R1_6D42
        DATA PEEKLOAD_CALL_LOAD_EDFC                  ;607A address of PEEKLOAD_CALL_LOAD_EDFC
-       DATA PARSE_NEXT_STATEMENT_D2B4                ;607C address of PARSE_NEXT_STATEMENT_D2B4
+       DATA PARSE_STATEMENT_DONE                     ;607C address of PARSE_STATEMENT_DONE
 *
 * --- SYSDATA_RETURN_STACK_TOP
 SYSDATA_RETURN_STACK_TOP
-       DATA SYSCALL_CALL_JOYST_E4F0                  ;607E address of SYSCALL_CALL_JOYST_E4F0
+       DATA SYSCALL_STEP_RESULT_DONE                 ;607E address of SYSCALL_STEP_RESULT_DONE
 *
 * --- SYSDATA_CARD_ROM_TABLE
 * Must stay at >6080. The card ROM jumps through words 0, 2 and 4 of this table
@@ -259,65 +259,14 @@ SYSDATA_FLOAT_ROUTINES
        DATA ARITH_CALL_63F4                          ;612E address of ARITH_CALL_63F4
        DATA >0D80                                    ;6130 constant, bytes 13 and 128
        DATA >0D7C                                    ;6132 constant, bytes 13 and 124
-       DATA >0E88                                    ;6134 constant, bytes 14 and 136
-       DATA >0FF4                                    ;6136 constant, bytes 15 and 244
+       DATA MATHTOOL_MULTIPLY                        ;6134 real multiply; 2.12: console ROM >0E88
+       DATA MATHTOOL_DIVIDE                          ;6136 real divide; 2.12: console ROM >0FF4
        DATA >0D50                                    ;6138 constant, bytes 13 and 80
        DATA ARITH_INTEGER_ADD                        ;613A address of ARITH_INTEGER_ADD
        DATA ARITH_INTEGER_SUBTRACT                   ;613C address of ARITH_INTEGER_SUBTRACT
        DATA ARITH_INTEGER_MULTIPLY                   ;613E address of ARITH_INTEGER_MULTIPLY
        DATA ARITH_INTEGER_DIVIDE                     ;6140 address of ARITH_INTEGER_DIVIDE
        DATA ARITH_INTEGER_COMPARE                    ;6142 address of ARITH_INTEGER_COMPARE
-*
-* --- SYSDATA_CALL_TABLE
-SYSDATA_CALL_TABLE
-       DATA CARDROM_ENTER                            ;6144 call index >00
-       DATA CARDROM_ENTER                            ;6146 call index >01
-       DATA CARDROM_ENTER                            ;6148 call index >02
-       DATA FILE_OPERATION                           ;614A call index >03
-       DATA NAMEFIND_SUBPROGRAM                      ;614C call index >04
-       DATA LINEFIND_SEARCH                          ;614E call index >05
-       DATA PRESCAN_SCAN_PROGRAM                     ;6150 call index >06
-       DATA NAMEFIND_VARIABLE                        ;6152 call index >07
-       DATA FETCHVAL_TO_FAC                          ;6154 call index >08
-       DATA BANKCALL_INDEXED_RETURN                  ;6156 call index >09
-       DATA STRINGMEM_ALLOCATE                       ;6158 call index >0A
-       DATA TOKENIZE_LINE                            ;615A call index >0B
-       DATA LISTLINE_EXPAND_LINE                     ;615C call index >0C
-       DATA SOUND_POLL_INTERRUPTS                    ;615E call index >0D
-       DATA MOVE_START_MACHINE_PROGRAM               ;6160 call index >0E
-       DATA MOVE_CALL_DEVICE_SUBPROGRAM              ;6162 call index >0F
-       DATA VDP_CLEAR_SCREEN                         ;6164 call index >10
-       DATA VDP_SCROLL_SCREEN                        ;6166 call index >11
-       DATA VDP_WRITE_BYTE                           ;6168 call index >12
-       DATA VDP_READ_BYTE                            ;616A call index >13
-       DATA VDP_WRITE_BLOCK                          ;616C call index >14
-       DATA VDP_READ_BLOCK                           ;616E call index >15
-       DATA VDP_CLEAR_LINES                          ;6170 call index >16
-       DATA VDP_BLANK_LINE_BUFFER                    ;6172 call index >17
-       DATA OBJLOAD_LOAD_FILE                        ;6174 call index >18
-       DATA ASMRUN_LINK                              ;6176 call index >19
-       DATA LOWMEM_LOAD_LOW_MEMORY                   ;6178 call index >1A
-       DATA NUMFORMAT_FAC_TO_TEXT                    ;617A call index >1B
-       DATA DIRCHANGE_CHANGE_DIRECTORY               ;617C call index >1C
-       DATA MOVE_VDP_WRITE_BANKED                    ;617E call index >1D
-       DATA ROMTEXT_FIND_SUBSTRING                   ;6180 call index >1E
-       DATA ROMTEXT_REMOVE_SPACES                    ;6182 call index >1F
-       DATA MOVE_VDP_READ_BANKED                     ;6184 call index >20
-       DATA MEMINIT_CLEAR_VARIABLES                  ;6186 call index >21
-       DATA MEMINIT_FILE_TABLE                       ;6188 call index >22
-       DATA BANKCOPY_COPY_BYTES                      ;618A call index >23
-       DATA BANKCOPY_READ_WORD                       ;618C call index >24
-       DATA BANKCOPY_READ_BYTE                       ;618E call index >25
-       DATA BANKCOPY_WRITE_BYTE                      ;6190 call index >26
-       DATA BANKCOPY_WRITE_WORD                      ;6192 call index >27
-       DATA MEMINIT_CLEAR_VALUE_STACK                ;6194 call index >28
-       DATA MOVE_WORDS_DOWNWARD                      ;6196 call index >29
-       DATA MOVE_WORDS_UPWARD                        ;6198 call index >2A
-       DATA BANKCALL_INDEXED_RETURN                  ;619A call index >2B
-       DATA SPEECH_SAY                               ;619C call index >2C
-       DATA SPEECH_SPGET                             ;619E call index >2D
-       DATA MEMINIT_CLEAR_FREE_MEMORY                ;61A0 call index >2E
-       DATA BANKCALL_INDEXED_RETURN                  ;61A2 call index >2F
 *
 * --- SYSDATA_FILE_ROUTINES
 SYSDATA_FILE_ROUTINES
@@ -365,7 +314,7 @@ SYSDATA_SUBPROGRAM_TABLE
        DATA GFXMODE_CALL_GRAPHICS                    ;61F0 subprogram routine 24 in bank 2
        DATA DRAWLINE_CALL_CIRCLE                     ;61F2 subprogram routine 25 in bank 2
        DATA DRAW_CALL_DRAW                           ;61F4 subprogram routine 26 in bank 2
-       DATA GFXMODE_CALL_MARGINS                     ;61F6 subprogram routine 27 in bank 2
+       DATA MARGINS_CALL_MARGINS                     ;61F6 subprogram routine 27 in bank 3; 2.12: bank 2
        DATA CHARIO_CALL_WRITE                        ;61F8 subprogram routine 28 in bank 2
        DATA SPRITE_CALL_POSITION                     ;61FA subprogram routine 29 in bank 2
        DATA GFXMODE_SET_VIDEO_REGISTERS              ;61FC subprogram routine 30 in bank 2

@@ -1,6 +1,6 @@
 * ======================================================================
 * Module FLAGTEST - Test interpreter status flags
-* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A440
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half; was at >A440
 *
 * Small routines that each test one bit of the FLAGS word. The result is
 * returned in the equal status bit.
@@ -14,6 +14,7 @@
 *   FLAGTEST_BREAK_NEXT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- FLAGTEST_PROGRAM_MODE
@@ -50,8 +51,6 @@ FLAGTEST_WARNING_NEXT
 FLAGTEST_WARNING_STOP
        LI   R1,>0014                                 ;A458 R1 = >0014 (20)
        JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A45C go to FLAGTEST_BREAK_NEXT_GET_FLAGS
-       LI   R1,>0018                                 ;A45E R1 = >0018 (24)
-       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A462 go to FLAGTEST_BREAK_NEXT_GET_FLAGS
 *
 * --- FLAGTEST_BREAK_NEXT
 * Equal after ON BREAK NEXT (bit >0002)

@@ -19,6 +19,7 @@
 *   LINESTORE_TEST_MEMORY_LEFT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LINESTORE_STORE_LINE
@@ -30,9 +31,7 @@ LINESTORE_STORE_LINE
        JEQ  LINESTORE_STORE_LINE_CHECK_CHAT          ;C508 if equal (or zero), go to LINESTORE_STORE_LINE_CHECK_CHAT
        C    @PAD_CHAT,@SYSDATA_CONST_0001            ;C50A compare PAD_CHAT with SYSDATA_CONST_0001 [>0001]
        JNE  LINESTORE_STORE_LINE_GET_CHAT            ;C510 if not equal (or not zero), go to LINESTORE_STORE_LINE_GET_CHAT
-       BL   @BANKCALL_INDEXED                        ;C512 call BANKCALL_INDEXED
-       DATA >1705                                    ;C516 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;C518 copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JEQ  LINESTORE_STORE_LINE_C560                ;C51C if equal (or zero), go to LINESTORE_STORE_LINE_C560
        MOV  @PAD_FAC,@CARTVARS_OLD_LINE_NUMBER       ;C51E copy PAD_FAC to CARTVARS_OLD_LINE_NUMBER
        BL   @LINESTORE_REMOVE_TEXT                   ;C524 call LINESTORE_REMOVE_TEXT
@@ -47,9 +46,7 @@ LINESTORE_STORE_LINE_GET_CHAT
        INC  R0                                       ;C53E add 1 to R0
 LINESTORE_STORE_LINE_CALL_SEARCH
        MOV  R0,@CARTVARS_NEW_LINE_LENGTH             ;C540 copy R0 to CARTVARS_NEW_LINE_LENGTH
-       BL   @BANKCALL_INDEXED                        ;C544 call BANKCALL_INDEXED
-       DATA >1705                                    ;C548 inline: call LINEFIND_SEARCH (no bank change)
-       MOV  @PAD_LINE_PTR,R0                         ;C54A copy PAD_LINE_PTR to R0
+       BL   @LINEFIND_SEARCH                         ; find the line; R0 and status = its place, 0 if none
        JNE  LINESTORE_STORE_LINE_GET_FAC             ;C54E if not equal (or not zero), go to LINESTORE_STORE_LINE_GET_FAC
        BL   @LINESTORE_INSERT                        ;C550 call LINESTORE_INSERT
        JMP  LINESTORE_STORE_LINE_C560                ;C554 go to LINESTORE_STORE_LINE_C560
@@ -68,8 +65,7 @@ LINESTORE_STORE_LINE_CHECK_CHAT
        JMP  LINESTORE_STORE_LINE_RETURN              ;C572 go to LINESTORE_STORE_LINE_RETURN
 LINESTORE_STORE_LINE_GET_LINE_PTR
        MOV  @PAD_LINE_PTR,R0                         ;C574 copy PAD_LINE_PTR to R0
-       BL   @BANKCALL_INDEXED                        ;C578 call BANKCALL_INDEXED
-       DATA >1024                                    ;C57C inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C578 R1 = word at R0 in bank 0
        MOV  R1,@PAD_FAC                              ;C57E copy R1 to PAD_FAC
        MOV  R1,@CARTVARS_NEW_LINE_NUMBER             ;C582 copy R1 to CARTVARS_NEW_LINE_NUMBER
        JMP  LINESTORE_STORE_LINE_GET_CHAT            ;C586 go to LINESTORE_STORE_LINE_GET_CHAT
@@ -83,8 +79,7 @@ LINESTORE_INSERT
        BL   @LINESTORE_TEST_MEMORY_LEFT              ;C58C call LINESTORE_TEST_MEMORY_LEFT
        JL   LINESTORE_INSERT_ERR_MEMORY_FULL         ;C590 if lower, unsigned, go to LINESTORE_INSERT_ERR_MEMORY_FULL
        MOV  @PAD_LINE_TABLE_END,R0                   ;C592 copy PAD_LINE_TABLE_END to R0
-       BL   @BANKCALL_INDEXED                        ;C596 call BANKCALL_INDEXED
-       DATA >1024                                    ;C59A inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C596 R1 = word at R0 in bank 0
        C    @CARTVARS_NEW_LINE_NUMBER,R1             ;C59C compare CARTVARS_NEW_LINE_NUMBER with R1
        JH   LINESTORE_INSERT_SET_LINE_PTR            ;C5A0 if higher, unsigned, go to LINESTORE_INSERT_SET_LINE_PTR
        BL   @LINESTORE_FIND_PLACE                    ;C5A2 call LINESTORE_FIND_PLACE
@@ -146,18 +141,15 @@ LINESTORE_REMOVE_TEXT
        MOV  @PAD_LINE_TABLE_START,R0                 ;C640 copy PAD_LINE_TABLE_START to R0
        MOV  R0,@PAD_FAC_ERROR                        ;C644 copy R0 to PAD_FAC_ERROR
 LINESTORE_REMOVE_TEXT_LOOP
-       BL   @BANKCALL_INDEXED                        ;C648 call BANKCALL_INDEXED
-       DATA >1024                                    ;C64C inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C648 R1 = word at R0 in bank 0
        C    R1,@CARTVARS_OLD_LINE_NUMBER             ;C64E compare R1 with CARTVARS_OLD_LINE_NUMBER
        JEQ  LINESTORE_REMOVE_TEXT_GET_FAC_ERROR      ;C652 if equal (or zero), go to LINESTORE_REMOVE_TEXT_GET_FAC_ERROR
        INCT R0                                       ;C654 add 2 to R0
-       BL   @BANKCALL_INDEXED                        ;C656 call BANKCALL_INDEXED
-       DATA >1024                                    ;C65A inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C656 R1 = word at R0 in bank 0
        C    R1,@CARTVARS_OLD_LINE_ADDRESS            ;C65C compare R1 with CARTVARS_OLD_LINE_ADDRESS
        JHE  LINESTORE_REMOVE_TEXT_GET_FAC_ERROR      ;C660 if higher or same, unsigned, go to LINESTORE_REMOVE_TEXT_GET_FAC_ERROR
        A    @CARTVARS_OLD_LINE_LENGTH,R1             ;C662 add CARTVARS_OLD_LINE_LENGTH to R1
-       BL   @BANKCALL_INDEXED                        ;C666 call BANKCALL_INDEXED
-       DATA >1027                                    ;C66A inline: call BANKCOPY_WRITE_WORD in bank 0
+       BL   @BANKCOPY_WRITE_WORD_BANK_0              ;C666 store word R1 at R0 in bank 0
 LINESTORE_REMOVE_TEXT_GET_FAC_ERROR
        S    @SYSDATA_CONST_0004,@PAD_FAC_ERROR       ;C66C subtract SYSDATA_CONST_0004 from PAD_FAC_ERROR [>0004]
        MOV  @PAD_FAC_ERROR,R0                        ;C672 copy PAD_FAC_ERROR to R0
@@ -171,8 +163,8 @@ LINESTORE_REMOVE_TEXT_GET_FAC_ERROR
        DECT @PAD_FAC+2                               ;C690 subtract 2 from PAD_FAC+2
        MOV  @CARTVARS_OLD_LINE_ADDRESS,@PAD_FAC+6    ;C694 copy CARTVARS_OLD_LINE_ADDRESS to PAD_FAC+6
        S    @PAD_LINE_TABLE_END,@PAD_FAC+6           ;C69A subtract PAD_LINE_TABLE_END from PAD_FAC+6
-       BL   @BANKCALL_INDEXED                        ;C6A0 call BANKCALL_INDEXED
-       DATA >1929                                    ;C6A4 inline: call MOVE_WORDS_DOWNWARD (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;C6A0 call the routine named next, keeping the bank
+       DATA MOVE_WORDS_DOWNWARD                      ;C6A4 inline: routine to call
        MOV  @CARTVARS_OLD_LINE_LENGTH,R0             ;C6A6 copy CARTVARS_OLD_LINE_LENGTH to R0
        A    R0,@PAD_PROGRAM_TEXT                     ;C6AA add R0 to PAD_PROGRAM_TEXT
        A    R0,@CARTVARS_VAR_7984                    ;C6AE add R0 to CARTVARS_VAR_7984
@@ -193,20 +185,17 @@ LINESTORE_GET_OLD_LENGTH
        CLR  @CARTVARS_OLD_LINE_ADDRESS               ;C6CC CARTVARS_OLD_LINE_ADDRESS = 0
        CLR  @CARTVARS_OLD_LINE_LENGTH                ;C6D0 CARTVARS_OLD_LINE_LENGTH = 0
        MOV  @PAD_LINE_PTR,R0                         ;C6D4 copy PAD_LINE_PTR to R0
-       BL   @BANKCALL_INDEXED                        ;C6D8 call BANKCALL_INDEXED
-       DATA >1024                                    ;C6DC inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C6D8 R1 = word at R0 in bank 0
        C    R1,@CARTVARS_OLD_LINE_NUMBER             ;C6DE compare R1 with CARTVARS_OLD_LINE_NUMBER
        JNE  LINESTORE_GET_OLD_LENGTH_C712            ;C6E2 if not equal (or not zero), go to LINESTORE_GET_OLD_LENGTH_C712
        INCT R0                                       ;C6E4 add 2 to R0
-       BL   @BANKCALL_INDEXED                        ;C6E6 call BANKCALL_INDEXED
-       DATA >1024                                    ;C6EA inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C6E6 R1 = word at R0 in bank 0
        MOV  R1,R0                                    ;C6EC copy R1 to R0
        DEC  R0                                       ;C6EE subtract 1 from R0
        COC  @SYSDATA_CONST_0001,R1                   ;C6F0 test that all bits of SYSDATA_CONST_0001 are on in R1 [>0001]
        JEQ  LINESTORE_GET_OLD_LENGTH_CALL_READ_BYTE  ;C6F4 if equal (or zero), go to LINESTORE_GET_OLD_LENGTH_CALL_READ_BYTE
        MOV  R1,@CARTVARS_OLD_LINE_ADDRESS            ;C6F6 copy R1 to CARTVARS_OLD_LINE_ADDRESS
-       BL   @BANKCALL_INDEXED                        ;C6FA call BANKCALL_INDEXED
-       DATA >1025                                    ;C6FE inline: call BANKCOPY_READ_BYTE in bank 0
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;C6FA R1 = byte at R0 in bank 0
        SRL  R1,8                                     ;C700 shift R1 right by 8 bits
        COC  @SYSDATA_CONST_0001,R1                   ;C702 test that all bits of SYSDATA_CONST_0001 are on in R1 [>0001]
        JNE  LINESTORE_GET_OLD_LENGTH_C70A            ;C706 if not equal (or not zero), go to LINESTORE_GET_OLD_LENGTH_C70A
@@ -220,8 +209,7 @@ LINESTORE_GET_OLD_LENGTH_C712
        JMP  LINESTORE_GET_OLD_LENGTH_C70A            ;C714 go to LINESTORE_GET_OLD_LENGTH_C70A
 LINESTORE_GET_OLD_LENGTH_CALL_READ_BYTE
        MOV  R0,@CARTVARS_OLD_LINE_ADDRESS            ;C716 copy R0 to CARTVARS_OLD_LINE_ADDRESS
-       BL   @BANKCALL_INDEXED                        ;C71A call BANKCALL_INDEXED
-       DATA >1025                                    ;C71E inline: call BANKCOPY_READ_BYTE in bank 0
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;C71A R1 = byte at R0 in bank 0
        SRL  R1,8                                     ;C720 shift R1 right by 8 bits
        COC  @SYSDATA_CONST_0001,R1                   ;C722 test that all bits of SYSDATA_CONST_0001 are on in R1 [>0001]
        JNE  LINESTORE_GET_OLD_LENGTH_C70A            ;C726 if not equal (or not zero), go to LINESTORE_GET_OLD_LENGTH_C70A
@@ -248,8 +236,8 @@ LINESTORE_DELETE_ENTRY
        S    @PAD_LINE_TABLE_END,R0                   ;C756 subtract PAD_LINE_TABLE_END from R0
        MOV  R0,@PAD_FAC+6                            ;C75A copy R0 to PAD_FAC+6
        JEQ  LINESTORE_DELETE_ENTRY_GET_MEMORY_HIGH   ;C75E if equal (or zero), go to LINESTORE_DELETE_ENTRY_GET_MEMORY_HIGH
-       BL   @BANKCALL_INDEXED                        ;C760 call BANKCALL_INDEXED
-       DATA >1929                                    ;C764 inline: call MOVE_WORDS_DOWNWARD (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;C760 call the routine named next, keeping the bank
+       DATA MOVE_WORDS_DOWNWARD                      ;C764 inline: routine to call
 LINESTORE_DELETE_ENTRY_CHECK_KEY_VALUE
        A    @SYSDATA_CONST_0004,@PAD_LINE_TABLE_END  ;C766 add SYSDATA_CONST_0004 to PAD_LINE_TABLE_END [>0004]
        CB   @PAD_KEY_VALUE,@SCREENTEXT_DATA_C28E     ;C76C compare byte PAD_KEY_VALUE with SCREENTEXT_DATA_C28E [>0B]
@@ -304,8 +292,8 @@ LINESTORE_MOVE_PROGRAM_DOWN
 LINESTORE_MOVE_PROGRAM_DOWN_SET_FAC
        MOV  R0,@PAD_FAC+4                            ;C7E8 copy R0 to PAD_FAC+4
        MOV  @PAD_LINE_TABLE_END,@PAD_FAC+2           ;C7EC copy PAD_LINE_TABLE_END to PAD_FAC+2
-       BL   @BANKCALL_INDEXED                        ;C7F2 call BANKCALL_INDEXED
-       DATA >162A                                    ;C7F6 inline: call MOVE_WORDS_UPWARD (no bank change)
+       BL   @BANKCALL_SAME_BANK                      ;C7F2 call the routine named next, keeping the bank
+       DATA MOVE_WORDS_UPWARD                        ;C7F6 inline: routine to call
        MOV  *R10+,R11                                ;C7F8 restore the return address
        B    *R11                                     ;C7FA return to the caller
 *
@@ -318,16 +306,14 @@ LINESTORE_STORE_TEXT
        MOV  @PAD_CHAT,R1                             ;C800 copy PAD_CHAT to R1
        SWPB R1                                       ;C804 swap the two bytes of R1
        MOV  @CARTVARS_NEW_LINE_ADDRESS,R0            ;C806 copy CARTVARS_NEW_LINE_ADDRESS to R0
-       BL   @BANKCALL_INDEXED                        ;C80A call BANKCALL_INDEXED
-       DATA >1026                                    ;C80E inline: call BANKCOPY_WRITE_BYTE in bank 0
+       BL   @BANKCALL_TO_BANK_0                      ;C80A call the routine named next, in bank 0
+       DATA BANKCOPY_WRITE_BYTE                      ;C80E inline: routine to call
        MOV  R0,R1                                    ;C810 copy R0 to R1
        INC  R1                                       ;C812 add 1 to R1
        LI   R0,>7CF8                                 ;C814 R0 = address of the line buffer
        MOV  @PAD_CHAT,R2                             ;C818 copy PAD_CHAT to R2
-       BL   @BANKCALL_INDEXED                        ;C81C call BANKCALL_INDEXED
-       DATA >1023                                    ;C820 inline: call BANKCOPY_COPY_BYTES in bank 0
-       MOV  *R10+,R11                                ;C822 restore the return address
-       B    *R11                                     ;C824 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @BANKCOPY_COPY_BYTES_BANK_0              ; go there; it returns to the caller
 *
 * --- LINESTORE_STORE_ENTRY
 * Store number and address of the new line in the table
@@ -337,15 +323,12 @@ LINESTORE_STORE_ENTRY
        MOV  R11,*R10                                 ;C828 save the return address
        MOV  @PAD_LINE_PTR,R0                         ;C82A copy PAD_LINE_PTR to R0
        MOV  @CARTVARS_NEW_LINE_NUMBER,R1             ;C82E copy CARTVARS_NEW_LINE_NUMBER to R1
-       BL   @BANKCALL_INDEXED                        ;C832 call BANKCALL_INDEXED
-       DATA >1027                                    ;C836 inline: call BANKCOPY_WRITE_WORD in bank 0
+       BL   @BANKCOPY_WRITE_WORD_BANK_0              ;C832 store word R1 at R0 in bank 0
        INCT R0                                       ;C838 add 2 to R0
        MOV  @CARTVARS_NEW_LINE_ADDRESS,R1            ;C83A copy CARTVARS_NEW_LINE_ADDRESS to R1
        INC  R1                                       ;C83E add 1 to R1
-       BL   @BANKCALL_INDEXED                        ;C840 call BANKCALL_INDEXED
-       DATA >1027                                    ;C844 inline: call BANKCOPY_WRITE_WORD in bank 0
-       MOV  *R10+,R11                                ;C846 restore the return address
-       B    *R11                                     ;C848 return to the caller
+       MOV  *R10+,R11                                ; restore the return address
+       B    @BANKCOPY_WRITE_WORD_BANK_0              ; go there; it returns to the caller
 *
 * --- LINESTORE_FIND_PLACE
 * Find the place in the table for a new line number
@@ -355,8 +338,7 @@ LINESTORE_FIND_PLACE
        MOV  R11,*R10                                 ;C84C save the return address
        MOV  @PAD_LINE_TABLE_START,R0                 ;C84E copy PAD_LINE_TABLE_START to R0
 LINESTORE_FIND_PLACE_LOOP
-       BL   @BANKCALL_INDEXED                        ;C852 call BANKCALL_INDEXED
-       DATA >1024                                    ;C856 inline: call BANKCOPY_READ_WORD in bank 0
+       BL   @BANKCOPY_READ_WORD_BANK_0               ;C852 R1 = word at R0 in bank 0
        C    @CARTVARS_NEW_LINE_NUMBER,R1             ;C858 compare CARTVARS_NEW_LINE_NUMBER with R1
        JL   LINESTORE_FIND_PLACE_SET_LINE_PTR        ;C85C if lower, unsigned, go to LINESTORE_FIND_PLACE_SET_LINE_PTR
        S    @SYSDATA_CONST_0004,R0                   ;C85E subtract SYSDATA_CONST_0004 from R0 [>0004]

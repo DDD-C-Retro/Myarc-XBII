@@ -1,0 +1,50 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >
+== RUN
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.00
+
+  * READY *
+  >100 CALL VERSION(V)::PRINT
+  V;"X"
+  >RUN
+   300 X
+
+  * READY *
+  >

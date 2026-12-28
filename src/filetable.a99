@@ -8,10 +8,17 @@
 * was saved. This area is NOT free space.
 *
 * Routines:
+*   FILETABLE_FREE_SPACE
 *   FILETABLE_RECORDS
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
+*
+* --- FILETABLE_FREE_SPACE
+* Unused bytes. New bank 2 code can use them; the file table must stay at >3600.
+FILETABLE_FREE_SPACE
+       BSS  >3600-$                                  ; free space
 *
 * --- FILETABLE_RECORDS
 FILETABLE_RECORDS

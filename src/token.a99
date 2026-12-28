@@ -3,16 +3,21 @@
 * Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >626A
 *
 * Switches to bank 0, where the BASIC program lives, reads one byte into
-* R8 and PAD_CHAT, and restores the bank.
+* R8 and PAD_CHAT, and selects the bank of the caller again. There is one
+* entry for bank 3 and one for bank 1, so the bank need not be looked up.
+* No other bank may call this module.
 *
 * Routines:
 *   TOKEN_FETCH_NEXT
+*   TOKEN_FETCH_NEXT_FOR_BANK_1
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- TOKEN_FETCH_NEXT
-* Called from 129 places
+* For callers in bank 3. R8 high byte = token. R0 and R12 change.
+* Called from 78 places
 TOKEN_FETCH_NEXT
        MOV  @CARD_CRU_BASE,R12                       ;626A copy CARD_CRU_BASE to R12
        LDCR @CARD_BANK_BITS,4                        ;626E select memory bank 0
@@ -20,7 +25,14 @@ TOKEN_FETCH_NEXT
        INC  @PAD_PROGRAM_PTR                         ;6276 add 1 to PAD_PROGRAM_PTR
        MOVB *R0,R8                                   ;627A copy the byte at R0 to R8
        MOV  R8,@PAD_CHAT                             ;627C copy R8 to PAD_CHAT
-       CLR  @SYSDATA_PREVIOUS_BANK                   ;6280 SYSDATA_PREVIOUS_BANK = 0
-       MOV  @SYSDATA_CURRENT_BANK,R13                ;6284 copy SYSDATA_CURRENT_BANK to R13
-       LDCR @CARD_BANK_BITS(R13),4                   ;6288 select memory bank given by R13
+       LDCR @CARD_BANK_BITS+3,4                      ; select memory bank 3 again
        B    *R11                                     ;628C return to the caller
+*
+* --- TOKEN_FETCH_NEXT_FOR_BANK_1
+* The same for callers in bank 1: the scan before RUN, and LIST. R13 changes, too.
+* Called from 42 places
+TOKEN_FETCH_NEXT_FOR_BANK_1
+       MOV  R11,R13                                  ; keep the return address
+       BL   @TOKEN_FETCH_NEXT                        ; R8 = next token; it leaves bank 3 selected
+       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1 again; R12 is still right
+       B    *R13                                     ; return to the caller

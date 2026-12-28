@@ -1,0 +1,112 @@
+* ======================================================================
+* Module TOKENS - Names for tokens and for marks on the value stack
+* Myarc Extended BASIC II, added after v2.12.  No code, only names
+*
+* To compare a byte the TMS9900 needs that byte somewhere in memory. To save
+* room, 2.12 uses bytes that are there already, such as an inline argument
+* in another routine. The names below say which token such a byte stands for:
+*        CB   R8,@TOKENS_ELSE       ; is the next token ELSE?
+*
+* A program can only use the bytes of its own bank. TOKENS_B1_... are for
+* bank 1, the others for bank 3. A number at the end means the same token
+* in another place; new code can use any of them.
+* If you change a line that one of these names points to, the token must
+* still be there. The value is given behind each name.
+* The full list of tokens is in keyword.a99.
+* ======================================================================
+*
+* --- Bank 3: running a program
+TOKENS_ELSE                      EQU  SYSCALL_DATA_E586+1                ; >81 ELSE
+TOKENS_NEXT_STATEMENT            EQU  PARSE_STATEMENT_DONE+1             ; >82 ::
+TOKENS_NEXT_STATEMENT_2          EQU  MATHDATA_DATA_FE34                 ; >82 ::
+TOKENS_NEXT_STATEMENT_3          EQU  READDATA_DATA_2E6A+1               ; >82 ::
+TOKENS_REMARK                    EQU  TRACE_DATA_D1B8+1                  ; >83 !
+TOKENS_REMARK_2                  EQU  COMMAND_DATA_A6EE                  ; >83 !
+TOKENS_GO                        EQU  OPERATOR_DATA_DAA8+1               ; >85 GO
+TOKENS_GOTO                      EQU  OPERATOR_DATA_DB36+1               ; >86 GOTO
+TOKENS_GOSUB                     EQU  OPERATOR_DATA_DB98+1               ; >87 GOSUB
+TOKENS_DIM                       EQU  COMMAND_DATA_A6EE+1                ; >8A DIM
+TOKENS_FOR                       EQU  SYSCALL_DATA_E5C6+1                ; >8C FOR
+TOKENS_BREAK                     EQU  OPERATOR_DATA_DAD2+1               ; >8E BREAK
+TOKENS_DATA                      EQU  COMMAND_DATA_A6F0                  ; >93 DATA
+TOKENS_NEXT                      EQU  OPERATOR_DATA_DAEA+1               ; >96 NEXT
+TOKENS_STOP                      EQU  OPERATOR_DATA_DC1E+1               ; >98 STOP
+TOKENS_REM                       EQU  COMMAND_DATA_A6F0+1                ; >9A REM
+TOKENS_PRINT                     EQU  OPERATOR_DATA_DC30+1               ; >9C PRINT
+TOKENS_SUB                       EQU  OPERATOR_DATA_DC5A+1               ; >A1 SUB
+TOKENS_IMAGE                     EQU  COMMAND_DATA_A6F2                  ; >A3 IMAGE
+TOKENS_ERROR                     EQU  OPERATOR_DATA_DC78+1               ; >A5 ERROR
+TOKENS_WARNING                   EQU  OPERATOR_DATA_DC8C+1               ; >A6 WARNING
+TOKENS_THEN                      EQU  SYSCALL_DATA_E5D2+1                ; >B0 THEN
+TOKENS_TO                        EQU  OPERATOR_DATA_DCA0+1               ; >B1 TO
+TOKENS_STEP                      EQU  SYSCALL_DATA_E5DE+1                ; >B2 STEP
+TOKENS_COMMA                     EQU  STRINGFN_DATA_EB86                 ; >B3 ,
+TOKENS_COMMA_2                   EQU  SUBPROGRAM_DATA_E240               ; >B3 ,
+TOKENS_COMMA_3                   EQU  MATHDATA_DATA_FE34+1               ; >B3 ,
+TOKENS_SEMICOLON                 EQU  FILEIO_DATA_22A8+1                 ; >B4 ;
+TOKENS_COLON                     EQU  PRINT_DATA_23AE                    ; >B5 :
+TOKENS_CLOSE_PAREN               EQU  SYSCALL_DATA_E586                  ; >B6 )
+TOKENS_CLOSE_PAREN_2             EQU  LINKLOAD_DATA_F01E                 ; >B6 )
+TOKENS_CLOSE_PAREN_3             EQU  SPEECHCALL_DATA_35BE               ; >B6 )
+TOKENS_OPEN_PAREN                EQU  FILEIO_DATA_22A8                   ; >B7 (
+TOKENS_OPEN_PAREN_2              EQU  OPERATOR_DATA_DC78                 ; >B7 (
+TOKENS_OPEN_PAREN_3              EQU  LINKLOAD_DATA_F01E+1               ; >B7 (
+TOKENS_EQUAL                     EQU  SYSCALL_DATA_E682+1                ; >BE =
+TOKENS_GREATER                   EQU  OPERATOR_DATA_DADE+1               ; >C0 >
+TOKENS_QUOTED_TEXT               EQU  SYSCALL_DATA_E6A6+1                ; >C7 text in quotation marks follows, length first
+TOKENS_QUOTED_TEXT_2             EQU  FILEIO_DATA_22D4+1                 ; >C7 text in quotation marks follows, length first
+TOKENS_QUOTED_TEXT_3             EQU  TRACE_DATA_D1B8                    ; >C7 text in quotation marks follows, length first
+TOKENS_QUOTED_TEXT_4             EQU  COMMAND_DATA_A6F2+1                ; >C7 text in quotation marks follows, length first
+TOKENS_UNQUOTED_TEXT             EQU  COMMAND_DATA_A6F4                  ; >C8 text or number follows, length first
+TOKENS_UNQUOTED_TEXT_2           EQU  SUBPROGRAM_DATA_DEF6               ; >C8 text or number follows, length first
+TOKENS_LINE_NUMBER               EQU  LET_DATA_DDA8+1                    ; >C9 line number follows
+TOKENS_LINE_NUMBER_2             EQU  FILEIO_DATA_2206+1                 ; >C9 line number follows
+TOKENS_LINE_NUMBER_3             EQU  COMMAND_DATA_A6F4+1                ; >C9 line number follows
+TOKENS_LINE_NUMBER_4             EQU  INPUT_DATA_3364+1                  ; >C9 line number follows
+TOKENS_REC                       EQU  PRINT_DATA_23AE+1                  ; >DE REC
+TOKENS_ALPHA                     EQU  FILEIO_DATA_22C4+1                 ; >E6 ALPHA
+TOKENS_UALPHA                    EQU  FILEIO_DATA_22AE+1                 ; >EA UALPHA
+TOKENS_USING                     EQU  USING_DATA_2810                    ; >ED USING
+TOKENS_CONTINUE                  EQU  COMMAND_DATA_A6F6                  ; >F2 CONTINUE
+TOKENS_FILE_NUMBER               EQU  FILEIO_DATA_2164                   ; >FD #
+TOKENS_FILE_NUMBER_2             EQU  LINPUT_DATA_3040+1                 ; >FD #
+TOKENS_VALIDATE                  EQU  FILEIO_DATA_2334+1                 ; >FE VALIDATE
+*
+* --- Bank 1: scanning and listing a program
+TOKENS_B1_NEXT_STATEMENT         EQU  PRESCAN_DATA_26AC+1                ; >82 ::
+TOKENS_B1_REMARK                 EQU  PRESCAN_DATA_26AE                  ; >83 !
+TOKENS_B1_DIM                    EQU  PRESCAN_DATA_26B4+1                ; >8A DIM
+TOKENS_B1_REM                    EQU  PRESCAN_DATA_26BC                  ; >9A REM
+TOKENS_B1_DEFINT                 EQU  PRESCAN_DEFINT_AND_DEFREAL         ; >AE DEFINT
+TOKENS_B1_DEFREAL                EQU  PRESCAN_DEFINT_AND_DEFREAL+1       ; >AF DEFREAL
+TOKENS_B1_THEN                   EQU  PRESCAN_DATA_26C6                  ; >B0 THEN
+TOKENS_B1_COMMA                  EQU  PRESCAN_DATA_26C6+1                ; >B3 ,
+TOKENS_B1_COLON                  EQU  TOKENIZE_DATA_3964+1               ; >B5 :
+TOKENS_B1_CLOSE_PAREN            EQU  PRESCAN_DATA_26C8                  ; >B6 )
+TOKENS_B1_OPEN_PAREN             EQU  PRESCAN_DATA_26C8+1                ; >B7 (
+TOKENS_B1_OR                     EQU  TOKENIZE_DATA_3966                 ; >BA OR
+TOKENS_B1_NOT                    EQU  TOKENIZE_DATA_3966+1               ; >BD NOT
+TOKENS_B1_EQUAL                  EQU  TOKENIZE_DATA_3968                 ; >BE =
+TOKENS_B1_POWER                  EQU  TOKENIZE_DATA_3964                 ; >C5 ^
+TOKENS_B1_QUOTED_TEXT            EQU  PRESCAN_DATA_26CA                  ; >C7 text in quotation marks follows, length first
+TOKENS_B1_UNQUOTED_TEXT          EQU  PRESCAN_DATA_26CA+1                ; >C8 text or number follows, length first
+TOKENS_B1_LINE_NUMBER            EQU  PRESCAN_DATA_26CC                  ; >C9 line number follows
+TOKENS_B1_REC                    EQU  TOKENIZE_DATA_396C                 ; >DE REC
+TOKENS_B1_ALL                    EQU  PRESCAN_DATA_26CC+1                ; >EC ALL
+TOKENS_B1_AT                     EQU  TOKENIZE_DATA_396A+1               ; >F0 AT
+TOKENS_B1_BASE                   EQU  PRESCAN_DATA_26CE                  ; >F1 BASE
+TOKENS_B1_FILE_NUMBER            EQU  TOKENIZE_DATA_396A                 ; >FD #
+*
+* --- Bank 3: marks on the value stack
+* An entry on the value stack is 8 bytes. Byte 2 says what it is: 0 real number,
+* >64 whole number, >65 string, or one of these:
+TOKENS_MARK_GOSUB                EQU  BRANCH_ON_STOP_TOKEN+1             ; >66 GOSUB: place to return to
+TOKENS_MARK_LOOP                 EQU  BRANCH_IF_STOP_TOKEN+1             ; >67 FOR loop
+TOKENS_MARK_ERROR                EQU  OPERATOR_DATA_DB7A+1               ; >69 ON ERROR: place of the error
+TOKENS_MARK_SUB                  EQU  SUBPROGRAM_DATA_E240+1             ; >6A CALL of a SUB: place to return to
+TOKENS_MARK_SUB_2                EQU  FORNEXT_LIMIT_STOP_TOKEN+1         ; >6A the same
+TOKENS_MARK_OUTER_SUB            EQU  SUBPROGRAM_DATA_DEF0               ; >6B values of the SUB around this one
+TOKENS_MARK_PARAMETERS           EQU  SUBPROGRAM_DATA_DEF0+1             ; >6C parameters of a SUB
+TOKENS_MARK_FUNCTION_RETURN      EQU  NUMBERING_DATA_C90A                ; >6D DEF function: place to return to
+TOKENS_MARK_FUNCTION_CALLER      EQU  NUMBERING_DATA_C90A+1              ; >6E DEF function: where it was called
+TOKENS_MARK_FUNCTION             EQU  NUMBERING_DATA_C90C                ; >6F DEF function: its name

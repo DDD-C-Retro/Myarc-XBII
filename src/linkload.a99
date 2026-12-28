@@ -12,6 +12,7 @@
 *   LINKLOAD_RESTORE_INTERRUPT_HOOK
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LINKLOAD_TEST_ADDRESS_PROTECTED
@@ -32,16 +33,16 @@ LINKLOAD_TEST_ADDRESS_PROTECTED_RETURN
 LINKLOAD_CALL_LINK
        CLR  @PAD_LINK_ARG_COUNT                      ;EFD2 PAD_LINK_ARG_COUNT = 0
        BL   @STRINGFN_READ_FIRST_STRING_ARG          ;EFD6 call STRINGFN_READ_FIRST_STRING_ARG
-       JEQ  LINKLOAD_CALL_LINK_GET_FAC               ;EFDA if equal (or zero), go to LINKLOAD_CALL_LINK_GET_FAC
+       JEQ  LINKLOAD_CALL_LINK_CHECK_NAME            ;EFDA if equal (or zero), go to LINKLOAD_CALL_LINK_CHECK_NAME
        BL   @MISCFN_ERR_STRING_NUMBER_EXIT           ;EFDC call MISCFN_ERR_STRING_NUMBER_EXIT
-LINKLOAD_CALL_LINK_LOOP
+LINKLOAD_CALL_LINK_ERR_NO_NAME
        BL   @PEEKLOAD_ERR_BAD_VALUE                  ;EFE0 call PEEKLOAD_ERR_BAD_VALUE
 LINKLOAD_CALL_LINK_ERR_NAME_TOO_LONG
        LI   R0,>0603                                 ;EFE4 error number: NAME TOO LONG
        BL   @ERROR_REPORT                            ;EFE8 call ERROR_REPORT
-LINKLOAD_CALL_LINK_GET_FAC
+LINKLOAD_CALL_LINK_CHECK_NAME
        MOV  @PAD_FAC+6,R2                            ;EFEC copy PAD_FAC+6 to R2
-       JEQ  LINKLOAD_CALL_LINK_LOOP                  ;EFF0 if equal (or zero), go to LINKLOAD_CALL_LINK_LOOP
+       JEQ  LINKLOAD_CALL_LINK_ERR_NO_NAME           ;EFF0 if equal (or zero), go to LINKLOAD_CALL_LINK_ERR_NO_NAME
        CI   R2,>0006                                 ;EFF2 compare R2 with >0006 (6)
        JH   LINKLOAD_CALL_LINK_ERR_NAME_TOO_LONG     ;EFF6 if higher, unsigned, go to LINKLOAD_CALL_LINK_ERR_NAME_TOO_LONG
        LI   R1,PAD_FAC                               ;EFF8 R1 = address of PAD_FAC
@@ -52,33 +53,32 @@ LINKLOAD_CALL_LINK_GET_FAC
        MOV  R5,*R4+                                  ;F008 copy R5 to the value at R4 (then step R4)
        MOV  R5,*R4+                                  ;F00A copy R5 to the value at R4 (then step R4)
        MOV  R5,*R4                                   ;F00C copy R5 to the value at R4
-       BL   @BANKCALL_INDEXED                        ;F00E call BANKCALL_INDEXED
-       DATA >1223                                    ;F012 inline: call BANKCOPY_COPY_BYTES in bank 2
-       CB   R8,@STRINGFN_DATA_EB86                   ;F014 compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
-       JEQ  LINKLOAD_CALL_LINK_CALL_PUSH_FAC         ;F018 if equal (or zero), go to LINKLOAD_CALL_LINK_CALL_PUSH_FAC
-LINKLOAD_CALL_LINK_LOOP2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;F00E copy R2 bytes from R0 to R1 with bank 2 selected
+       CB   R8,@TOKENS_COMMA                         ;F014 is the token , ?
+       JEQ  LINKLOAD_CALL_LINK_READ_ARGUMENTS        ;F018 if equal (or zero), go to LINKLOAD_CALL_LINK_READ_ARGUMENTS
+LINKLOAD_CALL_LINK_RUN
        BL   @VALUE_EXPECT_TOKEN                      ;F01A call VALUE_EXPECT_TOKEN
 LINKLOAD_DATA_F01E
        DATA >B6B7                                    ;F01E inline: require token >B6 ())
-       BL   @BANKCALL_INDEXED                        ;F020 call BANKCALL_INDEXED
-       DATA >1019                                    ;F024 inline: call ASMRUN_LINK in bank 0
+       BL   @BANKCALL_TO_BANK_0                      ;F020 call the routine named next, in bank 0
+       DATA ASMRUN_LINK                              ;F024 inline: routine to call
        MOV  R0,R0                                    ;F026 test R0 against zero
-       JNE  LINKLOAD_CALL_LINK_F104                  ;F028 if not equal (or not zero), go to LINKLOAD_CALL_LINK_F104
+       JNE  LINKLOAD_CALL_LINK_ERROR                 ;F028 if not equal (or not zero), go to LINKLOAD_CALL_LINK_ERROR
        MOV  @PAD_LINK_ARG_COUNT,R0                   ;F02A copy PAD_LINK_ARG_COUNT to R0
-       JEQ  LINKLOAD_CALL_LINK_F054                  ;F02E if equal (or zero), go to LINKLOAD_CALL_LINK_F054
-LINKLOAD_CALL_LINK_LOOP3
+       JEQ  LINKLOAD_CALL_LINK_DONE                  ;F02E if equal (or zero), go to LINKLOAD_CALL_LINK_DONE
+LINKLOAD_CALL_LINK_DROP_ARGUMENTS
        BL   @VALUE_POP_TO_FAC                        ;F030 call VALUE_POP_TO_FAC
        DEC  @PAD_LINK_ARG_COUNT                      ;F034 subtract 1 from PAD_LINK_ARG_COUNT
-       JNE  LINKLOAD_CALL_LINK_LOOP3                 ;F038 if not equal (or not zero), go to LINKLOAD_CALL_LINK_LOOP3
+       JNE  LINKLOAD_CALL_LINK_DROP_ARGUMENTS        ;F038 if not equal (or not zero), go to LINKLOAD_CALL_LINK_DROP_ARGUMENTS
        MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;F03A copy CARTVARS_ARGUMENTS_BASE to R6
        MOV  @>0004(R6),@CARTVARS_ARGUMENTS_BASE      ;F03E copy the field at R6+4 to CARTVARS_ARGUMENTS_BASE
        MOV  @>0006(R6),@CARTVARS_SAVED_VALUE_STACK   ;F044 copy the field at R6+6 to CARTVARS_SAVED_VALUE_STACK
        BL   @SUBPROGRAM_RESTORE_SAVED_VALUES         ;F04A call SUBPROGRAM_RESTORE_SAVED_VALUES
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F04E subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
-LINKLOAD_CALL_LINK_F054
+LINKLOAD_CALL_LINK_DONE
        BL   @LINKLOAD_RESTORE_INTERRUPT_HOOK         ;F054 call LINKLOAD_RESTORE_INTERRUPT_HOOK
-       B    @PARSE_EXPRESSION_GET_CHAT               ;F058 go to PARSE_EXPRESSION_GET_CHAT
-LINKLOAD_CALL_LINK_CALL_PUSH_FAC
+       B    @PARSE_EXPRESSION_CONTINUE               ;F058 go to PARSE_EXPRESSION_CONTINUE
+LINKLOAD_CALL_LINK_READ_ARGUMENTS
        BL   @VALUE_PUSH_FAC                          ;F05C call VALUE_PUSH_FAC
        BL   @SUBPROGRAM_SAVE_VALUES                  ;F060 call SUBPROGRAM_SAVE_VALUES
        A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F064 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
@@ -93,42 +93,42 @@ LINKLOAD_CALL_LINK_CALL_PUSH_FAC
        S    @RANDOM_DATA_F498,@PAD_VALUE_STACK       ;F092 subtract RANDOM_DATA_F498 from PAD_VALUE_STACK [>0018]
        BL   @VALUE_POP_TO_FAC                        ;F098 call VALUE_POP_TO_FAC
        MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;F09C copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
-       JMP  LINKLOAD_CALL_LINK_LOOP2                 ;F0A2 go to LINKLOAD_CALL_LINK_LOOP2
-LINKLOAD_CALL_LINK_LOOP4
+       JMP  LINKLOAD_CALL_LINK_RUN                   ;F0A2 go to LINKLOAD_CALL_LINK_RUN
+LINKLOAD_ARGUMENT_IN_PAREN
        BL   @LINKLOAD_TEST_BY_REFERENCE              ;F0A4 call LINKLOAD_TEST_BY_REFERENCE
        MOV  R0,R0                                    ;F0A8 test R0 against zero
-       JNE  LINKLOAD_CALL_LINK_CALL_FETCH_NEXT       ;F0AA if not equal (or not zero), go to LINKLOAD_CALL_LINK_CALL_FETCH_NEXT
+       JNE  LINKLOAD_ARGUMENT_VARIABLE_IN_PAREN      ;F0AA if not equal (or not zero), go to LINKLOAD_ARGUMENT_VARIABLE_IN_PAREN
        BL   @PARSE_EXPRESSION                        ;F0AC call PARSE_EXPRESSION
        DATA >B600                                    ;F0B0 inline: stop at token >B6 ()) or lower priority
        BL   @VALUE_PUSH_FAC                          ;F0B2 call VALUE_PUSH_FAC
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;F0B6 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
-       JEQ  LINKLOAD_CALL_LINK_F0D8                  ;F0BC if equal (or zero), go to LINKLOAD_CALL_LINK_F0D8
-       JMP  LINKLOAD_CALL_LINK_F0F4                  ;F0BE go to LINKLOAD_CALL_LINK_F0F4
-LINKLOAD_CALL_LINK_CALL_FETCH_NEXT
+       JEQ  LINKLOAD_ARGUMENT_STRING_VALUE           ;F0BC if equal (or zero), go to LINKLOAD_ARGUMENT_STRING_VALUE
+       JMP  LINKLOAD_ARGUMENT_NUMBER_VALUE           ;F0BE go to LINKLOAD_ARGUMENT_NUMBER_VALUE
+LINKLOAD_ARGUMENT_VARIABLE_IN_PAREN
        BL   @TOKEN_FETCH_NEXT                        ;F0C0 call TOKEN_FETCH_NEXT
        BL   @VARIABLE_FIND                           ;F0C4 call VARIABLE_FIND
        C    @PAD_FAC+4,@PAD_FAC+6                    ;F0C8 compare PAD_FAC+4 with PAD_FAC+6
-       JEQ  LINKLOAD_READ_ARGUMENTS_CALL_ERR_SYNTAX_EXIT ;F0CE if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_CALL_ERR_SYNTAX_EXIT
+       JEQ  LINKLOAD_READ_ARGUMENTS_ERR_SYNTAX       ;F0CE if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_ERR_SYNTAX
        BL   @VALUE_PUSH_FAC                          ;F0D0 call VALUE_PUSH_FAC
        BL   @TOKEN_FETCH_NEXT                        ;F0D4 call TOKEN_FETCH_NEXT
-LINKLOAD_CALL_LINK_F0D8
+LINKLOAD_ARGUMENT_STRING_VALUE
        MOV  @PAD_LINE_NUMBER,R1                      ;F0D8 copy PAD_LINE_NUMBER to R1
        LI   R0,>0100                                 ;F0DC R0 = >0100 (256)
-       JMP  LINKLOAD_CALL_LINK_F0FA                  ;F0E0 go to LINKLOAD_CALL_LINK_F0FA
-LINKLOAD_CALL_LINK_LOOP5
+       JMP  LINKLOAD_ARGUMENT_STORE_KIND             ;F0E0 go to LINKLOAD_ARGUMENT_STORE_KIND
+LINKLOAD_ARGUMENT_EXPRESSION
        BL   @PARSE_EXPRESSION                        ;F0E2 call PARSE_EXPRESSION
        DATA >B6C9                                    ;F0E6 inline: stop at token >B6 ()) or lower priority
        BL   @VALUE_PUSH_FAC                          ;F0E8 call VALUE_PUSH_FAC
        CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;F0EC compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
-       JEQ  LINKLOAD_READ_ARGUMENTS_F170             ;F0F2 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_F170
-LINKLOAD_CALL_LINK_F0F4
+       JEQ  LINKLOAD_READ_ARGUMENTS_BY_REFERENCE     ;F0F2 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_BY_REFERENCE
+LINKLOAD_ARGUMENT_NUMBER_VALUE
        MOV  @PAD_LINE_NUMBER,R1                      ;F0F4 copy PAD_LINE_NUMBER to R1
        CLR  R0                                       ;F0F8 R0 = 0
-LINKLOAD_CALL_LINK_F0FA
+LINKLOAD_ARGUMENT_STORE_KIND
        MOVB R0,@CARTVARS_ARGUMENT_KINDS(R1)          ;F0FA copy byte R0 to entry R1 of CARTVARS_ARGUMENT_KINDS
        INC  @PAD_LINE_NUMBER                         ;F0FE add 1 to PAD_LINE_NUMBER
-       JMP  LINKLOAD_READ_ARGUMENTS_F17E             ;F102 go to LINKLOAD_READ_ARGUMENTS_F17E
-LINKLOAD_CALL_LINK_F104
+       JMP  LINKLOAD_READ_ARGUMENTS_CHECK_END        ;F102 go to LINKLOAD_READ_ARGUMENTS_CHECK_END
+LINKLOAD_CALL_LINK_ERROR
        MOV  @PAD_LINK_ARG_COUNT,R1                   ;F104 copy PAD_LINK_ARG_COUNT to R1
        JEQ  LINKLOAD_CALL_LINK_RAISE_ERROR           ;F108 if equal (or zero), go to LINKLOAD_CALL_LINK_RAISE_ERROR
        MOV  @CARTVARS_ARGUMENTS_BASE,@PAD_VALUE_STACK ;F10A copy CARTVARS_ARGUMENTS_BASE to PAD_VALUE_STACK
@@ -145,43 +145,42 @@ LINKLOAD_READ_ARGUMENTS
        CLR  @PAD_LINE_NUMBER                         ;F11E PAD_LINE_NUMBER = 0
        CLR  @CARTVARS_VAR_79DE                       ;F122 CARTVARS_VAR_79DE = 0
        MOV  @PAD_VALUE_STACK,@CARTVARS_ARGUMENTS_BASE ;F126 copy PAD_VALUE_STACK to CARTVARS_ARGUMENTS_BASE
-LINKLOAD_READ_ARGUMENTS_LOOP
+LINKLOAD_READ_ARGUMENTS_NEXT
        BL   @TOKEN_FETCH_NEXT                        ;F12C call TOKEN_FETCH_NEXT
-       CB   R8,@LINKLOAD_DATA_F01E+1                 ;F130 compare byte R8 with LINKLOAD_DATA_F01E+1 [>B7 (]
-       JEQ  LINKLOAD_CALL_LINK_LOOP4                 ;F134 if equal (or zero), go to LINKLOAD_CALL_LINK_LOOP4
+       CB   R8,@TOKENS_OPEN_PAREN_3                  ;F130 is the token ( ?
+       JEQ  LINKLOAD_ARGUMENT_IN_PAREN               ;F134 if equal (or zero), go to LINKLOAD_ARGUMENT_IN_PAREN
        MOVB R8,R8                                    ;F136 test byte R8 against zero
-       JLT  LINKLOAD_CALL_LINK_LOOP5                 ;F138 if less, signed, go to LINKLOAD_CALL_LINK_LOOP5
+       JLT  LINKLOAD_ARGUMENT_EXPRESSION             ;F138 if less, signed, go to LINKLOAD_ARGUMENT_EXPRESSION
        BL   @LINKLOAD_TEST_BY_REFERENCE              ;F13A call LINKLOAD_TEST_BY_REFERENCE
        MOV  R0,R0                                    ;F13E test R0 against zero
-       JEQ  LINKLOAD_CALL_LINK_LOOP5                 ;F140 if equal (or zero), go to LINKLOAD_CALL_LINK_LOOP5
+       JEQ  LINKLOAD_ARGUMENT_EXPRESSION             ;F140 if equal (or zero), go to LINKLOAD_ARGUMENT_EXPRESSION
        BL   @VARIABLE_FIND                           ;F142 call VARIABLE_FIND
        MOV  R0,R0                                    ;F146 test R0 against zero
-       JEQ  LINKLOAD_READ_ARGUMENTS_CALL_PUSH_FAC    ;F148 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_CALL_PUSH_FAC
+       JEQ  LINKLOAD_READ_ARGUMENTS_PUSH_VARIABLE    ;F148 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_PUSH_VARIABLE
        MOV  @PAD_FAC,R0                              ;F14A copy PAD_FAC to R0
        COC  @SYSDATA_CONST_0080,R0                   ;F14E test that all bits of SYSDATA_CONST_0080 are on in R0 [>0080]
-       JNE  LINKLOAD_READ_ARGUMENTS_CALL_PUSH_FAC    ;F152 if not equal (or not zero), go to LINKLOAD_READ_ARGUMENTS_CALL_PUSH_FAC
+       JNE  LINKLOAD_READ_ARGUMENTS_PUSH_VARIABLE    ;F152 if not equal (or not zero), go to LINKLOAD_READ_ARGUMENTS_PUSH_VARIABLE
        MOV  @PAD_FAC+4,R0                            ;F154 copy PAD_FAC+4 to R0
-       BL   @BANKCALL_INDEXED                        ;F158 call BANKCALL_INDEXED
-       DATA >1124                                    ;F15C inline: call BANKCOPY_READ_WORD in bank 1
+       BL   @BANKCOPY_READ_WORD_BANK_1               ;F158 R1 = word at R0 in bank 1
        MOV  R1,@PAD_FAC+4                            ;F15E copy R1 to PAD_FAC+4
        MOV  R1,@PAD_FAC+6                            ;F162 copy R1 to PAD_FAC+6
        SZC  @SYSDATA_CONST_0080,@PAD_FAC             ;F166 turn off bits of SYSDATA_CONST_0080 in PAD_FAC [>0080]
-LINKLOAD_READ_ARGUMENTS_CALL_PUSH_FAC
+LINKLOAD_READ_ARGUMENTS_PUSH_VARIABLE
        BL   @VALUE_PUSH_FAC                          ;F16C call VALUE_PUSH_FAC
-LINKLOAD_READ_ARGUMENTS_F170
+LINKLOAD_READ_ARGUMENTS_BY_REFERENCE
        MOV  @PAD_LINE_NUMBER,R1                      ;F170 copy PAD_LINE_NUMBER to R1
        SETO R0                                       ;F174 R0 = >FFFF (all bits on)
        MOVB R0,@CARTVARS_ARGUMENT_KINDS(R1)          ;F176 copy byte R0 to entry R1 of CARTVARS_ARGUMENT_KINDS
        INC  @PAD_LINE_NUMBER                         ;F17A add 1 to PAD_LINE_NUMBER
-LINKLOAD_READ_ARGUMENTS_F17E
-       CB   R8,@STRINGFN_DATA_EB86                   ;F17E compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
-       JEQ  LINKLOAD_READ_ARGUMENTS_LOOP             ;F182 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_LOOP
-       CB   R8,@LINKLOAD_DATA_F01E                   ;F184 compare byte R8 with LINKLOAD_DATA_F01E [>B6 )]
-       JEQ  LINKLOAD_READ_ARGUMENTS_F194             ;F188 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_F194
+LINKLOAD_READ_ARGUMENTS_CHECK_END
+       CB   R8,@TOKENS_COMMA                         ;F17E is the token , ?
+       JEQ  LINKLOAD_READ_ARGUMENTS_NEXT             ;F182 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_NEXT
+       CB   R8,@TOKENS_CLOSE_PAREN_2                 ;F184 is the token ) ?
+       JEQ  LINKLOAD_READ_ARGUMENTS_RETURN           ;F188 if equal (or zero), go to LINKLOAD_READ_ARGUMENTS_RETURN
        MOV  @CARTVARS_ARGUMENTS_BASE,@PAD_VALUE_STACK ;F18A copy CARTVARS_ARGUMENTS_BASE to PAD_VALUE_STACK
-LINKLOAD_READ_ARGUMENTS_CALL_ERR_SYNTAX_EXIT
+LINKLOAD_READ_ARGUMENTS_ERR_SYNTAX
        BL   @MISCFN_ERR_SYNTAX_EXIT                  ;F190 call MISCFN_ERR_SYNTAX_EXIT
-LINKLOAD_READ_ARGUMENTS_F194
+LINKLOAD_READ_ARGUMENTS_RETURN
        MOV  *R10+,R11                                ;F194 restore the return address
        MOV  @PAD_LINE_NUMBER,R0                      ;F196 copy PAD_LINE_NUMBER to R0
        B    *R11                                     ;F19A return to the caller
@@ -193,38 +192,36 @@ LINKLOAD_TEST_BY_REFERENCE
        DECT R10                                      ;F19C make room on the return stack
        MOV  R11,*R10                                 ;F19E save the return address
        MOV  @PAD_PROGRAM_PTR,R0                      ;F1A0 copy PAD_PROGRAM_PTR to R0
-LINKLOAD_TEST_BY_REFERENCE_LOOP
-       BL   @BANKCALL_INDEXED                        ;F1A4 call BANKCALL_INDEXED
-       DATA >1025                                    ;F1A8 inline: call BANKCOPY_READ_BYTE in bank 0
+LINKLOAD_TEST_BY_REFERENCE_SKIP_NAME
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;F1A4 R1 = byte at R0 in bank 0
        INC  R0                                       ;F1AA add 1 to R0
        CB   R1,@LINKLOAD_DATA_F01E+1                 ;F1AC compare byte R1 with LINKLOAD_DATA_F01E+1 [>B7]
-       JEQ  LINKLOAD_TEST_BY_REFERENCE_CALL_READ_BYTE ;F1B0 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_CALL_READ_BYTE
+       JEQ  LINKLOAD_TEST_BY_REFERENCE_CHECK_SUBSCRIPTS;F1B0 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_CHECK_SUBSCRIPTS
        CB   R1,@LINKLOAD_DATA_F01E                   ;F1B2 compare byte R1 with LINKLOAD_DATA_F01E [>B6]
-       JEQ  LINKLOAD_TEST_BY_REFERENCE_F1C6          ;F1B6 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_F1C6
+       JEQ  LINKLOAD_TEST_BY_REFERENCE_YES           ;F1B6 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_YES
        CB   R1,@STRINGFN_DATA_EB86                   ;F1B8 compare byte R1 with STRINGFN_DATA_EB86 [>B3]
-       JEQ  LINKLOAD_TEST_BY_REFERENCE_F1C6          ;F1BC if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_F1C6
+       JEQ  LINKLOAD_TEST_BY_REFERENCE_YES           ;F1BC if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_YES
        MOVB R1,R1                                    ;F1BE test byte R1 against zero
-       JGT  LINKLOAD_TEST_BY_REFERENCE_LOOP          ;F1C0 if greater, signed, go to LINKLOAD_TEST_BY_REFERENCE_LOOP
-LINKLOAD_TEST_BY_REFERENCE_LOOP2
+       JGT  LINKLOAD_TEST_BY_REFERENCE_SKIP_NAME     ;F1C0 if greater, signed, go to LINKLOAD_TEST_BY_REFERENCE_SKIP_NAME
+LINKLOAD_TEST_BY_REFERENCE_NO
        CLR  R0                                       ;F1C2 R0 = 0
        JMP  LINKLOAD_TEST_BY_REFERENCE_RETURN        ;F1C4 go to LINKLOAD_TEST_BY_REFERENCE_RETURN
-LINKLOAD_TEST_BY_REFERENCE_F1C6
+LINKLOAD_TEST_BY_REFERENCE_YES
        SETO R0                                       ;F1C6 R0 = >FFFF (all bits on)
 LINKLOAD_TEST_BY_REFERENCE_RETURN
        MOV  *R10+,R11                                ;F1C8 restore the return address
        B    *R11                                     ;F1CA return to the caller
-LINKLOAD_TEST_BY_REFERENCE_LOOP3
+LINKLOAD_TEST_BY_REFERENCE_NEXT_COMMA
        INC  R0                                       ;F1CC add 1 to R0
-LINKLOAD_TEST_BY_REFERENCE_CALL_READ_BYTE
-       BL   @BANKCALL_INDEXED                        ;F1CE call BANKCALL_INDEXED
-       DATA >1025                                    ;F1D2 inline: call BANKCOPY_READ_BYTE in bank 0
+LINKLOAD_TEST_BY_REFERENCE_CHECK_SUBSCRIPTS
+       BL   @BANKCOPY_READ_BYTE_BANK_0               ;F1CE R1 = byte at R0 in bank 0
        CB   R1,@STRINGFN_DATA_EB86                   ;F1D4 compare byte R1 with STRINGFN_DATA_EB86 [>B3]
-       JEQ  LINKLOAD_TEST_BY_REFERENCE_F1C6          ;F1D8 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_F1C6
+       JEQ  LINKLOAD_TEST_BY_REFERENCE_YES           ;F1D8 if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_YES
        CB   R1,@LINKLOAD_DATA_F01E                   ;F1DA compare byte R1 with LINKLOAD_DATA_F01E [>B6]
-       JEQ  LINKLOAD_TEST_BY_REFERENCE_F1C6          ;F1DE if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_F1C6
+       JEQ  LINKLOAD_TEST_BY_REFERENCE_YES           ;F1DE if equal (or zero), go to LINKLOAD_TEST_BY_REFERENCE_YES
        MOVB R1,R1                                    ;F1E0 test byte R1 against zero
-       JGT  LINKLOAD_TEST_BY_REFERENCE_LOOP2         ;F1E2 if greater, signed, go to LINKLOAD_TEST_BY_REFERENCE_LOOP2
-       JMP  LINKLOAD_TEST_BY_REFERENCE_LOOP3         ;F1E4 go to LINKLOAD_TEST_BY_REFERENCE_LOOP3
+       JGT  LINKLOAD_TEST_BY_REFERENCE_NO            ;F1E2 if greater, signed, go to LINKLOAD_TEST_BY_REFERENCE_NO
+       JMP  LINKLOAD_TEST_BY_REFERENCE_NEXT_COMMA    ;F1E4 go to LINKLOAD_TEST_BY_REFERENCE_NEXT_COMMA
 *
 * --- LINKLOAD_RESTORE_INTERRUPT_HOOK
 * Keep a changed user interrupt address and put back that of XB II

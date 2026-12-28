@@ -8,10 +8,10 @@
 *   LINEFIND_SEARCH
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- LINEFIND_SEARCH
-* Used for: call index >05
 * Called from 15 places
 LINEFIND_SEARCH
        MOV  @CARD_CRU_BASE,R12                       ;6656 copy CARD_CRU_BASE to R12
@@ -64,11 +64,13 @@ LINEFIND_SEARCH_66B8
        A    @PAD_LINE_TABLE_END,R4                   ;66C0 add PAD_LINE_TABLE_END to R4
        A    @PAD_LINE_TABLE_END,R5                   ;66C4 add PAD_LINE_TABLE_END to R5
 LINEFIND_SEARCH_66C8
-       MOV  R4,@CARTVARS_VAR_795E                    ;66C8 copy R4 to CARTVARS_VAR_795E
-       MOV  R5,@CARTVARS_VAR_7960                    ;66CC copy R5 to CARTVARS_VAR_7960
+       MOV  R4,@CARTVARS_FOUND_LINE_LOW              ;66C8 copy R4 to CARTVARS_FOUND_LINE_LOW
+       MOV  R5,@CARTVARS_FOUND_LINE_HIGH             ;66CC copy R5 to CARTVARS_FOUND_LINE_HIGH
        JMP  LINEFIND_SEARCH_66D6                     ;66D0 go to LINEFIND_SEARCH_66D6
 LINEFIND_SEARCH_SET_LINE_PTR
        MOV  R5,@PAD_LINE_PTR                         ;66D2 copy R5 to PAD_LINE_PTR
 LINEFIND_SEARCH_66D6
        LWPI PAD_XB_WORKSPACE                         ;66D6 use workspace PAD_XB_WORKSPACE
-       B    @PROGREAD_NEXT_DATA_BYTE_62D0            ;66DA go to PROGREAD_NEXT_DATA_BYTE_62D0
+       LDCR @>7FFF,4                                 ; switch bank 3 back in
+       MOV  @PAD_LINE_PTR,R0                         ; R0 = place of the line; also sets the status
+       B    *R11                                     ; return

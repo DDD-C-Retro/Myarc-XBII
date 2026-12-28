@@ -7,6 +7,7 @@
 * while XB II runs.
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 GFXDATA_VAR_2000
@@ -25,7 +26,6 @@ GFXDATA_TOKEN_ALL
        DATA >EC00                                    ;200C value >EC00, bytes 236 and 0
 GFXDATA_STANDARD_DRAW_COLOR
        DATA >1000                                    ;200E value >1000, bytes 16 and 0
-       DATA >2000                                    ;2010 value >2000, bytes 32 and 0
 GFXDATA_STANDARD_SCREEN_COLOR
        DATA >8710                                    ;2012 value >8710, bytes 135 and 16
 GFXDATA_SELECT_VDP_REGISTER_1
@@ -33,21 +33,11 @@ GFXDATA_SELECT_VDP_REGISTER_1
 GFXDATA_FILL_LIST_START
        DATA >7DF8                                    ;2016 start of the small list for CALL FILL
 GFXDATA_FILL_LIST_END
-       DATA >7FF8                                    ;2018 value >7FF8, bytes 127 and 248
-GFXDATA_FIRST_POSITION
-       DATA >0000                                    ;201A value 0
-GFXDATA_LAST_POINT_COLUMN
-       DATA >00FF                                    ;201C value 255
-GFXDATA_LAST_POINT_ROW
-       DATA >00BF                                    ;201E value 191
+       DATA >7FFA                                    ; end of the small list for CALL FILL; 2.12: >7FF8
 GFXDATA_PATTERN_TABLE_ADDRESS
        DATA >0800                                    ;2020 value >0800, bytes 8 and 0
        DATA >0800                                    ;2022 value >0800, bytes 8 and 0
        DATA >1800                                    ;2024 value >1800, bytes 24 and 0
-GFXDATA_CHARSET_ADDRESS
-       DATA >08F0                                    ;2026 value >08F0, bytes 8 and 240
-       DATA >08F0                                    ;2028 value >08F0, bytes 8 and 240
-       DATA >18F0                                    ;202A value >18F0, bytes 24 and 240
 GFXDATA_SCREEN_SIZE
        DATA >0300                                    ;202C value 768
        DATA >03C0                                    ;202E value 960
@@ -64,14 +54,10 @@ GFXDATA_WRITE_ROUTINES
        DATA CHARIO_CALL_VCHAR_3090                   ;203E address of CHARIO_CALL_VCHAR_3090
        DATA CHARIO_CALL_VCHAR_3090                   ;2040 address of CHARIO_CALL_VCHAR_3090
        DATA CHARIO_CALL_VCHAR_3098                   ;2042 address of CHARIO_CALL_VCHAR_3098
-GFXDATA_LAST_SCREEN_ADDRESS
-       DATA >031F                                    ;2044 value 799
-       DATA >03E7                                    ;2046 value 999
-       DATA >031F                                    ;2048 value 799
 GFXDATA_POINT_ROUTINES
-       DATA DRAWLINE_ERASE_POINT                     ;204A address of DRAWLINE_ERASE_POINT
-       DATA DRAWLINE_SET_POINT                       ;204C address of DRAWLINE_SET_POINT
-       DATA DRAWLINE_INVERT_POINT                    ;204E address of DRAWLINE_INVERT_POINT
+       DATA DRAWLINE_ERASE_PIXEL                     ;204A address of DRAWLINE_ERASE_PIXEL
+       DATA DRAWLINE_SET_PIXEL                       ;204C address of DRAWLINE_SET_PIXEL
+       DATA DRAWLINE_INVERT_PIXEL                    ;204E address of DRAWLINE_INVERT_PIXEL
 GFXDATA_SPRITE_TABLE_ADDRESS
        DATA >0300                                    ;2050 value 768
        DATA >0300                                    ;2052 value 768
@@ -90,11 +76,6 @@ GFXDATA_FREE_VIDEO_MEMORY
        DATA >1EC9                                    ;2066 value >1EC9, bytes 30 and 201
 GFXDATA_HEX_DIGITS
        TEXT '0123456789ABCDEF'                       ;2068 text
-GFXDATA_POINT_MASKS
-       DATA >8040                                    ;2078 value >8040, bytes 128 and 64
-       DATA >2010                                    ;207A value >2010, bytes 32 and 16
-       DATA >0804                                    ;207C value >0804, bytes 8 and 4
-       DATA >0201                                    ;207E value 513
 GFXDATA_VDP_REGISTER_LISTS
        DATA GFXDATA_VDP_REGISTERS_MODE_1             ;2080 address of GFXDATA_VDP_REGISTERS_MODE_1
        DATA GFXDATA_VDP_REGISTERS_MODE_2             ;2082 address of GFXDATA_VDP_REGISTERS_MODE_2
@@ -118,14 +99,7 @@ GFXDATA_VDP_REGISTERS_MODE_3
        DATA >0317                                    ;20A0 value 791
        DATA >E081                                    ;20A2 value >E081, bytes 224 and 129
 GFXDATA_VAR_20A4
-       DATA >FFFF                                    ;20A4 value >FFFF, bytes 255 and 255
-       DATA >FFFF                                    ;20A6 value >FFFF, bytes 255 and 255
-       DATA >0000                                    ;20A8 value 0
-       DATA >0000                                    ;20AA value 0
-       DATA >FFFF                                    ;20AC value >FFFF, bytes 255 and 255
-       DATA >FFFF                                    ;20AE value >FFFF, bytes 255 and 255
-       DATA >FFFF                                    ;20B0 value >FFFF, bytes 255 and 255
-       DATA >FFFF                                    ;20B2 value >FFFF, bytes 255 and 255
+       BSS  8                                        ; the 8 rows of one character, for CALL HCHAR, VCHAR and WRITE in bitmap mode
 GFXDATA_WORK_AREA
        BSS  34                                       ;20B4 reserve 34 bytes
 GFXDATA_DRAW_COLOR
@@ -134,355 +108,44 @@ GFXDATA_SCREEN_COLOR
        DATA >8710                                    ;20D8 value >8710, bytes 135 and 16
 GFXDATA_MODE_INDEX
        DATA >0000                                    ;20DA value 0
+* Character shapes, packed: each word holds three pixel rows of five pixels
+* (bits >7C of a row), from left to right in bits 14-10, 9-5 and 4-0. The row
+* >4E, used only in %, does not fit in five bits. The word with the bottom of %
+* (rows >4E, >4E and 0) is marked with bit 15. CHARCOLOR_WRITE_SHAPES unpacks them.
+* GFXDATA_VAR_20DC: characters 30 and 31. GFXDATA_VAR_20EC: characters 32 to 127;
+* 8 words are 3 characters.
 GFXDATA_VAR_20DC
-       DATA >0070                                    ;20DC value 112
-       TEXT 'pppppp'                                 ;20DE text
-       DATA >0040                                    ;20E4 value 64
-       DATA >4C50                                    ;20E6 value >4C50, bytes 76 and 80
-       DATA >101C                                    ;20E8 value >101C, bytes 16 and 28
-       DATA >1010                                    ;20EA value >1010, bytes 16 and 16
+       DATA >039C,>739C,>7380,>4274,>10E4,>1000      ; characters 30 (cursor) and 31
 GFXDATA_VAR_20EC
-       DATA >0000                                    ;20EC value 0
-       DATA >0000                                    ;20EE value 0
-       DATA >0000                                    ;20F0 value 0
-       DATA >0000                                    ;20F2 value 0
-       DATA >1010                                    ;20F4 value >1010, bytes 16 and 16
-       DATA >1010                                    ;20F6 value >1010, bytes 16 and 16
-       DATA >1000                                    ;20F8 value >1000, bytes 16 and 0
-       DATA >1000                                    ;20FA value >1000, bytes 16 and 0
-       DATA >2828                                    ;20FC value >2828, bytes 40 and 40
-       DATA >2800                                    ;20FE value >2800, bytes 40 and 0
-       DATA >0000                                    ;2100 value 0
-       DATA >0000                                    ;2102 value 0
-       TEXT '((|(|(('                                ;2104 text
-       BYTE >00                                      ;210B byte value 0
-       DATA >103C                                    ;210C value >103C, bytes 16 and 60
-       DATA >5038                                    ;210E value >5038, bytes 80 and 56
-       DATA >1478                                    ;2110 value >1478, bytes 20 and 120
-       DATA >1000                                    ;2112 value >1000, bytes 16 and 0
-       DATA >6464                                    ;2114 value >6464, bytes 100 and 100
-       DATA >0810                                    ;2116 value >0810, bytes 8 and 16
-       DATA >204E                                    ;2118 value >204E, bytes 32 and 78
-       DATA >4E00                                    ;211A value >4E00, bytes 78 and 0
-       DATA >0020                                    ;211C value 32
-       TEXT 'P TH4'                                  ;211E text
-       BYTE >00                                      ;2123 byte value 0
-       DATA >0004                                    ;2124 value 4
-       DATA >0810                                    ;2126 value >0810, bytes 8 and 16
-       DATA >0000                                    ;2128 value 0
-       DATA >0000                                    ;212A value 0
-       DATA >0810                                    ;212C value >0810, bytes 8 and 16
-       DATA >2020                                    ;212E value >2020, bytes 32 and 32
-       DATA >2010                                    ;2130 value >2010, bytes 32 and 16
-       DATA >0800                                    ;2132 value >0800, bytes 8 and 0
-       DATA >1008                                    ;2134 value >1008, bytes 16 and 8
-       DATA >0404                                    ;2136 value >0404, bytes 4 and 4
-       DATA >0408                                    ;2138 value >0408, bytes 4 and 8
-       DATA >1000                                    ;213A value >1000, bytes 16 and 0
-       DATA >0010                                    ;213C value 16
-       DATA >5438                                    ;213E value >5438, bytes 84 and 56
-       DATA >5410                                    ;2140 value >5410, bytes 84 and 16
-       DATA >0000                                    ;2142 value 0
-       DATA >0010                                    ;2144 value 16
-       DATA >107C                                    ;2146 value >107C, bytes 16 and 124
-       DATA >1010                                    ;2148 value >1010, bytes 16 and 16
-       DATA >0000                                    ;214A value 0
-       DATA >0000                                    ;214C value 0
-       DATA >0000                                    ;214E value 0
-       DATA >0010                                    ;2150 value 16
-       DATA >1020                                    ;2152 value >1020, bytes 16 and 32
-       DATA >0000                                    ;2154 value 0
-       DATA >007C                                    ;2156 value 124
-       DATA >0000                                    ;2158 value 0
-       DATA >0000                                    ;215A value 0
-       DATA >0000                                    ;215C value 0
-       DATA >0000                                    ;215E value 0
-       DATA >0010                                    ;2160 value 16
-       DATA >1000                                    ;2162 value >1000, bytes 16 and 0
-       DATA >0404                                    ;2164 value >0404, bytes 4 and 4
-       DATA >0810                                    ;2166 value >0810, bytes 8 and 16
-       DATA >2040                                    ;2168 value >2040, bytes 32 and 64
-       DATA >4000                                    ;216A value >4000, bytes 64 and 0
-       DATA >0038                                    ;216C value 56
-       TEXT 'LTdD8'                                  ;216E text
-       BYTE >00                                      ;2173 byte value 0
-       DATA >0010                                    ;2174 value 16
-       DATA >3010                                    ;2176 value >3010, bytes 48 and 16
-       DATA >1010                                    ;2178 value >1010, bytes 16 and 16
-       DATA >3800                                    ;217A value >3800, bytes 56 and 0
-       DATA >0038                                    ;217C value 56
-       DATA >440C                                    ;217E value >440C, bytes 68 and 12
-       DATA >3040                                    ;2180 value >3040, bytes 48 and 64
-       DATA >7C00                                    ;2182 value >7C00, bytes 124 and 0
-       DATA >0038                                    ;2184 value 56
-       DATA >0418                                    ;2186 value >0418, bytes 4 and 24
-       DATA >0444                                    ;2188 value >0444, bytes 4 and 68
-       DATA >3800                                    ;218A value >3800, bytes 56 and 0
-       DATA >0018                                    ;218C value 24
-       DATA >2848                                    ;218E value >2848, bytes 40 and 72
-       DATA >7C08                                    ;2190 value >7C08, bytes 124 and 8
-       DATA >0800                                    ;2192 value >0800, bytes 8 and 0
-       DATA >007C                                    ;2194 value 124
-       DATA >4078                                    ;2196 value >4078, bytes 64 and 120
-       DATA >0444                                    ;2198 value >0444, bytes 4 and 68
-       DATA >3800                                    ;219A value >3800, bytes 56 and 0
-       DATA >001C                                    ;219C value 28
-       TEXT ' xDD8'                                  ;219E text
-       BYTE >00                                      ;21A3 byte value 0
-       DATA >007C                                    ;21A4 value 124
-       DATA >4408                                    ;21A6 value >4408, bytes 68 and 8
-       DATA >1020                                    ;21A8 value >1020, bytes 16 and 32
-       DATA >2000                                    ;21AA value >2000, bytes 32 and 0
-       DATA >0038                                    ;21AC value 56
-       TEXT 'D8DD8'                                  ;21AE text
-       BYTE >00                                      ;21B3 byte value 0
-       DATA >0038                                    ;21B4 value 56
-       DATA >4444                                    ;21B6 value >4444, bytes 68 and 68
-       DATA >3808                                    ;21B8 value >3808, bytes 56 and 8
-       DATA >7000                                    ;21BA value >7000, bytes 112 and 0
-       DATA >0000                                    ;21BC value 0
-       DATA >1000                                    ;21BE value >1000, bytes 16 and 0
-       DATA >0010                                    ;21C0 value 16
-       DATA >0000                                    ;21C2 value 0
-       DATA >0000                                    ;21C4 value 0
-       DATA >1000                                    ;21C6 value >1000, bytes 16 and 0
-       DATA >1010                                    ;21C8 value >1010, bytes 16 and 16
-       DATA >2000                                    ;21CA value >2000, bytes 32 and 0
-       DATA >0810                                    ;21CC value >0810, bytes 8 and 16
-       DATA >2040                                    ;21CE value >2040, bytes 32 and 64
-       DATA >2010                                    ;21D0 value >2010, bytes 32 and 16
-       DATA >0800                                    ;21D2 value >0800, bytes 8 and 0
-       DATA >0000                                    ;21D4 value 0
-       DATA >7C00                                    ;21D6 value >7C00, bytes 124 and 0
-       DATA >7C00                                    ;21D8 value >7C00, bytes 124 and 0
-       DATA >0000                                    ;21DA value 0
-       DATA >2010                                    ;21DC value >2010, bytes 32 and 16
-       DATA >0804                                    ;21DE value >0804, bytes 8 and 4
-       DATA >0810                                    ;21E0 value >0810, bytes 8 and 16
-       DATA >2000                                    ;21E2 value >2000, bytes 32 and 0
-       DATA >3844                                    ;21E4 value >3844, bytes 56 and 68
-       DATA >0408                                    ;21E6 value >0408, bytes 4 and 8
-       DATA >1000                                    ;21E8 value >1000, bytes 16 and 0
-       DATA >1000                                    ;21EA value >1000, bytes 16 and 0
-       DATA >0038                                    ;21EC value 56
-       TEXT 'DT\@<'                                  ;21EE text
-       BYTE >00                                      ;21F3 byte value 0
-       DATA >0038                                    ;21F4 value 56
-       TEXT 'D|DDD'                                  ;21F6 text
-       BYTE >00                                      ;21FB byte value 0
-       DATA >0078                                    ;21FC value 120
-       TEXT 'DxDDx'                                  ;21FE text
-       BYTE >00                                      ;2203 byte value 0
-       DATA >0038                                    ;2204 value 56
-       TEXT 'D@@D8'                                  ;2206 text
-       BYTE >00                                      ;220B byte value 0
-       DATA >0070                                    ;220C value 112
-       TEXT 'HDDHp'                                  ;220E text
-       BYTE >00                                      ;2213 byte value 0
-       DATA >007C                                    ;2214 value 124
-       TEXT '@x@@|'                                  ;2216 text
-       BYTE >00                                      ;221B byte value 0
-       DATA >007C                                    ;221C value 124
-       TEXT '@x@@@'                                  ;221E text
-       BYTE >00                                      ;2223 byte value 0
-       DATA >0038                                    ;2224 value 56
-       TEXT 'D@LD<'                                  ;2226 text
-       BYTE >00                                      ;222B byte value 0
-       DATA >0044                                    ;222C value 68
-       TEXT 'D|DDD'                                  ;222E text
-       BYTE >00                                      ;2233 byte value 0
-       DATA >0038                                    ;2234 value 56
-       DATA >1010                                    ;2236 value >1010, bytes 16 and 16
-       DATA >1010                                    ;2238 value >1010, bytes 16 and 16
-       DATA >3800                                    ;223A value >3800, bytes 56 and 0
-       DATA >001C                                    ;223C value 28
-       DATA >0808                                    ;223E value >0808, bytes 8 and 8
-       DATA >0848                                    ;2240 value >0848, bytes 8 and 72
-       DATA >3000                                    ;2242 value >3000, bytes 48 and 0
-       DATA >0048                                    ;2244 value 72
-       TEXT 'P`PHD'                                  ;2246 text
-       BYTE >00                                      ;224B byte value 0
-       DATA >0040                                    ;224C value 64
-       TEXT '@@@@|'                                  ;224E text
-       BYTE >00                                      ;2253 byte value 0
-       DATA >0044                                    ;2254 value 68
-       TEXT 'lTTDD'                                  ;2256 text
-       BYTE >00                                      ;225B byte value 0
-       DATA >0044                                    ;225C value 68
-       TEXT 'ddTLD'                                  ;225E text
-       BYTE >00                                      ;2263 byte value 0
-       DATA >0038                                    ;2264 value 56
-       TEXT 'DDDD8'                                  ;2266 text
-       BYTE >00                                      ;226B byte value 0
-       DATA >0078                                    ;226C value 120
-       TEXT 'DDx@@'                                  ;226E text
-       BYTE >00                                      ;2273 byte value 0
-       DATA >0038                                    ;2274 value 56
-       TEXT 'DDTH4'                                  ;2276 text
-       BYTE >00                                      ;227B byte value 0
-       DATA >0078                                    ;227C value 120
-       TEXT 'DDxHD'                                  ;227E text
-       BYTE >00                                      ;2283 byte value 0
-       DATA >003C                                    ;2284 value 60
-       DATA >4038                                    ;2286 value >4038, bytes 64 and 56
-       DATA >0404                                    ;2288 value >0404, bytes 4 and 4
-       DATA >7800                                    ;228A value >7800, bytes 120 and 0
-       DATA >007C                                    ;228C value 124
-       DATA >1010                                    ;228E value >1010, bytes 16 and 16
-       DATA >1010                                    ;2290 value >1010, bytes 16 and 16
-       DATA >1000                                    ;2292 value >1000, bytes 16 and 0
-       DATA >0044                                    ;2294 value 68
-       TEXT 'DDDD8'                                  ;2296 text
-       BYTE >00                                      ;229B byte value 0
-       DATA >0044                                    ;229C value 68
-       DATA >4428                                    ;229E value >4428, bytes 68 and 40
-       DATA >2810                                    ;22A0 value >2810, bytes 40 and 16
-       DATA >1000                                    ;22A2 value >1000, bytes 16 and 0
-       DATA >0044                                    ;22A4 value 68
-       TEXT 'DTTT('                                  ;22A6 text
-       BYTE >00                                      ;22AB byte value 0
-       DATA >0044                                    ;22AC value 68
-       DATA >2810                                    ;22AE value >2810, bytes 40 and 16
-       DATA >2844                                    ;22B0 value >2844, bytes 40 and 68
-       DATA >4400                                    ;22B2 value >4400, bytes 68 and 0
-       DATA >0044                                    ;22B4 value 68
-       DATA >2810                                    ;22B6 value >2810, bytes 40 and 16
-       DATA >1010                                    ;22B8 value >1010, bytes 16 and 16
-       DATA >1000                                    ;22BA value >1000, bytes 16 and 0
-       DATA >007C                                    ;22BC value 124
-       DATA >0408                                    ;22BE value >0408, bytes 4 and 8
-       DATA >1020                                    ;22C0 value >1020, bytes 16 and 32
-       DATA >7C00                                    ;22C2 value >7C00, bytes 124 and 0
-       TEXT '8     8'                                ;22C4 text
-       BYTE >00                                      ;22CB byte value 0
-       DATA >4040                                    ;22CC value >4040, bytes 64 and 64
-       DATA >2010                                    ;22CE value >2010, bytes 32 and 16
-       DATA >0804                                    ;22D0 value >0804, bytes 8 and 4
-       DATA >0400                                    ;22D2 value >0400, bytes 4 and 0
-       DATA >3808                                    ;22D4 value >3808, bytes 56 and 8
-       DATA >0808                                    ;22D6 value >0808, bytes 8 and 8
-       DATA >0808                                    ;22D8 value >0808, bytes 8 and 8
-       DATA >3800                                    ;22DA value >3800, bytes 56 and 0
-       DATA >1028                                    ;22DC value >1028, bytes 16 and 40
-       DATA >4410                                    ;22DE value >4410, bytes 68 and 16
-       DATA >1010                                    ;22E0 value >1010, bytes 16 and 16
-       DATA >1000                                    ;22E2 value >1000, bytes 16 and 0
-       DATA >0000                                    ;22E4 value 0
-       DATA >0000                                    ;22E6 value 0
-       DATA >0000                                    ;22E8 value 0
-       DATA >7C00                                    ;22EA value >7C00, bytes 124 and 0
-       DATA >0020                                    ;22EC value 32
-       DATA >1008                                    ;22EE value >1008, bytes 16 and 8
-       DATA >0000                                    ;22F0 value 0
-       DATA >0000                                    ;22F2 value 0
-       DATA >0000                                    ;22F4 value 0
-       DATA >3008                                    ;22F6 value >3008, bytes 48 and 8
-       DATA >3848                                    ;22F8 value >3848, bytes 56 and 72
-       DATA >3400                                    ;22FA value >3400, bytes 52 and 0
-       DATA >0040                                    ;22FC value 64
-       TEXT '@xDDx'                                  ;22FE text
-       BYTE >00                                      ;2303 byte value 0
-       DATA >0000                                    ;2304 value 0
-       TEXT '8D@D8'                                  ;2306 text
-       BYTE >00                                      ;230B byte value 0
-       DATA >0004                                    ;230C value 4
-       DATA >043C                                    ;230E value >043C, bytes 4 and 60
-       DATA >4444                                    ;2310 value >4444, bytes 68 and 68
-       DATA >3800                                    ;2312 value >3800, bytes 56 and 0
-       DATA >0000                                    ;2314 value 0
-       TEXT '8D|@<'                                  ;2316 text
-       BYTE >00                                      ;231B byte value 0
-       DATA >0008                                    ;231C value 8
-       DATA >1010                                    ;231E value >1010, bytes 16 and 16
-       DATA >3810                                    ;2320 value >3810, bytes 56 and 16
-       DATA >1000                                    ;2322 value >1000, bytes 16 and 0
-       DATA >0000                                    ;2324 value 0
-       DATA >3844                                    ;2326 value >3844, bytes 56 and 68
-       DATA >443C                                    ;2328 value >443C, bytes 68 and 60
-       DATA >0438                                    ;232A value >0438, bytes 4 and 56
-       DATA >0040                                    ;232C value 64
-       TEXT '@XdDD'                                  ;232E text
-       BYTE >00                                      ;2333 byte value 0
-       DATA >0010                                    ;2334 value 16
-       DATA >0030                                    ;2336 value 48
-       DATA >1010                                    ;2338 value >1010, bytes 16 and 16
-       DATA >3800                                    ;233A value >3800, bytes 56 and 0
-       DATA >0008                                    ;233C value 8
-       DATA >0018                                    ;233E value 24
-       DATA >0808                                    ;2340 value >0808, bytes 8 and 8
-       DATA >4830                                    ;2342 value >4830, bytes 72 and 48
-       DATA >0040                                    ;2344 value 64
-       TEXT '@P`PH'                                  ;2346 text
-       BYTE >00                                      ;234B byte value 0
-       DATA >0010                                    ;234C value 16
-       DATA >1010                                    ;234E value >1010, bytes 16 and 16
-       DATA >1010                                    ;2350 value >1010, bytes 16 and 16
-       DATA >1800                                    ;2352 value >1800, bytes 24 and 0
-       DATA >0000                                    ;2354 value 0
-       TEXT '(TTTD'                                  ;2356 text
-       BYTE >00                                      ;235B byte value 0
-       DATA >0000                                    ;235C value 0
-       TEXT 'XdDDD'                                  ;235E text
-       BYTE >00                                      ;2363 byte value 0
-       DATA >0000                                    ;2364 value 0
-       TEXT '8DDD8'                                  ;2366 text
-       BYTE >00                                      ;236B byte value 0
-       DATA >0000                                    ;236C value 0
-       TEXT 'xDDx@@'                                 ;236E text
-       DATA >0000                                    ;2374 value 0
-       DATA >3844                                    ;2376 value >3844, bytes 56 and 68
-       DATA >443C                                    ;2378 value >443C, bytes 68 and 60
-       DATA >0404                                    ;237A value >0404, bytes 4 and 4
-       DATA >0000                                    ;237C value 0
-       TEXT 'Xd@@@'                                  ;237E text
-       BYTE >00                                      ;2383 byte value 0
-       DATA >0000                                    ;2384 value 0
-       DATA >3840                                    ;2386 value >3840, bytes 56 and 64
-       DATA >3804                                    ;2388 value >3804, bytes 56 and 4
-       DATA >7800                                    ;238A value >7800, bytes 120 and 0
-       DATA >0010                                    ;238C value 16
-       DATA >3810                                    ;238E value >3810, bytes 56 and 16
-       DATA >1010                                    ;2390 value >1010, bytes 16 and 16
-       DATA >0800                                    ;2392 value >0800, bytes 8 and 0
-       DATA >0000                                    ;2394 value 0
-       TEXT 'HHHH4'                                  ;2396 text
-       BYTE >00                                      ;239B byte value 0
-       DATA >0000                                    ;239C value 0
-       DATA >4444                                    ;239E value >4444, bytes 68 and 68
-       DATA >4428                                    ;23A0 value >4428, bytes 68 and 40
-       DATA >1000                                    ;23A2 value >1000, bytes 16 and 0
-       DATA >0000                                    ;23A4 value 0
-       TEXT 'DTTT('                                  ;23A6 text
-       BYTE >00                                      ;23AB byte value 0
-       DATA >0000                                    ;23AC value 0
-       DATA >4428                                    ;23AE value >4428, bytes 68 and 40
-       DATA >1028                                    ;23B0 value >1028, bytes 16 and 40
-       DATA >4400                                    ;23B2 value >4400, bytes 68 and 0
-       DATA >0000                                    ;23B4 value 0
-       DATA >4444                                    ;23B6 value >4444, bytes 68 and 68
-       DATA >241C                                    ;23B8 value >241C, bytes 36 and 28
-       DATA >0438                                    ;23BA value >0438, bytes 4 and 56
-       DATA >0000                                    ;23BC value 0
-       DATA >7C08                                    ;23BE value >7C08, bytes 124 and 8
-       DATA >1020                                    ;23C0 value >1020, bytes 16 and 32
-       DATA >7C00                                    ;23C2 value >7C00, bytes 124 and 0
-       DATA >0810                                    ;23C4 value >0810, bytes 8 and 16
-       DATA >1020                                    ;23C6 value >1020, bytes 16 and 32
-       DATA >1010                                    ;23C8 value >1010, bytes 16 and 16
-       DATA >0800                                    ;23CA value >0800, bytes 8 and 0
-       DATA >1010                                    ;23CC value >1010, bytes 16 and 16
-       DATA >1000                                    ;23CE value >1000, bytes 16 and 0
-       DATA >1010                                    ;23D0 value >1010, bytes 16 and 16
-       DATA >1000                                    ;23D2 value >1000, bytes 16 and 0
-       DATA >2010                                    ;23D4 value >2010, bytes 32 and 16
-       DATA >1008                                    ;23D6 value >1008, bytes 16 and 8
-       DATA >1010                                    ;23D8 value >1010, bytes 16 and 16
-       DATA >2000                                    ;23DA value >2000, bytes 32 and 0
-       DATA >0000                                    ;23DC value 0
-       DATA >2054                                    ;23DE value >2054, bytes 32 and 84
-       DATA >0800                                    ;23E0 value >0800, bytes 8 and 0
-       DATA >0000                                    ;23E2 value 0
-       DATA >0000                                    ;23E4 value 0
-       DATA >0000                                    ;23E6 value 0
-       DATA >0000                                    ;23E8 value 0
-       DATA >0000                                    ;23EA value 0
+       DATA >0000,>0000,>0004,>1084,>1004,>014A,>2800,>0000 ; characters 32 to 34: ! "
+       DATA >295F,>2BEA,>2804,>3E8E,>17C4,>0339,>0888,>F7A0 ; characters 35 to 37: # $ %
+       DATA >0114,>22B2,>3400,>0444,>0000,>0044,>2108,>1040 ; characters 38 to 40: & ' (
+       DATA >1041,>0422,>1000,>12AE,>5480,>0004,>13E4,>1000 ; characters 41 to 43: ) * +
+       DATA >0000,>0004,>1100,>001F,>0000,>0000,>0000,>1080 ; characters 44 to 46: , - .
+       DATA >0422,>1110,>4000,>3A75,>662E,>0004,>3084,>11C0 ; characters 47 to 49: / 0 1
+       DATA >01D1,>0D90,>7C00,>3826,>062E,>0006,>2A5F,>0840 ; characters 50 to 52: 2 3 4
+       DATA >03F0,>7831,>3800,>1D1E,>462E,>001F,>4444,>2100 ; characters 53 to 55: 5 6 7
+       DATA >01D1,>3A31,>3800,>3A31,>385C,>0000,>1000,>1000 ; characters 56 to 58: 8 9 :
+       DATA >0004,>0084,>2002,>1110,>2082,>0000,>7C1F,>0000 ; characters 59 to 61: ; < =
+       DATA >2082,>0444,>200E,>4422,>1004,>000E,>46B7,>41E0 ; characters 62 to 64: > ? @
+       DATA >01D1,>7E31,>4400,>7A3E,>463E,>000E,>4610,>45C0 ; characters 65 to 67: A B C
+       DATA >0392,>4632,>7000,>7E1E,>421F,>001F,>43D0,>4200 ; characters 68 to 70: D E F
+       DATA >01D1,>4271,>3C00,>463F,>4631,>000E,>1084,>11C0 ; characters 71 to 73: G H I
+       DATA >00E2,>0852,>3000,>4A98,>5251,>0010,>4210,>43E0 ; characters 74 to 76: J K L
+       DATA >023B,>56B1,>4400,>4739,>5671,>000E,>4631,>45C0 ; characters 77 to 79: M N O
+       DATA >03D1,>47D0,>4000,>3A31,>564D,>001E,>463E,>4A20 ; characters 80 to 82: P Q R
+       DATA >01F0,>3821,>7800,>7C84,>1084,>0011,>4631,>45C0 ; characters 83 to 85: S T U
+       DATA >0231,>2944,>1000,>4635,>56AA,>0011,>288A,>4620 ; characters 86 to 88: V W X
+       DATA >022A,>1084,>1000,>7C22,>111F,>01C8,>2108,>21C0 ; characters 89 to 91: Y Z [
+       DATA >4208,>1041,>040E,>0842,>084E,>008A,>4484,>1080 ; characters 92 to 94: \ ] ^
+       DATA >0000,>0000,>7C00,>2082,>0000,>0000,>304E,>49A0 ; characters 95 to 97: _ ` a
+       DATA >0210,>7A31,>7800,>01D1,>422E,>0001,>05F1,>45C0 ; characters 98 to 100: b c d
+       DATA >000E,>47F0,>3C00,>0884,>3884,>0000,>3A31,>3C2E ; characters 101 to 103: e f g
+       DATA >0210,>5B31,>4400,>100C,>108E,>0002,>00C2,>0A4C ; characters 104 to 106: h i j
+       DATA >0210,>5314,>4800,>1084,>1086,>0000,>2AB5,>5620 ; characters 107 to 109: k l m
+       DATA >0016,>6631,>4400,>01D1,>462E,>0000,>7A31,>7A10 ; characters 110 to 112: n o p
+       DATA >000E,>462F,>0420,>02D9,>4210,>0000,>3A0E,>07C0 ; characters 113 to 115: q r s
+       DATA >008E,>1084,>0800,>0252,>4A4D,>0000,>4631,>2880 ; characters 116 to 118: t u v
+       DATA >0011,>56B5,>2800,>022A,>1151,>0000,>4629,>1C2E ; characters 119 to 121: w x y
+       DATA >001F,>0888,>7C02,>1088,>1082,>0084,>1004,>1080 ; characters 122 to 124: z { |
+       DATA >2084,>0884,>2000,>0115,>0800,>0000,>0000,>0000 ; characters 125 to 127: } ~

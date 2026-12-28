@@ -10,6 +10,7 @@
 *   INPUTITEM_FIND_ITEM_END
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- INPUTITEM_COUNT_ITEMS
@@ -103,8 +104,7 @@ INPUTITEM_COUNT_ITEMS_SET_LENGTH
        MOV  @PAD_FAC+4,R1                            ;FEEE copy PAD_FAC+4 to R1
        MOV  @PAD_FAC+6,R2                            ;FEF2 copy PAD_FAC+6 to R2
        JEQ  INPUTITEM_COUNT_ITEMS_FEFE               ;FEF6 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FEFE
-       BL   @BANKCALL_INDEXED                        ;FEF8 call BANKCALL_INDEXED
-       DATA >1223                                    ;FEFC inline: call BANKCOPY_COPY_BYTES in bank 2
+       BL   @BANKCOPY_COPY_BYTES_BANK_2              ;FEF8 copy R2 bytes from R0 to R1 with bank 2 selected
 INPUTITEM_COUNT_ITEMS_FEFE
        CLR  R0                                       ;FEFE R0 = 0
 INPUTITEM_COUNT_ITEMS_RETURN

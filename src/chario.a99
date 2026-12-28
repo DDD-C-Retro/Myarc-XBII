@@ -11,10 +11,11 @@
 *   CHARIO_CALL_VCHAR
 *   CHARIO_SET_PATTERN_ADDRESS
 *   CHARIO_CALL_WRITE
-*   CHARIO_HEX_DIGIT_TO_VALUE
+*   CHARIO_NEXT_HEX_DIGIT
 *   CHARIO_CALL_CHAR
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- CHARIO_CALL_GCHAR
@@ -22,7 +23,7 @@
 CHARIO_CALL_GCHAR
        BL   @SPRITE_SET_UP_KEEP_STACK                ;3004 call SPRITE_SET_UP_KEEP_STACK
        CI   R12,>0004                                ;3008 compare R12 with >0004 (4)
-       JEQ  DRAWLINE_SET_POINT_LOOP                  ;300C if equal (or zero), go to DRAWLINE_SET_POINT_LOOP
+       JEQ  DRAWLINE_GET_PIXEL                       ;300C if equal (or zero), go to DRAWLINE_GET_PIXEL
        BL   @CHARIO_READ_ROW_COLUMN                  ;300E call CHARIO_READ_ROW_COLUMN
        MOVB @PAD_XB_WORKSPACE+11,*R15                ;3012 copy byte PAD_XB_WORKSPACE+11 to the value at R15
        MOVB R5,*R15                                  ;3016 copy byte R5 to the value at R15
@@ -84,29 +85,34 @@ CHARIO_CALL_VCHAR_3088
        B    @GFXMODE_CALL_MARGINS_2644               ;3088 go to GFXMODE_CALL_MARGINS_2644
 CHARIO_CALL_VCHAR_308C
        B    @GFXMODE_CALL_MARGINS_2630               ;308C go to GFXMODE_CALL_MARGINS_2630
+* HCHAR: one column to the right. On a text screen the video chip steps by itself, so
+* its address is only set at the start and when the end of the screen is passed.
 CHARIO_CALL_VCHAR_3090
-       INC  R5                                       ;3090 add 1 to R5
-       C    R5,R7                                    ;3092 compare R5 with R7
-       JL   CHARIO_CALL_VCHAR_30AE                   ;3094 if lower, unsigned, go to CHARIO_CALL_VCHAR_30AE
-       JMP  CHARIO_CALL_VCHAR_30AC                   ;3096 go to CHARIO_CALL_VCHAR_30AC
+       INC  R5                                       ; next place on the screen
+       C    R5,R7                                    ; is it behind the last one?
+       JHE  CHARIO_CALL_VCHAR_30AC                   ; if so, go on at the top left
+       CI   R12,>0004                                ; bitmap screen?
+       JNE  CHARIO_CALL_VCHAR_WRITE                  ; if not, just write the next character
+       B    *R8                                      ; draw the next character
+* VCHAR: one row down
 CHARIO_CALL_VCHAR_3098
-       A    @SYSDATA_SCREEN_WIDTH,R5                 ;3098 add SYSDATA_SCREEN_WIDTH to R5
-       C    R5,R7                                    ;309C compare R5 with R7
-       JL   CHARIO_CALL_VCHAR_30AE                   ;309E if lower, unsigned, go to CHARIO_CALL_VCHAR_30AE
-       C    @GFXDATA_LAST_SCREEN_ADDRESS(R12),R5     ;30A0 compare entry R12 of GFXDATA_LAST_SCREEN_ADDRESS with R5
-       JEQ  CHARIO_CALL_VCHAR_30AC                   ;30A4 if equal (or zero), go to CHARIO_CALL_VCHAR_30AC
-       S    R7,R5                                    ;30A6 subtract R7 from R5
-       INC  R5                                       ;30A8 add 1 to R5
-       JMP  CHARIO_CALL_VCHAR_30AE                   ;30AA go to CHARIO_CALL_VCHAR_30AE
+       A    @SYSDATA_SCREEN_WIDTH,R5                 ; one row down
+       C    R5,R7                                    ; is it below the screen?
+       JL   CHARIO_CALL_VCHAR_30AE                   ; if not, this is the place
+       S    R7,R5                                    ; go to the top row
+       INC  R5                                       ; and one column to the right
+       C    R5,@SYSDATA_SCREEN_WIDTH                 ; was that the last column?
+       JNE  CHARIO_CALL_VCHAR_30AE                   ; if not, this is the place
 CHARIO_CALL_VCHAR_30AC
-       CLR  R5                                       ;30AC R5 = 0
+       CLR  R5                                       ; go on at the top left
 CHARIO_CALL_VCHAR_30AE
-       B    *R8                                      ;30AE go to the address in R8
+       B    *R8                                      ; write the character there
 CHARIO_CALL_VCHAR_30B0
        MOVB @PAD_XB_WORKSPACE+11,*R15                ;30B0 copy byte PAD_XB_WORKSPACE+11 to the value at R15
        ORI  R5,>4000                                 ;30B4 turn on bits >4000 in R5
        MOVB R5,*R15                                  ;30B8 copy byte R5 to the value at R15
        ANDI R5,>3FFF                                 ;30BA keep only bits >3FFF of R5
+CHARIO_CALL_VCHAR_WRITE
        MOVB R1,*R13                                  ;30BE copy byte R1 to the value at R13
 CHARIO_CALL_VCHAR_LOOP
        DEC  R2                                       ;30C0 subtract 1 from R2
@@ -133,7 +139,6 @@ CHARIO_CALL_VCHAR_LOOP3
        DEC  R6                                       ;30F4 subtract 1 from R6
        JNE  CHARIO_CALL_VCHAR_LOOP3                  ;30F6 if not equal (or not zero), go to CHARIO_CALL_VCHAR_LOOP3
        JMP  CHARIO_CALL_VCHAR_LOOP                   ;30F8 go to CHARIO_CALL_VCHAR_LOOP
-       SWPB R1                                       ;30FA swap the two bytes of R1
 *
 * --- CHARIO_SET_PATTERN_ADDRESS
 * Called from 2 places
@@ -156,7 +161,7 @@ CHARIO_CALL_WRITE
        BL   @SPRITE_SET_UP_KEEP_STACK                ;3118 call SPRITE_SET_UP_KEEP_STACK
        CI   R12,>0004                                ;311C compare R12 with >0004 (4)
        JNE  CHARIO_CALL_WRITE_3156                   ;3120 if not equal (or not zero), go to CHARIO_CALL_WRITE_3156
-       MOV  @CARTVARS_GRAPHICS_MODE,R2               ;3122 copy CARTVARS_GRAPHICS_MODE to R2
+       MOV  @CARTVARS_DRAW_MODE,R2                   ;3122 copy CARTVARS_DRAW_MODE to R2
        CI   R2,>0002                                 ;3126 compare R2 with >0002 (2)
        JH   CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;312A if higher, unsigned, go to CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
        A    R2,R2                                    ;312C add R2 to R2
@@ -172,7 +177,7 @@ CHARIO_CALL_WRITE_3146
        MOVB *R0+,R1                                  ;3146 copy the byte at R0 (then step R0) to R1
        SRL  R1,8                                     ;3148 shift R1 right by 8 bits
        CI   R1,>00D7                                 ;314A compare R1 with >00D7 (215)
-       JH   CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;314E if higher, unsigned, go to CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       JH   CHARIO_CALL_VCHAR_3088                   ; if so, get the return stack back, report BAD VALUE
        BL   @CHARIO_SET_PATTERN_ADDRESS              ;3150 call CHARIO_SET_PATTERN_ADDRESS
        JMP  CHARIO_CALL_VCHAR_30C6                   ;3154 go to CHARIO_CALL_VCHAR_30C6
 CHARIO_CALL_WRITE_3156
@@ -180,19 +185,25 @@ CHARIO_CALL_WRITE_3156
 CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
        B    @GFXMODE_CALL_MARGINS_ERR_BAD_VALUE      ;315A go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
 *
-* --- CHARIO_HEX_DIGIT_TO_VALUE
+* --- CHARIO_NEXT_HEX_DIGIT
+* R4 = value of the next hexadecimal digit at R3, or 0 if R7, the number of digits
+* left, is not above 0. Steps R3 and R7, or stops with BAD VALUE.
 * Called from 2 places
-CHARIO_HEX_DIGIT_TO_VALUE
-       LI   R4,>000F                                 ;315E R4 = >000F (15)
-CHARIO_HEX_DIGIT_TO_VALUE_LOOP
-       CB   *R3,@GFXDATA_HEX_DIGITS(R4)              ;3162 compare the byte at R3 with entry R4 of GFXDATA_HEX_DIGITS
-       JEQ  CHARIO_HEX_DIGIT_TO_VALUE_316E           ;3166 if equal (or zero), go to CHARIO_HEX_DIGIT_TO_VALUE_316E
-       DEC  R4                                       ;3168 subtract 1 from R4
-       JOC  CHARIO_HEX_DIGIT_TO_VALUE_LOOP           ;316A if carry is set, go to CHARIO_HEX_DIGIT_TO_VALUE_LOOP
-       JMP  CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;316C go to CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
-CHARIO_HEX_DIGIT_TO_VALUE_316E
-       INC  R3                                       ;316E add 1 to R3
-       B    *R11                                     ;3170 return to the caller
+CHARIO_NEXT_HEX_DIGIT
+       CLR  R4                                       ; R4 = 0
+       DEC  R7                                       ; one digit less
+       JLT  CHARIO_NEXT_HEX_DIGIT_RETURN             ; if there was none, answer 0
+       LI   R4,>000F                                 ; start with F
+CHARIO_NEXT_HEX_DIGIT_COMPARE
+       CB   *R3,@GFXDATA_HEX_DIGITS(R4)              ; is it this digit?
+       JEQ  CHARIO_NEXT_HEX_DIGIT_FOUND              ; if so, R4 is its value
+       DEC  R4                                       ; try the next lower one; no carry after 0
+       JOC  CHARIO_NEXT_HEX_DIGIT_COMPARE            ; if there is one, compare
+       JMP  CHARIO_CALL_WRITE_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ; it is no digit: report BAD VALUE
+CHARIO_NEXT_HEX_DIGIT_FOUND
+       INC  R3                                       ; step to the next character
+CHARIO_NEXT_HEX_DIGIT_RETURN
+       B    *R11                                     ; return
 *
 * --- CHARIO_CALL_CHAR
 * Used for: CALL CHAR
@@ -214,42 +225,23 @@ CHARIO_CALL_CHAR_3192
        SLA  R8,4                                     ;3194 shift R8 left by 4 bits
        SLA  R5,3                                     ;3196 shift R5 left by 3 bits
        A    @GFXDATA_PATTERN_TABLE_ADDRESS(R12),R5   ;3198 add entry R12 of GFXDATA_PATTERN_TABLE_ADDRESS to R5
-       MOVB @PAD_XB_WORKSPACE+11,*R15                ;319C copy byte PAD_XB_WORKSPACE+11 to the value at R15
-       ORI  R5,>4000                                 ;31A0 turn on bits >4000 in R5
-       MOVB R5,*R15                                  ;31A4 copy byte R5 to the value at R15
+       BL   @SPRITE_SET_WRITE_ADDRESS                ; set the video address R5 for writing
        MOVB *R3+,R7                                  ;31A6 copy the byte at R3 (then step R3) to R7
        SRL  R7,8                                     ;31A8 shift R7 right by 8 bits
        C    R7,R8                                    ;31AA compare R7 with R8
        JLE  CHARIO_CALL_CHAR_31B0                    ;31AC if lower or same, unsigned, go to CHARIO_CALL_CHAR_31B0
        MOV  R8,R7                                    ;31AE copy R8 to R7
 CHARIO_CALL_CHAR_31B0
-       MOV  R7,R8                                    ;31B0 copy R7 to R8
-CHARIO_CALL_CHAR_LOOP
-       AI   R8,>FFF0                                 ;31B2 add >FFF0 (-16) to R8
-       JGT  CHARIO_CALL_CHAR_LOOP                    ;31B6 if greater, signed, go to CHARIO_CALL_CHAR_LOOP
-       ABS  R8                                       ;31B8 make R8 positive
-       MOV  R7,R7                                    ;31BA test R7 against zero
-       JEQ  CHARIO_CALL_CHAR_31DE                    ;31BC if equal (or zero), go to CHARIO_CALL_CHAR_31DE
-CHARIO_CALL_CHAR_LOOP2
-       BL   @CHARIO_HEX_DIGIT_TO_VALUE               ;31BE call CHARIO_HEX_DIGIT_TO_VALUE
-       MOVB @PAD_XB_WORKSPACE+9,R1                   ;31C2 copy byte PAD_XB_WORKSPACE+9 to R1
-       SLA  R1,4                                     ;31C6 shift R1 left by 4 bits
-       DEC  R7                                       ;31C8 subtract 1 from R7
-       JEQ  CHARIO_CALL_CHAR_31E8                    ;31CA if equal (or zero), go to CHARIO_CALL_CHAR_31E8
-       BL   @CHARIO_HEX_DIGIT_TO_VALUE               ;31CC call CHARIO_HEX_DIGIT_TO_VALUE
-       AB   @PAD_XB_WORKSPACE+9,R1                   ;31D0 add byte PAD_XB_WORKSPACE+9 to R1
-       MOVB R1,*R13                                  ;31D4 copy byte R1 to the value at R13
-       DEC  R7                                       ;31D6 subtract 1 from R7
-       JGT  CHARIO_CALL_CHAR_LOOP2                   ;31D8 if greater, signed, go to CHARIO_CALL_CHAR_LOOP2
-       C    R7,R8                                    ;31DA compare R7 with R8
-       JEQ  CHARIO_CALL_CHAR_31E4                    ;31DC if equal (or zero), go to CHARIO_CALL_CHAR_31E4
-CHARIO_CALL_CHAR_31DE
-       MOVB R7,*R13                                  ;31DE copy byte R7 to the value at R13
-CHARIO_CALL_CHAR_LOOP3
-       DECT R8                                       ;31E0 subtract 2 from R8
-       JGT  CHARIO_CALL_CHAR_31DE                    ;31E2 if greater, signed, go to CHARIO_CALL_CHAR_31DE
-CHARIO_CALL_CHAR_31E4
-       B    @GFXMODE_CALL_MARGINS_2634               ;31E4 go to GFXMODE_CALL_MARGINS_2634
-CHARIO_CALL_CHAR_31E8
-       MOVB R1,*R13                                  ;31E8 copy byte R1 to the value at R13
-       JMP  CHARIO_CALL_CHAR_LOOP3                   ;31EA go to CHARIO_CALL_CHAR_LOOP3
+       CLR  R2                                       ; R2 = number of rows written, in the top 3 bits
+CHARIO_CALL_CHAR_NEXT_ROW
+       BL   @CHARIO_NEXT_HEX_DIGIT                   ; R4 = value of the next digit, 0 after the last one
+       MOVB @PAD_XB_WORKSPACE+9,R1                   ; R1 = that value
+       SLA  R1,4                                     ; it is the left half of the row
+       BL   @CHARIO_NEXT_HEX_DIGIT                   ; R4 = value of the digit for the right half
+       AB   @PAD_XB_WORKSPACE+9,R1                   ; put them together
+       MOVB R1,*R13                                  ; write the row to the video chip
+       AI   R2,>2000                                 ; count it; 0 after 8 rows
+       JNE  CHARIO_CALL_CHAR_NEXT_ROW                ; finish the character first
+       MOV  R7,R7                                    ; are there digits left?
+       JGT  CHARIO_CALL_CHAR_NEXT_ROW                ; if so, start the next character
+       B    @GFXMODE_CALL_MARGINS_2634               ; return to BASIC

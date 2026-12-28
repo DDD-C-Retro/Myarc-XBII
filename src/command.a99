@@ -31,6 +31,7 @@
 *   COMMAND_READ_START_AND_STEP
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- COMMAND_NAME_BYE

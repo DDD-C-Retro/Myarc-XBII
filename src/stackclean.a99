@@ -9,6 +9,7 @@
 *   STACKCLEAN_REMOVE_ENTRY
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
 * --- STACKCLEAN_CLEAN_UP
@@ -23,18 +24,16 @@ STACKCLEAN_CLEAN_UP_LOOP
        JLE  STACKCLEAN_CLEAN_UP_BB04                 ;BAB4 if lower or same, unsigned, go to STACKCLEAN_CLEAN_UP_BB04
        MOV  @PAD_FAC+8,R0                            ;BAB6 copy PAD_FAC+8 to R0
        INCT R0                                       ;BABA add 2 to R0
-       CB   *R0,@BRANCH_DATA_D936+1                  ;BABC compare the byte at R0 with BRANCH_DATA_D936+1 [>67 'g']
+       CB   *R0,@TOKENS_MARK_LOOP                    ;BABC compare the byte at R0 with TOKENS_MARK_LOOP
        JEQ  STACKCLEAN_CLEAN_UP_BAF6                 ;BAC0 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BAF6
-       CB   *R0,@OPERATOR_DATA_DB7A+1                ;BAC2 compare the byte at R0 with OPERATOR_DATA_DB7A+1 [>69 'i']
+       CB   *R0,@TOKENS_MARK_ERROR                   ;BAC2 compare the byte at R0 with TOKENS_MARK_ERROR
        JEQ  STACKCLEAN_CLEAN_UP_BAE4                 ;BAC6 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BAE4
-       CB   *R0,@ERRORMSG_DATA_B8FE                  ;BAC8 compare the byte at R0 with ERRORMSG_DATA_B8FE [>6D 'm']
-       JEQ  STACKCLEAN_CLEAN_UP_CLEAR_FAC            ;BACC if equal (or zero), go to STACKCLEAN_CLEAN_UP_CLEAR_FAC
-       CB   *R0,@ERRORMSG_DATA_B8FE+1                ;BACE compare the byte at R0 with ERRORMSG_DATA_B8FE+1 [>6B 'k']
+       CB   *R0,@ERRORMSG_KEY_6B                     ;BACE compare the byte at R0 with ERRORMSG_KEY_6B [>6B 'k']
        JEQ  STACKCLEAN_CLEAN_UP_BADC                 ;BAD2 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BADC
        S    @SYSDATA_CONST_0008,@PAD_FAC+8           ;BAD4 subtract SYSDATA_CONST_0008 from PAD_FAC+8 [>0008]
        JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BADA go to STACKCLEAN_CLEAN_UP_LOOP
 STACKCLEAN_CLEAN_UP_BADC
-       S    @ERRORMSG_DATA_B8FC,@PAD_FAC+8           ;BADC subtract ERRORMSG_DATA_B8FC from PAD_FAC+8 [>0018]
+       S    @ERRORMSG_CONST_0018,@PAD_FAC+8          ;BADC subtract ERRORMSG_CONST_0018 from PAD_FAC+8 [>0018]
        JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BAE2 go to STACKCLEAN_CLEAN_UP_LOOP
 STACKCLEAN_CLEAN_UP_BAE4
        BL   @STACKCLEAN_REMOVE_ENTRY                 ;BAE4 call STACKCLEAN_REMOVE_ENTRY
@@ -44,9 +43,6 @@ STACKCLEAN_CLEAN_UP_BAE4
 STACKCLEAN_CLEAN_UP_BAF6
        S    @SYSDATA_CONST_0020,@PAD_FAC+8           ;BAF6 subtract SYSDATA_CONST_0020 from PAD_FAC+8 [>0020]
        JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BAFC go to STACKCLEAN_CLEAN_UP_LOOP
-STACKCLEAN_CLEAN_UP_CLEAR_FAC
-       CLR  @PAD_FAC+4                               ;BAFE PAD_FAC+4 = 0
-       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BB02 go to STACKCLEAN_CLEAN_UP_LOOP
 STACKCLEAN_CLEAN_UP_BB04
        A    @SYSDATA_CONST_0008,@PAD_FAC+8           ;BB04 add SYSDATA_CONST_0008 to PAD_FAC+8 [>0008]
        JMP  STACKCLEAN_REMOVE_ENTRY_RETURN           ;BB0A go to STACKCLEAN_REMOVE_ENTRY_RETURN

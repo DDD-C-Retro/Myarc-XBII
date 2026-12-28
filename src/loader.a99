@@ -1,6 +1,6 @@
 * ======================================================================
 * Module LOADER - Load XB II from disk
-* Myarc Extended BASIC II v2.12.  Segment loader: loader, from >????
+* Myarc Extended BASIC II v2.12.  Segment loader: loader, from >7C00
 *
 * The 128KOS file. Reads XBII1 to XBII7 from disk into the card banks
 * and cartridge RAM, then starts the interpreter.
@@ -9,9 +9,10 @@
 *   LOADER_SHOW_LOADING_TEXT
 *
 * The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
 * ======================================================================
 *
-       DATA >7C00,>0200,>7C00                        ;---- file header words
+       DATA >7C00,>0200,>7C00                        ; ---- file header words
        BL   @LOADER_SHOW_LOADING_TEXT                ;7C00 call LOADER_SHOW_LOADING_TEXT
        LI   R0,>0F09                                 ;7C04 R0 = >0F09
        BLWP @CARD_VSBR                               ;7C08 call CARD_VSBR with its own workspace
