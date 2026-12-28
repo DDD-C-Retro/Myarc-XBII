@@ -10,7 +10,7 @@ for l in open(H+'/../src/main.a99'):
     if c: MOD[c[1]]=seg
 MEM={}; k=None; SYM={}; pend=[]
 for l in open(H+'/../build/xbii.lst',errors='replace'):
-    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+)',l)
+    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+\.a99)',l)
     if m: k=MOD.get(m[1]); continue
     m=re.match(r'\d{4}\s+([A-Z]\w+)\s*$',l)
     if m: pend.append(m[1]); continue

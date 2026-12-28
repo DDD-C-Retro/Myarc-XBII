@@ -109,33 +109,27 @@ SPRITE_CALL_COINC_2846
 * clears it when the status is read, by us or by the console interrupt routine. So
 * look in three places: the copy the interrupt routine keeps, the chip itself, and
 * a hit that our own reading of the chip wiped in this screen or the one before.
+* Until 3.00 that hit was kept with the count of screens, one byte. 256 screens later
+* the count is the same again, and an old hit was reported once more.
 SPRITE_CALL_COINC_GET_VDP_STATUS
        AI   R9,>0004                                 ; step to the argument that gets the answer
        MOV  *R9,R3                                   ; R3 = where the answer goes
        CLR  *R3                                      ; answer: no collision
        BL   @SOUND_POLL_INTERRUPTS                   ; let a waiting interrupt run first, or reading the chip would cancel it
        LI   R1,>2000                                 ; the collision bit
-       MOVB @PAD_INTERRUPT_COUNT,R2                  ; R2 = now, counted in screens
        MOVB @PAD_VDP_STATUS_COPY,R0                  ; status of the last finished screen
        COC  R1,R0                                    ; was there a collision?
        JEQ  SPRITE_CALL_COINC_LOOP                   ; if so, answer -1
        MOVB @CONSOLE_VDP_STATUS,R0                   ; status of the screen being drawn; this clears it
        COC  R1,R0                                    ; was there a collision?
        JEQ  SPRITE_CALL_COINC_REMEMBER               ; if so, remember it and answer -1
-       MOV  @SPRITE_COLLISION_SEEN,R4                ; the last collision we wiped
-       JEQ  SPRITE_CALL_COINC_2846                   ; if there is none, answer 0
-       SB   R4,R2                                    ; R2 = screens since then
-       CI   R2,>01FF                                 ; this screen or the one before?
-       JLE  SPRITE_CALL_COINC_LOOP                   ; if so, answer -1
-       CLR  @SPRITE_COLLISION_SEEN                   ; too old, forget it
-       JMP  SPRITE_CALL_COINC_2846                   ; answer 0
+       MOV  @CARTVARS_COLLISION_SEEN,R0              ; did we wipe one in this screen or the one before?
+       JNE  SPRITE_CALL_COINC_LOOP                   ; if so, answer -1
+       JMP  SPRITE_CALL_COINC_2846                   ; if there is none, answer 0
 SPRITE_CALL_COINC_REMEMBER
-       ANDI R2,>FF00                                 ; keep only the count of screens
-       INC  R2                                       ; make it different from 0
-       MOV  R2,@SPRITE_COLLISION_SEEN                ; remember when it was
+       SLA  R1,1                                     ; R1 = >4000: MOTION_INTERRUPT makes it 0 after two screens
+       MOV  R1,@CARTVARS_COLLISION_SEEN              ; remember the collision
        JMP  SPRITE_CALL_COINC_LOOP                   ; answer -1
-SPRITE_COLLISION_SEEN
-       DATA 0                                        ; high byte: when we wiped a collision; 0 = never
 *
 * --- SPRITE_CALL_DELSPRITE
 * Used for: CALL DELSPRITE

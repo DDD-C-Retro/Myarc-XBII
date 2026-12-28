@@ -6,6 +6,8 @@
 * here through SYSDATA_CARD_ROM_TABLE. Turns the card ROM off, runs the console
 * keyboard scan, and returns to the BASIC interpreter in bank 3.
 *
+* On the SAMS card it is called directly, from bank 3, and no bank changes.
+*
 * Routines:
 *   KEYSCAN_SCAN_KEYBOARD
 *
@@ -15,11 +17,23 @@
 *
 * --- KEYSCAN_SCAN_KEYBOARD
 * Called from the card ROM (function 2)
+       .ifdef SAMS
+CARDROM_SCAN_KEYBOARD
+       .endif
 KEYSCAN_SCAN_KEYBOARD
-       SBZ  -1                                       ;66F8 switch the card ROM off
+       .ifdef SAMS
+       BL   @SOUND_LET_INTERRUPTS_IN                 ; let interrupts in for a moment
+       LWPI PAD_GPL_WORKSPACE                        ;66FA use workspace PAD_GPL_WORKSPACE
+       BL   @CONSOLE_KEY_SCAN                        ;6706 call CONSOLE_KEY_SCAN
+       LWPI PAD_XB_WORKSPACE                         ;670A use workspace PAD_XB_WORKSPACE
+       MOV  *R10+,R11                                ; restore the return address
+       B    *R11                                     ; return to the caller
+       .else
+       .memcard_rom_off                              ;66F8 switch the card ROM off
        LWPI PAD_GPL_WORKSPACE                        ;66FA use workspace PAD_GPL_WORKSPACE
        LIMI >0003                                    ;66FE allow interrupts
        LIMI >0000                                    ;6702 turn interrupts off
        BL   @CONSOLE_KEY_SCAN                        ;6706 call CONSOLE_KEY_SCAN
        LWPI PAD_XB_WORKSPACE                         ;670A use workspace PAD_XB_WORKSPACE
        B    @BANKRETURN_TO_BANK_3                    ;670E go to BANKRETURN_TO_BANK_3
+       .endif

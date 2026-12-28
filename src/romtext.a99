@@ -16,6 +16,7 @@
 * --- ROMTEXT_FIND_SUBSTRING
 * Called from 1 place
 ROMTEXT_FIND_SUBSTRING
+       .memcard_keep_data 2                          ; the strings
        DECT R10                                      ;6578 make room on the return stack
        MOV  R11,*R10                                 ;657A save the return address
        MOV  @PAD_FAC_ERROR,R5                        ;657C copy PAD_FAC_ERROR to R5
@@ -40,6 +41,7 @@ ROMTEXT_FIND_SUBSTRING_65A6
        CLR  R5                                       ;65A6 R5 = 0
 ROMTEXT_FIND_SUBSTRING_LOOP3
        MOV  R5,@PAD_FAC                              ;65A8 copy R5 to PAD_FAC
+       .memcard_keep_data 3                          ; bank 3 again
        B    @BANKRETURN_TO_PREVIOUS_BANK             ;65AC go to BANKRETURN_TO_PREVIOUS_BANK
 ROMTEXT_FIND_SUBSTRING_65B0
        MOV  R2,R4                                    ;65B0 copy R2 to R4
@@ -62,6 +64,7 @@ ROMTEXT_FIND_SUBSTRING_LOOP4
 * Copy a string without its spaces, for VAL (call index >1F)
 * Called from 2 places
 ROMTEXT_REMOVE_SPACES
+       .memcard_keep_data 2                          ; the strings
        DECT R10                                      ;65D0 make room on the return stack
        MOV  R11,*R10                                 ;65D2 save the return address
        LI   R0,CARTVARS_ARGUMENTS                    ;65D4 R0 = address of CARTVARS_ARGUMENTS
@@ -80,6 +83,7 @@ ROMTEXT_REMOVE_SPACES_LOOP2
        JNE  ROMTEXT_REMOVE_SPACES_LOOP               ;65F4 if not equal (or not zero), go to ROMTEXT_REMOVE_SPACES_LOOP
        MOV  R4,@PAD_FAC+6                            ;65F6 copy R4 to PAD_FAC+6
        A    R4,R7                                    ;65FA add R4 to R7
+       .memcard_keep_data 3                          ; bank 3 again
        B    @BANKRETURN_TO_PREVIOUS_BANK             ;65FC go to BANKRETURN_TO_PREVIOUS_BANK
 ROMTEXT_REMOVE_SPACES_6600
        INC  R3                                       ;6600 add 1 to R3

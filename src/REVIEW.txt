@@ -38,7 +38,7 @@ data word left numeric, could be an address      cartvars.a99 at >79F2 value >F4
 data word left numeric, could be an address      cartvars.a99 at >79F6 value >F0F2
 data word left numeric, could be an address      cartvars.a99 at >7B20 value >20C4
 data word left numeric, could be an address      mathdata.a99 at >FD4E value >621E
-data word left numeric, could be an address      loader.a99 at >7D7E value >F0BE
+data word left numeric, could be an address      loader-myarc.a99 at >7D7E value >F0BE
 immediate left numeric, could be an address      tokenize.a99 at >3888 value >7AF8
 immediate left numeric, could be an address      numformat.a99 at >3BD8 value >FFFC
 immediate left numeric, could be an address      numformat.a99 at >3BE0 value >FFFE
@@ -156,8 +156,8 @@ immediate left numeric, could be an address      peekload.a99 at >EDE0 value >20
 immediate left numeric, could be an address      random.a99 at >F20C value >7AB9
 immediate left numeric, could be an address      convert.a99 at >F4E0 value >2710
 immediate left numeric, could be an address      convert.a99 at >F574 value >2D00
-immediate left numeric, could be an address      loader.a99 at >7C44 value >3100
-immediate left numeric, could be an address      loader.a99 at >7C86 value >3800
+immediate left numeric, could be an address      loader-myarc.a99 at >7C44 value >3100
+immediate left numeric, could be an address      loader-myarc.a99 at >7C86 value >3800
 immediate symbolized on inference only           prescan.a99 at >28C0 value >7BF8
 immediate symbolized on inference only           prescan.a99 at >28CC value >7BF8
 immediate symbolized on inference only           prescan.a99 at >2BC8 value >7BF8

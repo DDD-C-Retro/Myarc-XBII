@@ -115,8 +115,10 @@ MOVE_VDP_WRITE_BANKED
 MOVE_CALL_DEVICE_SUBPROGRAM
        DECT R10                                      ;6800 make room on the return stack
        MOV  R11,*R10                                 ;6802 save the return address
-       BLWP @FILEOP_DATA_6F72                        ;6804 call FILEOP_DATA_6F72 with its own workspace
+       .memcard_hide                                 ; make room for the ROMs of other cards
+       BLWP @VECTORS_DSRLNK                          ;6804 call VECTORS_DSRLNK with its own workspace
        DATA >000A                                    ;6808 inline: argument for the call above
+       .memcard_show                                 ; the registers of the card are needed again
        JNE  MOVE_VDP_READ_BANKED_RETURN              ;680A if not equal (or not zero), go to MOVE_VDP_READ_BANKED_RETURN
        SETO @PAD_CHAT                                ;680C PAD_CHAT = >FFFF (all bits on)
        JMP  MOVE_VDP_READ_BANKED_RETURN              ;6810 go to MOVE_VDP_READ_BANKED_RETURN
@@ -125,6 +127,7 @@ MOVE_CALL_DEVICE_SUBPROGRAM
 * Start a machine language program (call index >0E)
 * Called from 1 place
 MOVE_START_MACHINE_PROGRAM
+       .memcard_hide                                 ; the program gets the memory without the card registers
        LWPI PAD_GPL_WORKSPACE                        ;6812 use workspace PAD_GPL_WORKSPACE
        MOV  @CARTVARS_IMAGE_START,R11                ;6816 copy CARTVARS_IMAGE_START to R11
        B    *R11                                     ;681A return to the caller

@@ -102,12 +102,27 @@ VDP_SCROLL_SCREEN
 * this uses the workspace at >8380.
 VDP_RUN_IN_BANK_3
        LIMI >0000                                    ; no interrupts: an assembly program may have them on
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+3,4                      ; select memory bank 3
+       .ifdef SAMS
+       MOV  @SYSDATA_CURRENT_BANK,R13                ; R13 = bank of the caller
+       CI   R13,2                                    ; is it bank 2 or 3?
+       JHE  VDP_RUN_BANK_READY                       ; then bank 3 is there already
+       .endif
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_all 3                            ; select memory bank 3
+       .ifdef SAMS
+VDP_RUN_BANK_READY
+       .endif
        BL   @CLEARSCREEN_GET_WINDOW                  ; R6 = first row, R7 = bytes in a row, R8 = rows less one
        BL   *R0                                      ; scroll or clear
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
+       .memcard_begin                                ; R12 = CRU address of the memory card
        MOV  @SYSDATA_CURRENT_BANK,R13                ; R13 = bank of the caller
-       LDCR @CARD_BANK_BITS(R13),4                   ; select the bank of the caller again
+       .ifdef SAMS
+       CI   R13,2                                    ; is it bank 2 or 3?
+       JHE  VDP_RUN_DONE                             ; then nothing was changed
+       .endif
+       .memcard_map_all_of R13                       ; select the bank of the caller again
+       .ifdef SAMS
+VDP_RUN_DONE
+       .endif
        LWPI PAD_XB_WORKSPACE                         ;69A8 use workspace PAD_XB_WORKSPACE
        B    *R11                                     ;69AC return to the caller

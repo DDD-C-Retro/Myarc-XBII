@@ -353,6 +353,7 @@ PRESCAN_READ_TEXT
        MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first character
        A    R2,@PAD_PROGRAM_PTR                      ; the program goes on behind the text
        BL   @BANKCOPY_COPY_BYTES_BANK_0              ; copy the text
+       .memcard_keep_two_pages 1                     ; memory bank 1 again
        B    *R6                                      ; return
 *
 * --- PRESCAN_READ_WHOLE_NUMBER
@@ -546,6 +547,7 @@ PRESCAN_SCAN_PROGRAM_LOOP
        MOV  @PAD_LINE_PTR,R0                         ;278C copy PAD_LINE_PTR to R0
        INCT R0                                       ;2790 add 2 to R0
        BL   @BANKCOPY_READ_WORD_BANK_0               ;2792 R1 = word at R0 in bank 0
+       .memcard_keep_page 1                          ; memory bank 1 again
        MOV  R1,@PAD_PROGRAM_PTR                      ;2798 copy R1 to PAD_PROGRAM_PTR
 PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT
        BL   @TOKEN_FETCH_NEXT_FOR_BANK_1             ;279C call TOKEN_FETCH_NEXT_FOR_BANK_1
@@ -764,6 +766,7 @@ PRESCAN_SCAN_PROGRAM_LOOP5
        JL   PRESCAN_SCAN_PROGRAM_2A2E                ;2A16 if lower, unsigned, go to PRESCAN_SCAN_PROGRAM_2A2E
        INCT R0                                       ;2A18 add 2 to R0
        BL   @BANKCOPY_READ_WORD_BANK_0               ;2A1A R1 = word at R0 in bank 0
+       .memcard_keep_page 1                          ; memory bank 1 again
        MOV  R1,@PAD_PROGRAM_PTR                      ;2A20 copy R1 to PAD_PROGRAM_PTR
        SZCB @PRESCAN_TEXT_PP+1,@PAD_SCREEN_OUTPUT    ;2A24 turn off bits of byte PRESCAN_TEXT_PP+1 in PAD_SCREEN_OUTPUT
 PRESCAN_SCAN_PROGRAM_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT

@@ -35,7 +35,11 @@
 * Lines without a number were added after 2.12.
 * ======================================================================
 *
+       .ifdef SAMS
+       DATA >0000                                    ; no >AA here: the console must not offer this as a program after a reset
+       .else
        DATA >AA01                                    ;6000 constant, bytes 170 and 1
+       .endif
 SYSDATA_VAR_6002
        DATA >0000                                    ;6002 constant 0
        DATA >0000                                    ;6004 constant 0
@@ -115,7 +119,7 @@ SYSDATA_VAR_6086
        DATA KEYSCAN_SCAN_KEYBOARD                    ;6088 card ROM function 2
 SYSDATA_VAR_608A
        DATA >0000                                    ;608A constant 0
-       DATA FILE_OPERATION                           ;608C address of FILE_OPERATION
+       DATA FILECALL_OPERATION                       ;608C address of FILECALL_OPERATION
 SYSDATA_VAR_608E
        DATA >0000                                    ;608E constant 0
 SYSDATA_CONST_8000
@@ -282,8 +286,8 @@ SYSDATA_FILE_ROUTINES
        DATA FILE_RELEASE                             ;61B6 file operation 9
        DATA FILE_SELECT                              ;61B8 file operation 10
        DATA FILE_STORE_RECORD                        ;61BA file operation 11
-       DATA FILE_CLOSE_ALL                           ;61BC file operation 12
-       DATA FILE_CLOSE_ALL_GET_FILE_NUMBER           ;61BE file operation 13
+       DATA FILECLOSE_ALL                            ;61BC file operation 12
+       DATA FILECLOSE_FILL_RECORD                    ;61BE file operation 13
 *
 * --- SYSDATA_SUBPROGRAM_TABLE
 SYSDATA_SUBPROGRAM_TABLE

@@ -10,6 +10,7 @@
 *   ARITH_CALL
 *   ARITH_REAL_CALL
 *   ARITH_RUN_IN_BANK_2
+*   ARITH_LEAVE_BANK_2
 *   ARITH_INTEGER_ADD
 *   ARITH_INTEGER_SUBTRACT
 *   ARITH_INTEGER_COMPARE
@@ -99,8 +100,18 @@ ARITH_REAL_CALL
 * --- ARITH_RUN_IN_BANK_2
 * Go to the routine at R9 in memory bank 2. R12 = CRU address of the card.
 ARITH_RUN_IN_BANK_2
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_map_code 2                           ; select memory bank 2
        B    *R9                                      ; go to the routine
+       .ifdef SAMS
+*
+* --- ARITH_LEAVE_BANK_2
+* The routines in bank 2 return through this
+ARITH_LEAVE_BANK_2
+       .memcard_map_code 3                           ; select memory bank 3 again
+       B    *R11                                     ; return
+       .else
+ARITH_LEAVE_BANK_2       EQU  PROGREAD_SELECT_BANK_3 ; Myarc: this does the same
+       .endif
 *
 * --- ARITH_INTEGER_ADD
 ARITH_INTEGER_ADD

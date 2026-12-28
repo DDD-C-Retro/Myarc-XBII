@@ -5,7 +5,7 @@
 * Turns the console device ROM off and the Myarc card ROM on, then jumps
 * into the card ROM. The card ROM selects bank 0 and jumps on through
 * SYSDATA_CARD_ROM_TABLE, so each function ends up in cartridge RAM.
-* Call these with BANKCALL_TO_BANK_1.
+* Call these with BANKCALL_TO_CARD_ROM.
 *
 * Routines:
 *   CARDROM_BEEP
@@ -17,6 +17,10 @@
 * The number after each ; is the address in the original 2.12 program.
 * Lines without a number were added after 2.12.
 * ======================================================================
+       .ifdef SAMS
+* The SAMS card has no ROM. CARDROM_BEEP, CARDROM_HONK and CARDROM_SCAN_KEYBOARD are
+* names of SOUND_BEEP, SOUND_HONK and KEYSCAN_SCAN_KEYBOARD, in cartridge RAM.
+       .else
 *
 * --- CARDROM_BEEP
 * The tone used when input is requested
@@ -40,9 +44,10 @@ CARDROM_SCAN_KEYBOARD
 CARDROM_ENTER
        LI   R12,>1F00                                ;3FD0 R12 = >1F00
        SBZ  0                                        ;3FD4 turn CRU bit 0 off
-       MOV  @CARD_CRU_BASE,R12                       ;3FD6 copy CARD_CRU_BASE to R12
-       SBO  -1                                       ;3FDA turn CRU bit -1 on
-       B    @>4010                                   ;3FDC go to >4010
+       .memcard_begin                                ;3FD6 copy MEMCARD_CRU_BASE to R12
+       .memcard_rom_on                               ;3FDA turn CRU bit -1 on
+       B    @MEMCARD_ROM_ENTRY                       ;3FDC go to >4010
+       .endif
 *
 * --- CARDROM_FREE_SPACE
 * Unused bytes up to the end of the bank

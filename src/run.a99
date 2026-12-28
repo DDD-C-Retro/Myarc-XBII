@@ -65,14 +65,14 @@ RUN_LOAD_START_PROGRAM_LOOP
        MOV  @PAD_FAC+6,R2                            ;B2B4 copy PAD_FAC+6 to R2
        AI   R2,>000A                                 ;B2B8 add >000A (10) to R2
        MOV  R2,@SYSDATA_VAR_60E6                     ;B2BC copy R2 to SYSDATA_VAR_60E6
-       BL   @BANKCALL_TO_BANK_1                      ;B2C0 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;B2C0 call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;B2C4 inline: scan the keyboard (card ROM function 2)
        CB   @PAD_KEY_VALUE,@PROGFILE_CLEAR_KEY       ;B2C6 compare byte PAD_KEY_VALUE with PROGFILE_CLEAR_KEY
        JEQ  RUN_LOAD_START_PROGRAM_B2EA              ;B2CC if equal (or zero), go to RUN_LOAD_START_PROGRAM_B2EA
        BL   @PROGFILE_LOAD                           ;B2CE call PROGFILE_LOAD
        MOV  R0,R0                                    ;B2D2 test R0 against zero
        JNE  RUN_LOAD_START_PROGRAM_B2EA              ;B2D4 if not equal (or not zero), go to RUN_LOAD_START_PROGRAM_B2EA
-       BL   @BANKCALL_TO_BANK_1                      ;B2D6 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;B2D6 call the routine named next, in bank 1
        DATA CARDROM_SCAN_KEYBOARD                    ;B2DA inline: scan the keyboard (card ROM function 2)
        CB   @PAD_KEY_VALUE,@PROGFILE_CLEAR_KEY       ;B2DC compare byte PAD_KEY_VALUE with PROGFILE_CLEAR_KEY
        JEQ  RUN_LOAD_START_PROGRAM_B2EA              ;B2E2 if equal (or zero), go to RUN_LOAD_START_PROGRAM_B2EA

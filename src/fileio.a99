@@ -196,7 +196,7 @@ FILEIO_DATA_216A
        JEQ  FILEIO_READ_FILE_NUMBER_RETURN           ;217C if equal (or zero), go to FILEIO_READ_FILE_NUMBER_RETURN
        LI   R0,>000A                                 ;217E R0 = >000A (10)
        BL   @BANKCALL_TO_BANK_2                      ;2182 call the routine named next, in bank 2
-       DATA FILE_OPERATION                           ;2186 inline: routine to call
+       DATA FILECALL_OPERATION                       ;2186 inline: routine to call
 FILEIO_READ_FILE_NUMBER_RETURN
        MOV  *R10+,R11                                ;2188 restore the return address
        B    *R11                                     ;218A return to the caller
@@ -266,7 +266,7 @@ FILEIO_DATA_2206
        LI   R0,>0008                                 ;2208 R0 = >0008 (8)
 FILEIO_CLOSE_STATEMENT_CALL_OPERATION
        BL   @BANKCALL_TO_BANK_2                      ;220C call the routine named next, in bank 2
-       DATA FILE_OPERATION                           ;2210 inline: routine to call
+       DATA FILECALL_OPERATION                       ;2210 inline: routine to call
        MOV  R0,R5                                    ;2212 copy R0 to R5
        LI   R0,>0009                                 ;2214 R0 = >0009 (9)
        BL   @LINPUT_CALL_FILE_ROUTINE                ;2218 call LINPUT_CALL_FILE_ROUTINE

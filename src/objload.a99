@@ -24,14 +24,18 @@ OBJLOAD_LOAD_FILE
        MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F86 copy CARTVARS_FREE_VIDEO_MEMORY to R0
        A    @SYSDATA_VAR_60E6,R0                     ;6F8A add SYSDATA_VAR_60E6 to R0
        MOV  R0,@SYSDATA_PAB_BUFFER                   ;6F8E copy R0 to SYSDATA_PAB_BUFFER
+       .memcard_map_files                            ; the next routine may be there
        BL   @FILEOP_WRITE_CURRENT_PAB                ;6F92 call FILEOP_WRITE_CURRENT_PAB
+       .memcard_leave_files 0                        ; bank 0 again
+       .memcard_hide                                 ; make room for the ROM of the device
        CLR  @CARTVARS_IO_ERROR                       ;6F96 CARTVARS_IO_ERROR = 0
        LI   R0,OBJLOAD_LOAD_FILE_GET_IO_ERROR        ;6F9A R0 = address of OBJLOAD_LOAD_FILE_GET_IO_ERROR
        MOV  R0,@ASMRUN_DATA_74E0                     ;6F9E copy R0 to ASMRUN_DATA_74E0
        LWPI >2062                                    ;6FA2 use workspace >2062
-       BLWP @FILEOP_DATA_6F76                        ;6FA6 call FILEOP_DATA_6F76 with its own workspace
+       BLWP @VECTORS_LOADER                          ;6FA6 call VECTORS_LOADER with its own workspace
 OBJLOAD_LOAD_FILE_GET_IO_ERROR
        LWPI PAD_XB_WORKSPACE                         ;6FAA use workspace PAD_XB_WORKSPACE
+       .memcard_show_again                           ; the interpreter needs the card registers
        MOV  @CARTVARS_IO_ERROR,R0                    ;6FAE copy CARTVARS_IO_ERROR to R0
        B    @BANKRETURN_TO_BANK_3                    ;6FB2 go to BANKRETURN_TO_BANK_3
 *
@@ -41,7 +45,7 @@ OBJLOAD_LOADER
        CLR  @ASMRUN_DATA_74EC                        ;6FB6 ASMRUN_DATA_74EC = 0
        SZCB @SYSDATA_CONST_2000,R15                  ;6FBA turn off bits of byte SYSDATA_CONST_2000 in R15 [>20]
        MOV  @PAD_FAC12,R0                            ;6FBE copy PAD_FAC12 to R0
-       BLWP @FILEOP_DATA_6F72                        ;6FC2 call FILEOP_DATA_6F72 with its own workspace
+       BLWP @VECTORS_DSRLNK                          ;6FC2 call VECTORS_DSRLNK with its own workspace
        DATA >0008                                    ;6FC6 inline: argument for the call above
        JEQ  OBJLOAD_READ_RECORD_7048                 ;6FC8 if equal (or zero), go to OBJLOAD_READ_RECORD_7048
        AI   R0,>FFF7                                 ;6FCA add >FFF7 (-9) to R0
@@ -160,7 +164,7 @@ OBJLOAD_READ_RECORD_LOOP4
        JNE  OBJLOAD_READ_RECORD_70E6                 ;70E0 if not equal (or not zero), go to OBJLOAD_READ_RECORD_70E6
        LI   R6,LOWMEM_TEXT_PAD                       ;70E2 R6 = address of LOWMEM_TEXT_PAD
 OBJLOAD_READ_RECORD_70E6
-       CI   R6,FILEOP_LOW_MEMORY_DATA_6CC0           ;70E6 compare R6 with the address FILEOP_LOW_MEMORY_DATA_6CC0
+       CI   R6,LOWMEM_TEXT_END           ;70E6 compare R6 with the address LOWMEM_TEXT_END
        JL   OBJLOAD_READ_RECORD_70F0                 ;70EA if lower, unsigned, go to OBJLOAD_READ_RECORD_70F0
        NEG  *R4                                      ;70EC negate the value at R4
 OBJLOAD_READ_RECORD_LOOP5
@@ -296,7 +300,7 @@ OBJLOAD_CALL_DEVICE_AGAIN
        MOV  *R0+,@PAD_FAC12                          ;7208 copy the value at R0 (then step R0) to PAD_FAC12
        MOV  *R0,R1                                   ;720C copy the value at R0 to R1
        SBO  0                                        ;720E turn CRU bit 0 on
-       CB   @>4000,@FILEOP_DATA_6F6E                 ;7210 compare byte >4000 with FILEOP_DATA_6F6E [>AA]
+       CB   @>4000,@VECTORS_CARD_ROM_MARK            ;7210 compare byte >4000 with VECTORS_CARD_ROM_MARK [>AA]
        JNE  OBJLOAD_READ_BYTE_7268                   ;7216 if not equal (or not zero), go to OBJLOAD_READ_BYTE_7268
        BL   *R9                                      ;7218 call the routine at R9
        JMP  OBJLOAD_READ_BYTE_7268                   ;721A go to OBJLOAD_READ_BYTE_7268

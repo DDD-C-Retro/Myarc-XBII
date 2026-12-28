@@ -88,7 +88,7 @@ ERROR_PRINT_MESSAGE
        MOV  R11,*R10                                 ;B96A save the return address
        CLR  R0                                       ;B96C R0 = 0
        MOVB R0,@PAD_KEY_MODE                         ;B96E copy byte R0 to PAD_KEY_MODE
-       BL   @BANKCALL_TO_BANK_1                      ;B972 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;B972 call the routine named next, in bank 1
        DATA CARDROM_HONK                             ;B976 inline: sound the error tone (card ROM function 1)
        BL   @ERROR_UNPACK_MESSAGE                    ; R1 = address of the text
        BL   @SCREENTEXT_PRINT_TEXT_AT_R1             ; print it

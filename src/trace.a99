@@ -70,7 +70,7 @@ TRACE_SHOW_LINE_GET_PROGRAM_PTR
 TRACE_SHOW_LINE_CALL_SUBPROGRAM
        LI   R4,>0217                                 ;D06C R4 = >0217 (535)
        BL   @BANKCALL_SUBPROGRAM                     ;D070 call BANKCALL_SUBPROGRAM
-       BL   @BANKCALL_TO_BANK_1                      ;D074 call the routine named next, in bank 1
+       BL   @BANKCALL_TO_CARD_ROM                    ;D074 call the routine named next, in bank 1
        DATA CARDROM_HONK                             ;D078 inline: sound the error tone (card ROM function 1)
        LI   R0,TRACE_DATA_D0C0                       ;D07A R0 = address of TRACE_DATA_D0C0
        BL   @SCREENTEXT_PRINT_TEXT_AT_R0             ; print the text at R0

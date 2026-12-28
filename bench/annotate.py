@@ -14,7 +14,7 @@ for l in open(A+'/src/main.a99'):
     if c and c[1]==mod: bank=seg
 here=False; on=not first
 for l in open(A+'/build/xbii.lst',errors='replace'):
-    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+)',l)
+    m=re.match(r'\s+\*{4} \*{4}\s+> (\S+\.a99)',l)
     if m: here=m[1]==mod+'.a99'; continue
     if not here: continue
     m=re.match(r'\d{4}\s+([A-Z]\w+)\s*$',l)

@@ -5,6 +5,8 @@
 * Lets console interrupts run for a moment, plays the error tones and
 * silences the sound chip.
 *
+* On the SAMS card there is no card ROM: SOUND_BEEP and SOUND_HONK are called directly.
+*
 * Routines:
 *   SOUND_POLL_INTERRUPTS
 *   SOUND_BEEP
@@ -26,15 +28,28 @@ SOUND_POLL_INTERRUPTS
        JEQ  SOUND_POLL_RETURN                        ; if not, there is nothing to do
 SOUND_LET_INTERRUPTS_IN
        MOV  @SYSDATA_CURRENT_BANK,R13                ; R13 = bank of the caller
+       .ifdef SAMS
+       MOV  @CARTVARS_USER_INTERRUPT,R12             ; does an assembly program have an interrupt routine?
+       JEQ  SOUND_HIDE_REGISTERS                     ; if not, no page is needed
+       .endif
        CLR  @SYSDATA_CURRENT_BANK                    ; bank 0 is the current bank while interrupts run
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_all 0                            ; select memory bank 0
+       .ifdef SAMS
+SOUND_HIDE_REGISTERS
+       .memcard_hide                                 ; an interrupt may use other cards
+       .endif
        LWPI PAD_GPL_WORKSPACE                        ;6712 use workspace PAD_GPL_WORKSPACE
        LIMI >0003                                    ;6716 let interrupts in
        LIMI >0000                                    ;671A and keep them out again
        LWPI PAD_XB_WORKSPACE                         ;671E use workspace PAD_XB_WORKSPACE
+       .ifdef SAMS
+       .memcard_show                                 ; the registers of the card are needed again
+       MOV  @CARTVARS_USER_INTERRUPT,R12             ; was bank 0 selected?
+       JEQ  SOUND_POLL_RETURN                        ; if not, there is nothing to put back
+       .endif
        MOV  R13,@SYSDATA_CURRENT_BANK                ; the bank of the caller is current again
-       LDCR @CARD_BANK_BITS(R13),4                   ; select it
+       .memcard_map_all_of R13                       ; select it
 SOUND_POLL_RETURN
        B    *R11                                     ; return to the caller
 SOUND_DATA_6726
@@ -55,16 +70,22 @@ SOUND_DATA_6730
 *
 * --- SOUND_BEEP
 * Called from the card ROM (function 0). The tone used when input is requested.
+       .ifdef SAMS
+CARDROM_BEEP
+       .endif
 SOUND_BEEP
        LI   R1,SOUND_DATA_6726                       ;673C R1 = address of SOUND_DATA_6726
        JMP  SOUND_START_LIST                         ;6740 go to SOUND_START_LIST
 *
 * --- SOUND_HONK
 * Called from the card ROM (function 1). The low tone used for errors.
+       .ifdef SAMS
+CARDROM_HONK
+       .endif
 SOUND_HONK
        LI   R1,SOUND_DATA_6730+1                     ;6742 R1 = address of SOUND_DATA_6730+1
 SOUND_START_LIST
-       SBZ  -1                                       ;6746 switch the card ROM off
+       .memcard_rom_off                              ;6746 switch the card ROM off
        LI   R0,>1EC0                                 ;6748 R0 = >1EC0
        MOV  R0,@PAD_SOUND_LIST                       ;674C copy R0 to PAD_SOUND_LIST
        LI   R2,>000B                                 ;6750 R2 = >000B (11)

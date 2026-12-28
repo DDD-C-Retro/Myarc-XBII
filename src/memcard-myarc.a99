@@ -1,0 +1,165 @@
+* ======================================================================
+* Module MEMCARD - Hardware layer for the Myarc memory card
+*
+* Everything that depends on the memory card is in this file: its addresses,
+* and one macro for each thing the program asks of the card. The other modules
+* use only these names. memcard-sams.a99 has the same names for the SAMS card.
+*
+* The card has 4 banks of 32K. A bank fills >2000->3FFF and >A000->FFFF:
+*   0  the BASIC program, and low memory for assembly programs
+*   1  tokenizer and other routines, and the variables
+*   2  graphics and file routines, and the strings
+*   3  the interpreter and the value stack
+*
+* This card always switches a whole bank, with one instruction, so the macros
+* for a page, for code or for a whole bank are the same here. Some are empty:
+* they are for things that only the SAMS card needs. b is a number, 0 to 3.
+*   memcard_file_mark                   the bytes that show that a file is for this card
+*   memcard_begin                       before the others: Myarc needs the CRU address of the card in R12
+*   memcard_map_page b,Rn               the memory at the address in Rn, up to a word
+*   memcard_map_two_pages b,Rn          at most 256 bytes from the address in Rn up
+*   memcard_point_page b,a,Rn           Rn = word at a; then as map_page b,Rn
+*   memcard_point_two_pages b,a,Rn      Rn = word at a; then as map_two_pages b,Rn
+*   memcard_map_copy b                  at most 256 bytes from R0 up and from R1 up
+*   memcard_map_code b                  the routines at >2000->3FFF
+*   memcard_map_data b                  the data at >A000->FFFF
+*   memcard_map_all b                   the whole bank
+*   memcard_restore_page b              back to bank b after map_page or point_page
+*   memcard_restore_two_pages b         back to bank b after map_two_pages or point_two_pages
+*   memcard_map_code_of Rn              as map_code, for the bank in Rn
+*   memcard_map_all_of Rn               the memory in which bank Rn runs, see below
+*   memcard_keep_page b                 for a caller in bank b other than 3, after a routine that put back a page of bank 3
+*   memcard_keep_two_pages b            the same for two pages
+*   memcard_keep_data b                 the high pages, for a routine in bank 2 or for all of bank 3 again
+*   memcard_map_files                   the file routines at >E000, where they are not in cartridge RAM
+*   memcard_leave_files b               bank b at >E000 again
+*   memcard_hide                        before other cards or assembly programs run; R12 changes
+*   memcard_show                        after that; R12 must still be as memcard_hide left it, and the status stays
+*   memcard_show_again                  the same, if R12 was changed; R12 and the status change
+*   memcard_rom_on                      card ROM on
+*   memcard_rom_off                     card ROM off
+*
+* The card ROM fills in the addresses at >7FE6 and up before XB II starts.
+* A comment behind a macro call does not reach the listing.
+* ======================================================================
+MEMCARD_VMBW             EQU  >7FE6  ; write a block to video memory
+MEMCARD_VMBR             EQU  >7FEA  ; read a block of video memory
+MEMCARD_VSBW             EQU  >7FEE  ; write one byte to video memory
+MEMCARD_VSBR             EQU  >7FF2  ; read one byte of video memory
+MEMCARD_DSRLNK           EQU  >7FF6  ; call a device routine
+MEMCARD_CRU_BASE         EQU  >7FFA  ; word holding the memory card CRU address
+MEMCARD_BANK_BITS        EQU  >7FFC  ; four bytes: the CRU bits that select banks 0 to 3
+MEMCARD_ROM_ENTRY        EQU  >4010  ; start of the function calls in the card ROM
+*
+* --- memcard_file_mark
+       .defm memcard_file_mark
+       .endm
+*
+* --- memcard_begin
+       .defm memcard_begin
+       MOV  @MEMCARD_CRU_BASE,R12                    ; R12 = CRU address of the memory card
+       .endm
+*
+* --- memcard_map_page
+       .defm memcard_map_page
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_map_two_pages
+       .defm memcard_map_two_pages
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_point_page
+       .defm memcard_point_page
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       MOV  #2,#3                                    ; get the address
+       .endm
+*
+* --- memcard_point_two_pages
+       .defm memcard_point_two_pages
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       MOV  #2,#3                                    ; get the address
+       .endm
+*
+* --- memcard_map_copy
+       .defm memcard_map_copy
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_map_code
+       .defm memcard_map_code
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_map_data
+       .defm memcard_map_data
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_map_all
+       .defm memcard_map_all
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_restore_page
+       .defm memcard_restore_page
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_restore_two_pages
+       .defm memcard_restore_two_pages
+       LDCR @MEMCARD_BANK_BITS+#1,4                  ; select memory bank #1
+       .endm
+*
+* --- memcard_map_code_of
+       .defm memcard_map_code_of
+       LDCR @MEMCARD_BANK_BITS(#1),4                 ; select the memory bank given by #1
+       .endm
+*
+* --- memcard_map_all_of
+       .defm memcard_map_all_of
+       LDCR @MEMCARD_BANK_BITS(#1),4                 ; select the memory bank given by #1
+       .endm
+*
+* --- memcard_keep_page
+       .defm memcard_keep_page
+       .endm
+*
+* --- memcard_keep_two_pages
+       .defm memcard_keep_two_pages
+       .endm
+*
+* --- memcard_keep_data
+       .defm memcard_keep_data
+       .endm
+*
+* --- memcard_map_files
+       .defm memcard_map_files
+       .endm
+*
+* --- memcard_leave_files
+       .defm memcard_leave_files
+       .endm
+*
+* --- memcard_hide
+       .defm memcard_hide
+       .endm
+*
+* --- memcard_show
+       .defm memcard_show
+       .endm
+*
+* --- memcard_show_again
+       .defm memcard_show_again
+       .endm
+*
+* --- memcard_rom_on
+       .defm memcard_rom_on
+       SBO  -1                                       ; switch the card ROM on
+       .endm
+*
+* --- memcard_rom_off
+       .defm memcard_rom_off
+       SBZ  -1                                       ; switch the card ROM off
+       .endm

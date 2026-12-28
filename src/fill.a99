@@ -39,6 +39,7 @@ FILL_CALL_FILL
        MOV  R0,R5                                    ; R5 = start of the large list
        MOV  R1,R6                                    ; R6 = its end
 FILL_SET_UP_LIST
+       .memcard_keep_data 2                          ; the large list is in string memory
        MOV  R5,@GFXDATA_WORK_AREA+8                  ; store the start
        MOV  R6,@GFXDATA_WORK_AREA+10                 ; and the end
        MOV  R5,@GFXDATA_WORK_AREA+12                 ; the first point is the oldest one
@@ -117,6 +118,7 @@ FILL_RIGHT_END
        BL   @FILL_FIND_CLEAR_PIXELS                  ; look for more to fill there
        JMP  FILL_NEXT_POINT                          ; take the next point
 FILL_DONE
+       .memcard_keep_data 3                          ; bank 3 again
        B    @GFXMODE_CALL_MARGINS_2630               ; get the return stack back, return without an error
 *
 * --- FILL_READ_BYTE

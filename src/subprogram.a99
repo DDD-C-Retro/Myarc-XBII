@@ -98,8 +98,14 @@ SUBPROGRAM_CALL_STATEMENT_LETTER_DONE
        DEC  R2                                       ;DF24 subtract 1 from R2
        JNE  SUBPROGRAM_CALL_STATEMENT_NEXT_LETTER    ;DF26 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_NEXT_LETTER
        BL   @TOKEN_FETCH_NEXT                        ;DF28 call TOKEN_FETCH_NEXT
+       .ifdef SAMS
+       LI   R4,PAD_SUBPROGRAM_LIST                   ; R4 = address of the subprogram list
+       CLR  R12                                      ; these are subprograms
+       BL   @PROGREAD_SEARCH_NAMES                   ; find the name; shows only the pages needed
+       .else
        BL   @BANKCALL_TO_BANK_1                      ;DF2C call the routine named next, in bank 1
        DATA NAMEFIND_SUBPROGRAM                      ;DF30 inline: routine to call
+       .endif
        MOV  R0,R0                                    ;DF32 test R0 against zero
        JNE  SUBPROGRAM_CALL_STATEMENT_NOT_KNOWN      ;DF34 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_NOT_KNOWN
        MOV  @PAD_FAC,R1                              ;DF36 copy PAD_FAC to R1

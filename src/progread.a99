@@ -13,6 +13,9 @@
 *   PROGREAD_WRITE_FAC_TO_VARIABLE
 *   PROGREAD_READ_VARIABLE_TO_FAC
 *   PROGREAD_FIND_VARIABLE
+*   PROGREAD_LEAVE_VARIABLES
+*   PROGREAD_SEARCH_NAMES   (SAMS version only)
+*   PROGREAD_LEAVE_NAMES    (SAMS version only)
 *   PROGREAD_FIND_ELSE
 *   PROGREAD_WHOLE_NUMBER
 *
@@ -26,12 +29,16 @@
 * Out: R2 = line number, negative if the line has a breakpoint. The rest is as for
 *      PROGREAD_STATEMENT_START. R0, R1 and R12 change. Called from 1 place, in bank 3.
 PROGREAD_LINE_START
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
-       MOV  @PAD_LINE_PTR,R1                         ; R1 = entry in the line table
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_point_two_pages 0,@PAD_LINE_PTR,R1   ; R1 = entry in the line table, in memory bank 0
        MOV  *R1+,R2                                  ; R2 = line number
        MOV  *R1,R0                                   ; R0 = first program byte of the line
+       .ifdef SAMS
+       .memcard_restore_two_pages 3                  ; the line may be in another page
+       JMP  PROGREAD_STATEMENT_START_MAP             ; show it and read the tokens
+       .else
        JMP  PROGREAD_STATEMENT_START_READ            ; read the tokens
+       .endif
 *
 * --- PROGREAD_STATEMENT_START
 * Reads the first token of a statement, and if it is a keyword also the one behind it.
@@ -41,9 +48,15 @@ PROGREAD_LINE_START
 *      Otherwise R7 = 0, R8 = PAD_CHAT = first letter of a name, or 0 at the end of the line.
 *      R0 and R12 change. Called from 1 place, in bank 3.
 PROGREAD_STATEMENT_START
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .ifdef SAMS
        MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first byte of the statement
+PROGREAD_STATEMENT_START_MAP
+       .memcard_map_two_pages 0,R0                   ; select memory bank 0, the program
+       .else
+       .memcard_map_two_pages 0,R0                   ; select memory bank 0, the program
+       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first byte of the statement
+       .endif
 PROGREAD_STATEMENT_START_READ
        MOV  R0,@PAD_STATEMENT_PTR                    ; the statement starts here
        MOVB *R0+,R8                                  ; R8 = first token
@@ -55,21 +68,23 @@ PROGREAD_STATEMENT_START_READ
 * --- PROGREAD_NEXT_DATA_BYTE
 * Called from 5 places
 PROGREAD_NEXT_DATA_BYTE
-       MOV  @CARD_CRU_BASE,R12                       ;62BC copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS,4                        ;62C0 select memory bank 0
-       MOV  @PAD_DATA_PTR,R0                         ;62C4 copy PAD_DATA_PTR to R0
+       .memcard_begin                                ;62BC copy MEMCARD_CRU_BASE to R12
+       .memcard_point_page 0,@PAD_DATA_PTR,R0        ; R0 = address of the byte, in memory bank 0
        INC  @PAD_DATA_PTR                            ;62C8 add 1 to PAD_DATA_PTR
        MOVB *R0,@PAD_DATA_CHAR                       ;62CC copy the byte at R0 to PAD_DATA_CHAR
+       .ifdef SAMS
+       .memcard_restore_page 3                       ; one page was enough
+       B    *R11                                     ; return to the caller
+       .endif
 PROGREAD_SELECT_BANK_3
-       LDCR @>7FFF,4                                 ;62D0 select memory bank 3
+       .memcard_restore_two_pages 3                  ; select memory bank 3 again
        B    *R11                                     ;62D4 return to the caller
 *
 * --- PROGREAD_NEXT_WORD
 * Called from 5 places
 PROGREAD_NEXT_WORD
-       MOV  @CARD_CRU_BASE,R12                       ;62D6 copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS,4                        ;62DA select memory bank 0
-       MOV  @PAD_PROGRAM_PTR,R0                      ;62DE copy PAD_PROGRAM_PTR to R0
+       .memcard_begin                                ;62D6 copy MEMCARD_CRU_BASE to R12
+       .memcard_point_two_pages 0,@PAD_PROGRAM_PTR,R0 ; R0 = address in the program, in memory bank 0
        MOVB *R0+,R8                                  ;62E2 copy the byte at R0 (then step R0) to R8
        SWPB R8                                       ;62E4 swap the two bytes of R8
        MOVB *R0+,R8                                  ;62E6 copy the byte at R0 (then step R0) to R8
@@ -85,9 +100,20 @@ PROGREAD_STORE_TOKEN
 * --- PROGREAD_WRITE_FAC_TO_VARIABLE
 * Called from 2 places
 PROGREAD_WRITE_FAC_TO_VARIABLE
-       MOV  @CARD_CRU_BASE,R12                       ;62FA copy CARD_CRU_BASE to R12
-       LDCR @>7FFD,4                                 ;62FE select memory bank 1
-       MOV  @PAD_ARG+4,R0                            ;6302 copy PAD_ARG+4 to R0
+       .ifdef SAMS
+       MOV  @PAD_ARG+4,R0                            ; R0 = address of the variable, in memory bank 1
+       LI   R12,20                                   ; place of the register for >A000
+       CI   R0,>AFF8                                 ; is the variable in that page only?
+       JL   PROGREAD_WRITE_FAC_TO_VARIABLE_MAP       ; nearly always: no other page is needed
+       MOV  R0,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page
+       MOV  @PAGESWITCH_BANK_1+2(R12),@MEMCARD_REGISTERS+2(R12); show the page behind it
+PROGREAD_WRITE_FAC_TO_VARIABLE_MAP
+       MOV  @PAGESWITCH_BANK_1(R12),@MEMCARD_REGISTERS(R12); show its page
+       .else
+       .memcard_begin                                ;62FA copy MEMCARD_CRU_BASE to R12
+       .memcard_point_two_pages 1,@PAD_ARG+4,R0      ; R0 = address of the variable, in memory bank 1
+       .endif
        LI   R3,PAD_FAC                               ;6306 R3 = address of PAD_FAC
 PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP
        MOV  *R3+,*R0+                                ;630A copy the value at R3 (then step R3) to the value at R0 (then step R0)
@@ -100,9 +126,20 @@ PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2
 * --- PROGREAD_READ_VARIABLE_TO_FAC
 * Called from 2 places
 PROGREAD_READ_VARIABLE_TO_FAC
-       MOV  @CARD_CRU_BASE,R12                       ;6314 copy CARD_CRU_BASE to R12
-       LDCR @>7FFD,4                                 ;6318 select memory bank 1
-       MOV  @PAD_FAC+4,R3                            ;631C copy PAD_FAC+4 to R3
+       .ifdef SAMS
+       MOV  @PAD_FAC+4,R3                            ; R3 = address of the variable, in memory bank 1
+       LI   R12,20                                   ; place of the register for >A000
+       CI   R3,>AFF8                                 ; is the variable in that page only?
+       JL   PROGREAD_READ_VARIABLE_TO_FAC_MAP        ; nearly always: no other page is needed
+       MOV  R3,R12                                   ; address to reach
+       SRL  R12,11                                   ; register of its page
+       MOV  @PAGESWITCH_BANK_1+2(R12),@MEMCARD_REGISTERS+2(R12); show the page behind it
+PROGREAD_READ_VARIABLE_TO_FAC_MAP
+       MOV  @PAGESWITCH_BANK_1(R12),@MEMCARD_REGISTERS(R12); show its page
+       .else
+       .memcard_begin                                ;6314 copy MEMCARD_CRU_BASE to R12
+       .memcard_point_two_pages 1,@PAD_FAC+4,R3      ; R3 = address of the variable, in memory bank 1
+       .endif
        LI   R0,PAD_FAC                               ;6320 R0 = address of PAD_FAC
        MOV  *R0,R1                                   ;6324 copy the value at R0 to R1
        COC  @SYSDATA_CONST_1000,R1                   ;6326 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
@@ -117,10 +154,17 @@ PROGREAD_READ_VARIABLE_TO_FAC
 * rest from the program, looks the name up in the variable list, and
 * returns what NAMEFIND_VARIABLE returns, with bank 3 selected again.
 PROGREAD_FIND_VARIABLE
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .ifdef SAMS
+       .memcard_point_two_pages 0,@PAD_PROGRAM_PTR,R0 ; R0 = address in the program, in memory bank 0
+       .else
+       .memcard_map_two_pages 0,R0                   ; select memory bank 0, the program
+       .endif
        LI   R2,PAD_FAC+1                             ; R2 = where the name goes
+       .ifdef SAMS
+       .else
        MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = next program byte
+       .endif
 PROGREAD_FIND_VARIABLE_LOOP
        MOVB R8,*R2+                                  ; store one letter
        MOVB *R0+,R8                                  ; R8 = next program byte
@@ -130,8 +174,35 @@ PROGREAD_FIND_VARIABLE_LOOP
        AI   R2,-PAD_FAC-1                            ; R2 = length of the name
        SWPB R2                                       ; as a byte
        MOVB R2,@PAD_FAC                              ; store the length before the name
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1, the variables
+       .ifdef SAMS
+       .memcard_restore_two_pages 3                  ; the program is no longer needed
+       LI   R4,PAD_VARIABLE_LIST                     ; R4 = address of the variable list; R12 is not 0
+*
+* --- PROGREAD_SEARCH_NAMES
+* CALL enters here, too, with R4 = PAD_SUBPROGRAM_LIST and R12 = 0
+PROGREAD_SEARCH_NAMES
+       LWPI MEMCARD_REGISTERS                        ; now R2 is the register of page >2000, and so on
+       LI   R2,>1200                                 ; bank 1 there: NAMEFIND
+       LI   R10,>1A00                                ; and at >A000: the first page with variables
+       LWPI PAD_XB_WORKSPACE                         ; our own registers again
+       B    @NAMEFIND_SEARCH                         ; find the name; it returns to the caller
+       .else
+       .memcard_map_all 1                            ; select memory bank 1, the variables
        B    @NAMEFIND_VARIABLE                       ; find the name; it returns to the caller
+       .endif
+       .ifdef SAMS
+*
+* --- PROGREAD_LEAVE_NAMES
+* NAMEFIND_SEARCH returns through this: shows the two pages of bank 3 again
+PROGREAD_LEAVE_NAMES
+       LWPI MEMCARD_REGISTERS                        ; now R2 is the register of page >2000, and so on
+       LI   R2,>3200                                 ; bank 3 there
+       LI   R10,>3A00                                ; and at >A000
+       LWPI PAD_XB_WORKSPACE                         ; our own registers again
+       B    *R11                                     ; return
+       .else
+PROGREAD_LEAVE_VARIABLES EQU PROGREAD_SELECT_BANK_3 ; Myarc: one instruction selects bank 3
+       .endif
 *
 * --- PROGREAD_FIND_ELSE
 * For IF: starts at PAD_PROGRAM_PTR and looks for the ELSE that belongs to it. An IF
@@ -139,15 +210,14 @@ PROGREAD_FIND_VARIABLE_LOOP
 * Out: R8 = PAD_CHAT = token ELSE, ! or 0 (end of the line), and PAD_PROGRAM_PTR
 * behind it. R0, R1, R3 and R12 change. Called from 1 place, in bank 3.
 PROGREAD_FIND_ELSE
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
-       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = next program byte
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_point_two_pages 0,@PAD_PROGRAM_PTR,R0 ; R0 = address in the program, in memory bank 0
        LI   R3,1                                     ; R3 = number of ELSE to find
        CLR  R8                                       ; the low byte must stay 0 for the comparisons
 PROGREAD_FIND_ELSE_NEXT
        MOVB *R0+,R8                                  ; R8 = next program byte
        JGT  PROGREAD_FIND_ELSE_NEXT                  ; a letter of a name
-       JEQ  PROGREAD_STORE_TOKEN                     ; 0 is the end of the line
+       JEQ  PROGREAD_FIND_ELSE_DONE                  ; 0 is the end of the line
        CI   R8,>8400                                 ; token IF?
        JEQ  PROGREAD_FIND_ELSE_IF                    ; if so, count it
        JH   PROGREAD_FIND_ELSE_TEXT                  ; a higher token
@@ -155,7 +225,7 @@ PROGREAD_FIND_ELSE_NEXT
        JEQ  PROGREAD_FIND_ELSE_ELSE                  ; if so, is it the right one?
        CI   R8,>8300                                 ; token ! (a comment)?
        JNE  PROGREAD_FIND_ELSE_NEXT                  ; if not, go on
-       JMP  PROGREAD_STORE_TOKEN                     ; nothing can follow a comment
+       JMP  PROGREAD_FIND_ELSE_DONE                  ; nothing can follow a comment
 PROGREAD_FIND_ELSE_TEXT
        CI   R8,>C700                                 ; token >C7 or >C8, with a text behind it?
        JL   PROGREAD_FIND_ELSE_NEXT                  ; a lower token has nothing behind it
@@ -175,7 +245,16 @@ PROGREAD_FIND_ELSE_IF
 PROGREAD_FIND_ELSE_ELSE
        DEC  R3                                       ; one ELSE less
        JNE  PROGREAD_FIND_ELSE_NEXT                  ; if it belongs to another IF, go on
-       JMP  PROGREAD_STORE_TOKEN                     ; this is the right one
+       JMP  PROGREAD_FIND_ELSE_DONE                  ; this is the right one
+       .ifdef SAMS
+PROGREAD_FIND_ELSE_READ
+       MOVB *R0+,R8                                  ; R8 = next token
+PROGREAD_FIND_ELSE_DONE
+       B    @PROGREAD_STORE_TOKEN                    ; store the token and return; too far for a jump
+       .else
+PROGREAD_FIND_ELSE_READ  EQU  PROGREAD_READ_TOKEN  ; Myarc: near enough for a jump
+PROGREAD_FIND_ELSE_DONE  EQU  PROGREAD_STORE_TOKEN
+       .endif
 *
 * --- PROGREAD_WHOLE_NUMBER
 * Reads the digits of a whole number and the token behind it.
@@ -184,9 +263,8 @@ PROGREAD_FIND_ELSE_ELSE
 *      not negative and PAD_PROGRAM_PTR is as before. R0, R6, R8 and R12 change.
 * Called from 2 places
 PROGREAD_WHOLE_NUMBER
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0, the program
-       MOV  @PAD_PROGRAM_PTR,R0                      ; R0 = first digit
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_point_two_pages 0,@PAD_PROGRAM_PTR,R0 ; R0 = address in the program, in memory bank 0
        CLR  R5                                       ; the value so far is 0
 PROGREAD_WHOLE_NUMBER_DIGIT
        MOVB *R0+,R6                                  ; get a character
@@ -200,6 +278,6 @@ PROGREAD_WHOLE_NUMBER_DIGIT
        A    R6,R5                                    ; together: value times 10, plus the digit
        DEC  R2                                       ; one digit less; no carry after the last one
        JOC  PROGREAD_WHOLE_NUMBER_DIGIT              ; if there are more, do the next one
-       JMP  PROGREAD_READ_TOKEN                      ; read the token behind the number
+       JMP  PROGREAD_FIND_ELSE_READ                  ; read the token behind the number
 PROGREAD_WHOLE_NUMBER_STOP
        B    @PROGREAD_SELECT_BANK_3                  ; back to bank 3, and return

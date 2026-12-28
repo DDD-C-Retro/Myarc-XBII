@@ -1,0 +1,37 @@
+* ======================================================================
+* Module VECTORS - Addresses of routines to call with BLWP
+*
+* Workspace and routine for each. Used by DEVICE, by OBJLOAD, and by assembly
+* programs through the table that LOWMEM puts into low memory.
+*
+* Routines:
+*   VECTORS_CARD_ROM_MARK
+*   VECTORS_GROM_MARK
+*   VECTORS_DSRLNK
+*   VECTORS_LOADER
+*   VECTORS_OPEN_FILE
+*   VECTORS_STATUS
+*   VECTORS_VSBR
+*
+* The number after each ; is the address in the original 2.12 program.
+* Lines without a number were added after 2.12.
+* ======================================================================
+VECTORS_CARD_ROM_MARK
+       DATA >AA2E                                    ;6F6E constant, bytes 170 and 46
+VECTORS_GROM_MARK
+       DATA >0FF0                                    ;6F70 constant, bytes 15 and 240
+VECTORS_DSRLNK
+       DATA >203E                                    ;6F72 constant, bytes 32 and 62
+       DATA DEVICE_DSRLNK                            ;6F74 address of DEVICE_DSRLNK
+VECTORS_LOADER
+       DATA ASMRUN_DATA_74FA                         ;6F76 address of ASMRUN_DATA_74FA
+       DATA OBJLOAD_LOADER                           ;6F78 address of OBJLOAD_LOADER
+VECTORS_OPEN_FILE
+       DATA >203E                                    ;6F7A constant, bytes 32 and 62
+       DATA DEVICE_CALL_FOR_OPEN_FILE_72D6           ;6F7C address of DEVICE_CALL_FOR_OPEN_FILE_72D6
+VECTORS_STATUS
+       DATA >203E                                    ;6F7E constant, bytes 32 and 62
+       DATA DEVICE_CALL_FOR_OPEN_FILE_72D0           ;6F80 address of DEVICE_CALL_FOR_OPEN_FILE_72D0
+VECTORS_VSBR
+       DATA >2038                                    ;6F82 constant, bytes 32 and 56
+       DATA ASMRUN_VSBR                              ;6F84 address of ASMRUN_VSBR

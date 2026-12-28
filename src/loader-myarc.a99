@@ -15,14 +15,14 @@
        DATA >7C00,>0200,>7C00                        ; ---- file header words
        BL   @LOADER_SHOW_LOADING_TEXT                ;7C00 call LOADER_SHOW_LOADING_TEXT
        LI   R0,>0F09                                 ;7C04 R0 = >0F09
-       BLWP @CARD_VSBR                               ;7C08 call CARD_VSBR with its own workspace
+       BLWP @MEMCARD_VSBR                            ;7C08 call MEMCARD_VSBR with its own workspace
        MOV  R1,R2                                    ;7C0C copy R1 to R2
        AI   R1,>FF00                                 ;7C0E add >FF00 (-256) to R1
-       BLWP @CARD_VSBW                               ;7C12 call CARD_VSBW with its own workspace
+       BLWP @MEMCARD_VSBW                            ;7C12 call MEMCARD_VSBW with its own workspace
        SRL  R2,8                                     ;7C16 shift R2 right by 8 bits
        INC  R0                                       ;7C18 add 1 to R0
        LI   R1,LOADER_DATA_7D3A                      ;7C1A R1 = address of LOADER_DATA_7D3A
-       BLWP @CARD_VMBR                               ;7C1E call CARD_VMBR with its own workspace
+       BLWP @MEMCARD_VMBR                            ;7C1E call MEMCARD_VMBR with its own workspace
        SETO R5                                       ;7C22 R5 = >FFFF (all bits on)
 LOADER_LOOP
        INC  R5                                       ;7C24 add 1 to R5
@@ -33,7 +33,7 @@ LOADER_LOOP
        A    R5,R0                                    ;7C32 add R5 to R0
        LI   R1,LOADER_TEXT_IC_II_XBII+9              ;7C34 R1 = address of LOADER_TEXT_IC_II_XBII+9
        LI   R2,>0004                                 ;7C38 R2 = >0004 (4)
-       BLWP @CARD_VMBW                               ;7C3C call CARD_VMBW with its own workspace
+       BLWP @MEMCARD_VMBW                            ;7C3C call MEMCARD_VMBW with its own workspace
        MOV  R0,R5                                    ;7C40 copy R0 to R5
        C    *R5+,*R5+                                ;7C42 compare the value at R5 (then step R5) with the value at R5 (then step R5)
        LI   R4,>3100                                 ;7C44 R4 = >3100
@@ -41,12 +41,12 @@ LOADER_LOOP
 LOADER_LOOP2
        MOV  R4,R1                                    ;7C4C copy R4 to R1
        MOV  R5,R0                                    ;7C4E copy R5 to R0
-       BLWP @CARD_VSBW                               ;7C50 call CARD_VSBW with its own workspace
+       BLWP @MEMCARD_VSBW                            ;7C50 call MEMCARD_VSBW with its own workspace
        MOV  @LOADER_DATA_7CD2,@PAD_FAC12             ;7C54 copy LOADER_DATA_7CD2 to PAD_FAC12 [>0F09]
-       BLWP @CARD_DSRLNK                             ;7C5A call CARD_DSRLNK with its own workspace
+       BLWP @MEMCARD_DSRLNK                          ;7C5A call MEMCARD_DSRLNK with its own workspace
        DATA >0008                                    ;7C5E inline: argument for the call above
        JEQ  LOADER_SET_VDP_WRITE                     ;7C60 if equal (or zero), go to LOADER_SET_VDP_WRITE
-       MOV  @CARD_CRU_BASE,R12                       ;7C62 copy CARD_CRU_BASE to R12
+       .memcard_begin                                ;7C62 copy MEMCARD_CRU_BASE to R12
        LI   R0,>0F32                                 ;7C66 R0 = >0F32
        CLR  R1                                       ;7C6A R1 = 0
        CLR  R2                                       ;7C6C R2 = 0
@@ -54,23 +54,23 @@ LOADER_LOOP2
        MOVB *R6+,R2                                  ;7C70 copy the byte at R6 (then step R6) to R2
        MOVB *R6+,R3                                  ;7C72 copy the byte at R6 (then step R6) to R3
        SRL  R3,8                                     ;7C74 shift R3 right by 8 bits
-       LDCR @CARD_BANK_BITS(R3),4                    ;7C76 select memory bank given by R3
-       BLWP @CARD_VMBR                               ;7C7A call CARD_VMBR with its own workspace
-       LDCR @CARD_BANK_BITS,4                        ;7C7E select memory bank 0
+       .memcard_map_all_of R3                        ;7C76 select memory bank given by R3
+       BLWP @MEMCARD_VMBR                            ;7C7A call MEMCARD_VMBR with its own workspace
+       .memcard_map_all 0                            ;7C7E select memory bank 0
        AI   R4,>0100                                 ;7C82 add >0100 (256) to R4
        CI   R4,>3800                                 ;7C86 compare R4 with >3800
        JNE  LOADER_LOOP2                             ;7C8A if not equal (or not zero), go to LOADER_LOOP2
-       LDCR @>7FFF,4                                 ;7C8C select memory bank 3
+       .memcard_map_all 3                            ;7C8C select memory bank 3
        B    @STARTUP_ENTRY                           ;7C90 go to STARTUP_ENTRY
 LOADER_SET_VDP_WRITE
        LI   R0,>0100                                 ;7C94 R0 = >0100 (256)
        LI   R1,LOADER_TEXT_CAN                       ;7C98 R1 = address of LOADER_TEXT_CAN
        LI   R2,>001B                                 ;7C9C R2 = >001B (27)
-       BLWP @CARD_VMBW                               ;7CA0 call CARD_VMBW with its own workspace
+       BLWP @MEMCARD_VMBW                            ;7CA0 call MEMCARD_VMBW with its own workspace
        MOVB R4,@CONSOLE_VDP_WRITE                    ;7CA4 write R4 to video memory
        LI   R0,>0F01                                 ;7CA8 R0 = >0F01
        CLR  R1                                       ;7CAC R1 = 0
-       BLWP @CARD_VSBW                               ;7CAE call CARD_VSBW with its own workspace
+       BLWP @MEMCARD_VSBW                            ;7CAE call MEMCARD_VSBW with its own workspace
 LOADER_LOOP3
        LWPI PAD_GPL_WORKSPACE                        ;7CB2 use workspace PAD_GPL_WORKSPACE
        LIMI >0003                                    ;7CB6 allow interrupts
@@ -108,7 +108,7 @@ LOADER_SHOW_LOADING_TEXT
        LI   R0,>0100                                 ;7D28 R0 = >0100 (256)
        LI   R1,LOADER_TEXT_ACCESS_FILE_XBII_LOADING+17 ;7D2C R1 = address of LOADER_TEXT_ACCESS_FILE_XBII_LOADING+17
        LI   R2,>001F                                 ;7D30 R2 = >001F (31)
-       BLWP @CARD_VMBW                               ;7D34 call CARD_VMBW with its own workspace
+       BLWP @MEMCARD_VMBW                            ;7D34 call MEMCARD_VMBW with its own workspace
        B    *R11                                     ;7D38 return to the caller
 LOADER_DATA_7D3A
        DATA >F0F0                                    ;7D3A constant, bytes 240 and 240

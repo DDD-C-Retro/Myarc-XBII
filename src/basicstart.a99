@@ -1,0 +1,115 @@
+* ======================================================================
+* Module BASICSTART - Start the SAMS version from TI BASIC
+*
+* The file XBSAMS: a TI BASIC program with the loader behind it. It is assembled on
+* its own, after the rest, because it takes in the file XBSAMSEA. It works with any
+* cartridge that has RAM at >6000, without the Editor/Assembler:
+*        OLD DSK1.XBSAMS
+*        RUN
+*
+* How it leaves TI BASIC:
+* Lines 10 to 40 put some bytes on the screen. Line 50 calls a subprogram with a name
+* of 182 bytes. The console takes a length above 127 for a negative number, so its
+* check lets it pass, and copies the name to >834A and up, over its own registers at
+* >83E0. From there on it reads bytes from the screen instead of the name, and those
+* send it to >8364, into the name. The code there copies the loader from video memory
+* to cartridge RAM and starts it.
+*
+* This way was found by the brothers Riccardo and Corrado Tesio, and improved by
+* senior_falcon and Eric Lafortune. The code here was written new.
+*
+* Routines:
+*   BASICSTART_PROGRAM
+*   BASICSTART_CODE
+*   BASICSTART_LOADER
+* ======================================================================
+       COPY "memcard-sams.a99"                       ; for the address where the loader starts
+BASICSTART_TOP             EQU  >37D8                ; end of the program in video memory; OLD moves it if it must
+BASICSTART_LOADER_ADDRESS  EQU  >7BFA                ; the file XBSAMSEA belongs here, with its header words
+BASICSTART_LOADER_LENGTH   EQU  >0400                ; its length
+BASICSTART_NAME_ADDRESS    EQU  >834A                ; TI BASIC copies the name to this address
+BASICSTART_CODE_ADDRESS    EQU  >8364                ; and goes to this one
+BASICSTART_LINES_LENGTH    EQU  322                  ; length of the table and the five lines
+       AORG BASICSTART_TOP-BASICSTART_LOADER_LENGTH-BASICSTART_LINES_LENGTH-8 ; the program ends at the top
+*
+* --- BASICSTART_PROGRAM
+* Header of a TI BASIC program file, then the line table, last line first
+BASICSTART_PROGRAM
+       DATA BASICSTART_TABLE_END^BASICSTART_TABLE    ; check word: the next two words together
+       DATA BASICSTART_TABLE_END                     ; end of the line table
+       DATA BASICSTART_TABLE                         ; start of the line table
+       DATA BASICSTART_TOP-1                         ; last byte
+BASICSTART_TABLE
+       DATA 50,BASICSTART_LINE_50                    ; line number, address
+       DATA 40,BASICSTART_LINE_40                    ; line number, address
+       DATA 30,BASICSTART_LINE_30                    ; line number, address
+       DATA 20,BASICSTART_LINE_20                    ; line number, address
+       DATA 10,BASICSTART_LINE_10                    ; line number, address
+BASICSTART_TABLE_END EQU $-1                         ; last byte of the table
+* Tokens: >9D CALL, >C8 text with its length, >B7 (, >B3 comma, >B6 ), 0 end of the line
+* 10 CALL HCHAR(1,1,159,255)     screen >00 to >FE = >FF
+       BYTE 27                                       ; length of the line
+BASICSTART_LINE_10
+       BYTE >9D,>C8,5                                ; CALL
+       TEXT 'HCHAR'                                  ; name
+       BYTE >B7,>C8,1,>31,>B3,>C8,1,>31,>B3,>C8,3,>31,>35,>39,>B3,>C8,3,>32,>35,>35,>B6,0 ; (1,1,159,255)
+* 20 CALL HCHAR(8,32,35,135)     screen >FF to >185 = >83
+       BYTE 27                                       ; length of the line
+BASICSTART_LINE_20
+       BYTE >9D,>C8,5                                ; CALL
+       TEXT 'HCHAR'                                  ; name
+       BYTE >B7,>C8,1,>38,>B3,>C8,2,>33,>32,>B3,>C8,2,>33,>35,>B3,>C8,3,>31,>33,>35,>B6,0 ; (8,32,35,135)
+* 30 CALL HCHAR(9,1,140)         screen >100 = >EC
+       BYTE 24                                       ; length of the line
+BASICSTART_LINE_30
+       BYTE >9D,>C8,5                                ; CALL
+       TEXT 'HCHAR'                                  ; name
+       BYTE >B7,>C8,1,>39,>B3,>C8,1,>31,>B3,>C8,3,>31,>34,>30,>B6,0 ; (9,1,140)
+* 40 CALL HCHAR(13,5,140)        screen >184 = >EC
+       BYTE 25                                       ; length of the line
+BASICSTART_LINE_40
+       BYTE >9D,>C8,5                                ; CALL
+       TEXT 'HCHAR'                                  ; name
+       BYTE >B7,>C8,2,>31,>33,>B3,>C8,1,>35,>B3,>C8,3,>31,>34,>30,>B6,0 ; (13,5,140)
+* 50 CALL with the long name
+       BYTE 0                                        ; so that the name starts at an even address
+       BYTE BASICSTART_LINE_END-BASICSTART_LINE_50   ; length of the line
+BASICSTART_LINE_50
+       BYTE >9D,>C8,182                              ; CALL and the length of the name
+BASICSTART_NAME
+       BSS  BASICSTART_CODE_ADDRESS-BASICSTART_NAME_ADDRESS ; up to the address where the console goes
+*
+* --- BASICSTART_CODE
+* Runs at >8364 in workspace >83E0. R15 = >8C02, the video address port. No byte of
+* it may be >2E, a period: the console would end the name there.
+BASICSTART_CODE
+       LIMI 0                                        ; no interrupts
+       MOV  @>8330,R0                                ; R0 = where TI BASIC has the line table
+       AI   R0,BASICSTART_LOADER-BASICSTART_TABLE    ; R0 = the loader behind the program
+       MOVB @>83E1,*R15                              ; video address, low byte of R0
+       MOVB R0,*R15                                  ; and high byte
+       LI   R1,BASICSTART_LOADER_ADDRESS             ; R1 = cartridge RAM
+       LI   R2,BASICSTART_LOADER_LENGTH              ; R2 = bytes to copy
+BASICSTART_CODE_COPY
+       MOVB @>8800,*R1+                              ; copy one byte
+       DEC  R2                                       ; one less
+       JNE  BASICSTART_CODE_COPY                     ; are there more?
+* The name went over some addresses that the console and the disk card need. What was
+* 0 before is 0 again: the rest of the name.
+       AI   R0,BASICSTART_LOADER_LENGTH-1            ; R0 = end of the program
+       MOV  R0,@>8370                                ; that is just below the memory of the disk card
+       LI   R1,>E000                                 ; what is in video register 1
+       MOV  R1,@>83D4                                ; the keyboard scan writes it there
+       LI   R13,>9800                                ; the console wants the address of the GROMs here
+       LI   R14,>0100                                ; and its flags here
+       B    @MEMCARD_BASIC_ENTRY                     ; start the loader
+       BSS  BASICSTART_NAME+182-$                    ; the rest of the name
+       BYTE 0                                        ; end of the line
+BASICSTART_LINE_END
+       EVEN                                          ; the loader starts at an even address
+*
+* --- BASICSTART_LOADER
+BASICSTART_LOADER
+       BCOPY "XBSAMSEA"                              ; the loader, made by main.a99
+       BSS  BASICSTART_TOP-$                         ; nothing: an error here means that BASICSTART_LINES_LENGTH is wrong
+       END                                           ; end of program

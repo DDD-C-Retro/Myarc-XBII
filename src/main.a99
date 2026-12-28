@@ -2,6 +2,7 @@
 * MAIN - build file for Myarc Extended BASIC II v2.12
 *
 * Assemble with xas99 (xdt99):  xas99.py -R -b -M --quiet-opts main.a99
+* For the SAMS card, add:       -D SAMS
 * Module order sets the memory layout, so keep the order below.
 * Each SAVE makes one output file per bank. The ranges run past the real
 * segment ends so that code that is too long fails the size check in build.bat.
@@ -13,10 +14,20 @@
        SAVE >C000,>E000        ; file XBII5
        SAVE >E000,             ; file XBII6
        COPY "console.a99"         ; console addresses
-       COPY "card.a99"            ; memory card addresses
+* The hardware layer: "xas99.py -D SAMS" builds for the SAMS card, otherwise it is the Myarc card.
+       .ifdef SAMS
+       COPY "memcard-sams.a99"    ; SAMS card: addresses and macros
+       .else
+       COPY "memcard-myarc.a99"   ; Myarc card: addresses and macros
+       .endif
        COPY "pad.a99"             ; scratchpad variables
 * --- Segment bank1
+       .ifdef SAMS
+       BANK 1,>22F8            ; memory bank 1, with the mark of the file in front
+       .memcard_file_mark
+       .else
        BANK 1,>2300            ; memory bank 1
+       .endif
        COPY "namefind.a99"        ; Find a name in the variable or subprogram list
        COPY "prescan.a99"         ; Scan the program before it runs
        COPY "keyword.a99"         ; BASIC keyword tables
@@ -114,9 +125,22 @@
        COPY "meminit.a99"         ; Clear variables, stack and file table
        COPY "fetchval.a99"        ; Copy a variable value to FAC
        COPY "vdp.a99"             ; Video memory access and scrolling
+       .ifdef SAMS
+       COPY "pageswitch.a99"      ; Show whole banks on the SAMS card
+       .else
        COPY "file.a99"            ; File operations
+       .endif
+       COPY "filecall.a99"        ; Call a file operation
+       .ifdef SAMS
+       .else
+       COPY "fileclose.a99"       ; Close all files
+       .endif
        COPY "lowmem.a99"          ; Set up low memory for assembly programs
+       .ifdef SAMS
+       .else
        COPY "fileop.a99"          ; File operations of the device routines
+       .endif
+       COPY "vectors.a99"         ; Addresses of routines to call with BLWP
        COPY "objload.a99"         ; Load assembly object files
        COPY "device.a99"          ; Call the ROM of a card
        COPY "asmrun.a99"          ; Run assembly routines
@@ -125,8 +149,21 @@
        COPY "asmlink.a99"         ; Pass values between BASIC and assembly routines
        COPY "inttext.a99"         ; Whole numbers to and from text
        COPY "cartvars.a99"        ; Run-time variables in cartridge RAM
+       .ifdef SAMS
+* --- SAMS only: page of the file routines
+       BANK 5,>E000            ; page >10 of the SAMS card (bank 5 only keeps its output file separate)
+       COPY "file.a99"            ; File operations
+       COPY "fileclose.a99"       ; Close all files
+       COPY "fileop.a99"          ; File operations of the device routines
+       BSS  >E3FE-$            ; free space: the file has a fixed length
+       DATA 0                  ; its last word
+       .endif
 * --- Segment loader
        BANK 4,>7BFA            ; loader (bank 4 only keeps its output file separate)
-       COPY "loader.a99"          ; Load XB II from disk
+       .ifdef SAMS
+       COPY "loader-sams.a99"     ; Load XB II from disk, SAMS version
+       .else
+       COPY "loader-myarc.a99"    ; Load XB II from disk, Myarc version
+       .endif
        COPY "tokens.a99"          ; Names for the tokens of keywords and signs
        END                     ; end of program

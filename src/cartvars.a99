@@ -214,8 +214,13 @@ CARTVARS_UNUSED_7A24
        TEXT '          '                             ;7A24 not used
 CARTVARS_ACCEPT_OPTIONS
        TEXT '  '                                     ;7A2E options of ACCEPT and DISPLAY, one bit each
-CARTVARS_UNUSED_7A30
-       TEXT '    '                                   ;7A30 not used
+* A collision that CALL COINC(ALL,...) wiped from the video chip. SPRITE sets it to >4000
+* and MOTION_INTERRUPT doubles it on every screen, so after two screens it is 0 again.
+CARTVARS_COLLISION_SEEN
+       DATA 0                                        ;7A30 not 0: a collision was seen in this screen or the one before
+* Video address of the sprite table of the graphics mode, for MOTION_INTERRUPT.
+MOTION_VDP_ADDRESS
+       DATA >0300                                    ;7A32 video address of the first sprite
 CARTVARS_ACCEPT_SIZE
        TEXT '  '                                     ;7A34 number after SIZE
 CARTVARS_PRINT_PENDING

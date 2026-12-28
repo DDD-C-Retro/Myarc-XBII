@@ -7,6 +7,9 @@
 *        DATA NAMEFIND_VARIABLE          the routine to call
 * The routine returns to its caller through BANKRETURN, which also restores
 * the bank. R12 and R13 are changed; every other register is passed through.
+* BANKCALL_TO_CARD_ROM is for the functions in CARDROM. BANKCALL_SELECT_LOW_PAGES
+* is enough for a routine that needs only the memory at >2000->3FFF of the bank.
+* The Myarc card always selects the whole bank.
 * Routines in cartridge RAM that never change bank need none of this: use a
 * plain BL. To read, write or copy in another bank use BANKCOPY.
 *
@@ -17,8 +20,10 @@
 * Routines:
 *   BANKCALL_TO_BANK_0
 *   BANKCALL_TO_BANK_2
+*   BANKCALL_TO_CARD_ROM
 *   BANKCALL_SAME_BANK
 *   BANKCALL_TO_BANK_1
+*   BANKCALL_SELECT_LOW_PAGES
 *   BANKCALL_SELECT_BANK
 *   BANKCALL_SWITCH
 *   BANKCALL_SUBPROGRAM
@@ -32,8 +37,8 @@ BANKCALL_TO_BANK_0
        MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
        MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
        CLR  @SYSDATA_CURRENT_BANK                    ; bank 0 is now the current bank
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS,4                        ; select memory bank 0
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_all 0                            ; select memory bank 0
        JMP  BANKCALL_ENTER                           ; save the return address and call
 *
 * --- BANKCALL_TO_BANK_2
@@ -41,23 +46,30 @@ BANKCALL_TO_BANK_2
        MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
        MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
        MOV  @SYSDATA_CONST_0002,@SYSDATA_CURRENT_BANK ; bank 2 is now the current bank
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+2,4                      ; select memory bank 2
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_code 2                           ; select memory bank 2
        JMP  BANKCALL_ENTER                           ; save the return address and call
 *
 * --- BANKCALL_SAME_BANK
 * For cartridge routines that take their return address from the return stack.
+       .ifdef SAMS
+BANKCALL_TO_CARD_ROM
+       .endif
 BANKCALL_SAME_BANK
        MOV  *R11+,R13                                ; R13 = routine to call
        JMP  BANKCALL_ENTER                           ; save the return address and call
 *
 * --- BANKCALL_TO_BANK_1
+       .ifdef SAMS
+       .else
+BANKCALL_TO_CARD_ROM
+       .endif
 BANKCALL_TO_BANK_1
        MOV  *R11+,R13                                ; R13 = routine to call; read it before the caller is switched out
        MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the bank to return to
        MOV  @SYSDATA_CONST_0001,@SYSDATA_CURRENT_BANK ; bank 1 is now the current bank
-       MOV  @CARD_CRU_BASE,R12                       ; R12 = CRU address of the memory card
-       LDCR @CARD_BANK_BITS+1,4                      ; select memory bank 1
+       .memcard_begin                                ; R12 = CRU address of the memory card
+       .memcard_map_all 1                            ; select memory bank 1
 BANKCALL_ENTER
        DECT R10                                      ; make room on the return stack
        MOV  R11,*R10                                 ; save the return address
@@ -68,20 +80,37 @@ BANKCALL_RETURN
 *
 * --- BANKCALL_SELECT_BANK
 * Called from 18 places
+       .ifdef SAMS
+BANKCALL_SELECT_LOW_PAGES
+       MOV  *R11+,R13                                ; R13 = word behind the call
+       ANDI R13,>00FF                                ; keep the low byte
+       DEC  R13                                      ; R13 = bank number
+       C    R13,@SYSDATA_CURRENT_BANK                ; is it selected already?
+       JNE  BANKCALL_SWITCH                          ; if not, select it
+       B    *R11                                     ; return to the caller
+       .else
+BANKCALL_SELECT_LOW_PAGES
+       .endif
 BANKCALL_SELECT_BANK
        MOV  *R11+,R13                                ;622E copy the value at R11 (then step R11) to R13
        ANDI R13,>00FF                                ;6230 keep only bits >00FF of R13
        DEC  R13                                      ;6234 subtract 1 from R13
        C    R13,@SYSDATA_CURRENT_BANK                ;6236 compare R13 with SYSDATA_CURRENT_BANK
        JEQ  BANKCALL_SWITCH_RETURN                   ;623A if equal (or zero), go to BANKCALL_SWITCH_RETURN
+       .ifdef SAMS
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ; remember the old bank
+       MOV  R13,@SYSDATA_CURRENT_BANK                ; this is the current bank now
+       .memcard_map_all_of R13                       ; select it
+       B    *R11                                     ; return to the caller
+       .endif
 *
 * --- BANKCALL_SWITCH
 * Called from 1 place
 BANKCALL_SWITCH
        MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ;623C copy SYSDATA_CURRENT_BANK to SYSDATA_PREVIOUS_BANK
        MOV  R13,@SYSDATA_CURRENT_BANK                ;6242 copy R13 to SYSDATA_CURRENT_BANK
-       MOV  @CARD_CRU_BASE,R12                       ;6246 copy CARD_CRU_BASE to R12
-       LDCR @CARD_BANK_BITS(R13),4                   ;624A select memory bank given by R13
+       .memcard_begin                                ;6246 copy MEMCARD_CRU_BASE to R12
+       .memcard_map_code_of R13                      ;624A select memory bank given by R13
 BANKCALL_SWITCH_RETURN
        B    *R11                                     ;624E return to the caller
 *

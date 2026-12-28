@@ -23,6 +23,17 @@ Status: first pass. "Confirmed" = read directly from code. "Inferred" = likely, 
 
 Bank 0 holds the BASIC program text (the token fetch at >626A always selects it). A bank is 32K: >2000->3FFF plus >A000->FFFF.
 
+## SAMS version
+Page number = 16 * bank + first digit of the address; the banks have the same contents as above.
+| File | Address | Page |
+|---|---|---|
+| XBSAMS, XBSAMSEA | >7BFA->7FFF | cart: loader |
+| XBSAM1 | >2300->3FFF | >12, >13; the first 8 bytes of the file are a mark and are not loaded |
+| XBSAM2 | >2000->3FFF | >22, >23 |
+| XBSAM3 to XBSAM6 | >2000->3FFF, >A000->FFFF | >32, >33, >3A->3F |
+| XBSAM7 | >6000->7BFF | cart |
+| XBSAM8 | >E000->E3FF | >10: file routines |
+
 ## Fixed locations
 | Address | Meaning |
 |---------|---------|

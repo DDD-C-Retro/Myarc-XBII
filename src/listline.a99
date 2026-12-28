@@ -23,6 +23,7 @@ LISTLINE_EXPAND_LINE
        LI   R4,CARTVARS_ARGUMENTS+1                  ;3972 R4 = address of CARTVARS_ARGUMENTS+1
        MOV  @PAD_LINE_PTR,R0                         ;3976 copy PAD_LINE_PTR to R0
        BL   @BANKCOPY_READ_WORD_BANK_0               ;397A R1 = word at R0 in bank 0
+       .memcard_keep_page 1                          ; memory bank 1 again
        SLA  R1,1                                     ;3980 shift R1 left by 1 bit
        SRL  R1,1                                     ;3982 shift R1 right by 1 bit
        MOV  R1,@PAD_ARG+2                            ;3984 copy R1 to PAD_ARG+2
@@ -33,6 +34,7 @@ LISTLINE_EXPAND_LINE
        MOV  @PAD_LINE_PTR,R0                         ;3996 copy PAD_LINE_PTR to R0
        INCT R0                                       ;399A add 2 to R0
        BL   @BANKCOPY_READ_WORD_BANK_0               ;399C R1 = word at R0 in bank 0
+       .memcard_keep_page 1                          ; memory bank 1 again
        MOV  R1,@PAD_PROGRAM_PTR                      ;39A2 copy R1 to PAD_PROGRAM_PTR
        CLR  R8                                       ;39A6 R8 = 0
        BL   @TOKEN_FETCH_NEXT_FOR_BANK_1             ;39A8 call TOKEN_FETCH_NEXT_FOR_BANK_1
@@ -191,6 +193,7 @@ LISTLINE_COPY_PROGRAM_TEXT
        MOV  @PAD_PROGRAM_PTR,R0                      ;3B08 copy PAD_PROGRAM_PTR to R0
        MOV  R4,R1                                    ;3B0C copy R4 to R1
        BL   @BANKCOPY_COPY_BYTES_BANK_0              ;3B0E copy R2 bytes from R0 to R1 with bank 0 selected
+       .memcard_keep_two_pages 1                     ; memory bank 1 again
        DEC  R0                                       ;3B14 subtract 1 from R0
        MOV  R0,@PAD_PROGRAM_PTR                      ;3B16 copy R0 to PAD_PROGRAM_PTR
        MOV  R1,R4                                    ;3B1A copy R1 to R4
