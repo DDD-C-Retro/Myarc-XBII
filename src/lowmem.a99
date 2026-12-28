@@ -1,0 +1,108 @@
+* ======================================================================
+* Module LOWMEM - Set up low memory for assembly programs
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6B98
+*
+* Copies the table of routines and the names that assembly programs can use
+* to >2000 in bank 0.
+*
+* Routines:
+*   LOWMEM_LOAD_LOW_MEMORY
+*   LOWMEM_LOW_MEMORY_DATA
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- LOWMEM_LOAD_LOW_MEMORY
+* Used for: call index >1A
+* Called from 2 places
+LOWMEM_LOAD_LOW_MEMORY
+       LI   R0,LOWMEM_LOW_MEMORY_DATA                ;6B98 R0 = address of LOWMEM_LOW_MEMORY_DATA
+LOWMEM_LOAD_LOW_MEMORY_LOOP
+       MOV  *R0+,R1                                  ;6B9C copy the value at R0 (then step R0) to R1
+       JEQ  FILE_OPERATION_RETURN                    ;6B9E if equal (or zero), go to FILE_OPERATION_RETURN
+       MOV  *R0+,R2                                  ;6BA0 copy the value at R0 (then step R0) to R2
+LOWMEM_LOAD_LOW_MEMORY_LOOP2
+       MOV  *R0+,*R1+                                ;6BA2 copy the value at R0 (then step R0) to the value at R1 (then step R1)
+       DEC  R2                                       ;6BA4 subtract 1 from R2
+       JNE  LOWMEM_LOAD_LOW_MEMORY_LOOP2             ;6BA6 if not equal (or not zero), go to LOWMEM_LOAD_LOW_MEMORY_LOOP2
+       JMP  LOWMEM_LOAD_LOW_MEMORY_LOOP              ;6BA8 go to LOWMEM_LOAD_LOW_MEMORY_LOOP
+*
+* --- LOWMEM_LOW_MEMORY_DATA
+LOWMEM_LOW_MEMORY_DATA
+       DATA >2000                                    ;6BAA constant, bytes 32 and 0
+       DATA >001C                                    ;6BAC constant 28
+       DATA ASMRUN_FIND_AND_RUN                      ;6BAE address of ASMRUN_FIND_AND_RUN
+       DATA >24F4                                    ;6BB0 constant, bytes 36 and 244
+       DATA >4000                                    ;6BB2 constant, bytes 64 and 0
+       DATA >AA55                                    ;6BB4 constant, bytes 170 and 85
+       DATA >2038                                    ;6BB6 constant, bytes 32 and 56
+       DATA ASMLINK_NUMASG                           ;6BB8 address of ASMLINK_NUMASG
+       DATA >2038                                    ;6BBA constant, bytes 32 and 56
+       DATA ASMLINK_NUMREF                           ;6BBC address of ASMLINK_NUMREF
+       DATA >2038                                    ;6BBE constant, bytes 32 and 56
+       DATA ASMLINK_STRASG                           ;6BC0 address of ASMLINK_STRASG
+       DATA >2038                                    ;6BC2 constant, bytes 32 and 56
+       DATA ASMLINK_STRREF                           ;6BC4 address of ASMLINK_STRREF
+       DATA >2038                                    ;6BC6 constant, bytes 32 and 56
+       DATA DEVICE_XMLLNK                            ;6BC8 address of DEVICE_XMLLNK
+       DATA >2038                                    ;6BCA constant, bytes 32 and 56
+       DATA DEVICE_KSCAN                             ;6BCC address of DEVICE_KSCAN
+       DATA >2038                                    ;6BCE constant, bytes 32 and 56
+       DATA ASMRUN_VSBW                              ;6BD0 address of ASMRUN_VSBW
+       DATA >2038                                    ;6BD2 constant, bytes 32 and 56
+       DATA ASMRUN_VMBW                              ;6BD4 address of ASMRUN_VMBW
+       DATA >2038                                    ;6BD6 constant, bytes 32 and 56
+       DATA ASMRUN_VSBR                              ;6BD8 address of ASMRUN_VSBR
+       DATA >2038                                    ;6BDA constant, bytes 32 and 56
+       DATA ASMRUN_VMBR                              ;6BDC address of ASMRUN_VMBR
+       DATA >2038                                    ;6BDE constant, bytes 32 and 56
+       DATA ASMRUN_VWTR                              ;6BE0 address of ASMRUN_VWTR
+       DATA >2038                                    ;6BE2 constant, bytes 32 and 56
+       DATA ASMRUN_ERR                               ;6BE4 address of ASMRUN_ERR
+       DATA >0000                                    ;6BE6 constant 0
+LOWMEM_TEXT_PAD
+       TEXT 'PAD   '                                 ;6BE8 text
+       DATA >8300                                    ;6BEE constant, bytes 131 and 0
+       TEXT 'GPLWS '                                 ;6BF0 text
+       DATA >83E0                                    ;6BF6 constant, bytes 131 and 224
+       TEXT 'SOUND '                                 ;6BF8 text
+       DATA >8400                                    ;6BFE constant, bytes 132 and 0
+       TEXT 'VDPRD '                                 ;6C00 text
+       DATA >8800                                    ;6C06 constant, bytes 136 and 0
+       TEXT 'VDPSTA'                                 ;6C08 text
+       DATA >8802                                    ;6C0E constant, bytes 136 and 2
+       TEXT 'VDPWD '                                 ;6C10 text
+       DATA >8C00                                    ;6C16 constant, bytes 140 and 0
+       TEXT 'VDPWA '                                 ;6C18 text
+       DATA >8C02                                    ;6C1E constant, bytes 140 and 2
+       TEXT 'SPCHRD'                                 ;6C20 text
+       DATA >9000                                    ;6C26 constant, bytes 144 and 0
+       TEXT 'SPCHWT'                                 ;6C28 text
+       DATA >9400                                    ;6C2E constant, bytes 148 and 0
+       TEXT 'GRMRD '                                 ;6C30 text
+       DATA >9800                                    ;6C36 constant, bytes 152 and 0
+       TEXT 'GRMRA '                                 ;6C38 text
+       DATA >9802                                    ;6C3E constant, bytes 152 and 2
+       TEXT 'GRMWD '                                 ;6C40 text
+       DATA >9C00                                    ;6C46 constant, bytes 156 and 0
+       TEXT 'GRMWA '                                 ;6C48 text
+       DATA >9C02                                    ;6C4E constant, bytes 156 and 2
+       TEXT 'SCAN  '                                 ;6C50 text
+       DATA >000E                                    ;6C56 constant 14
+       TEXT 'XMLLNK '                                ;6C58 text
+       BYTE >18                                      ;6C5F byte value 24
+       TEXT 'KSCAN  '                                ;6C60 text
+       BYTE >1C                                      ;6C67 byte value 28
+       TEXT 'VSBW    VMBW   $VSBR   (VMBR   ,VWTR   0' ;6C68 text
+       TEXT 'DSRLNK'                                 ;6C90 text
+       DATA FILEOP_DATA_6F72                         ;6C96 address of FILEOP_DATA_6F72
+       TEXT 'LOADER'                                 ;6C98 text
+       DATA FILEOP_DATA_6F76                         ;6C9E address of FILEOP_DATA_6F76
+       TEXT 'NUMASG '                                ;6CA0 text
+       BYTE >08                                      ;6CA7 byte value 8
+       TEXT 'NUMREF '                                ;6CA8 text
+       BYTE >0C                                      ;6CAF byte value 12
+       TEXT 'STRASG '                                ;6CB0 text
+       BYTE >10                                      ;6CB7 byte value 16
+       TEXT 'STRREF '                                ;6CB8 text
+       BYTE >14                                      ;6CBF byte value 20

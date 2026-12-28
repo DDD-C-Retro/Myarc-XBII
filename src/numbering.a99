@@ -1,0 +1,68 @@
+* ======================================================================
+* Module NUMBERING - NUM command, and turning a typed line into tokens
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >C888
+*
+* Routines:
+*   NUMBERING_NUM_COMMAND
+*   NUMBERING_TOKENIZE_INPUT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- NUMBERING_NUM_COMMAND
+* Used for: command NUM
+NUMBERING_NUM_COMMAND
+       DECT R10                                      ;C888 make room on the return stack
+       MOV  R11,*R10                                 ;C88A save the return address
+       BL   @EDITOR_PREPARE                          ;C88C call EDITOR_PREPARE
+NUMBERING_NUM_COMMAND_C890
+       BL   @COMMAND_READ_START_AND_STEP             ;C890 call COMMAND_READ_START_AND_STEP
+       SOC  @SYSDATA_CONST_8000,@PAD_FLAGS           ;C894 turn on bits of SYSDATA_CONST_8000 in PAD_FLAGS [>8000]
+NUMBERING_NUM_COMMAND_LOOP
+       MOV  @PAD_LINE_NUMBER,@PAD_FAC                ;C89A copy PAD_LINE_NUMBER to PAD_FAC
+NUMBERING_NUM_COMMAND_LOOP2
+       BL   @BANKCALL_INDEXED                        ;C8A0 call BANKCALL_INDEXED
+       DATA >1705                                    ;C8A4 inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;C8A6 copy PAD_LINE_PTR to R0
+       JEQ  NUMBERING_NUM_COMMAND_C8DA               ;C8AA if equal (or zero), go to NUMBERING_NUM_COMMAND_C8DA
+       BL   @EDITOR_SHOW_LINE                        ;C8AC call EDITOR_SHOW_LINE
+       MOV  @PAD_LINE_NUMBER,@PAD_FAC                ;C8B0 copy PAD_LINE_NUMBER to PAD_FAC
+NUMBERING_NUM_COMMAND_LOOP3
+       BL   @EDITOR_EDIT_AND_STORE                   ;C8B6 call EDITOR_EDIT_AND_STORE
+       MOV  R0,R0                                    ;C8BA test R0 against zero
+       JNE  NUMBERING_NUM_COMMAND_C8E0               ;C8BC if not equal (or not zero), go to NUMBERING_NUM_COMMAND_C8E0
+       C    @PAD_CHAT,@SYSDATA_CONST_0001            ;C8BE compare PAD_CHAT with SYSDATA_CONST_0001 [>0001]
+       JEQ  NUMBERING_NUM_COMMAND_CLEAR_IO_ERROR     ;C8C4 if equal (or zero), go to NUMBERING_NUM_COMMAND_CLEAR_IO_ERROR
+       BL   @EDITOR_NEXT_LINE_NUMBER                 ;C8C6 call EDITOR_NEXT_LINE_NUMBER
+       JMP  NUMBERING_NUM_COMMAND_LOOP2              ;C8CA go to NUMBERING_NUM_COMMAND_LOOP2
+NUMBERING_NUM_COMMAND_CLEAR_IO_ERROR
+       SZC  @SYSDATA_CONST_8000,@PAD_FLAGS           ;C8CC turn off bits of SYSDATA_CONST_8000 in PAD_FLAGS [>8000]
+       CLR  @CARTVARS_IO_ERROR                       ;C8D2 CARTVARS_IO_ERROR = 0
+       MOV  *R10+,R11                                ;C8D6 restore the return address
+       B    *R11                                     ;C8D8 return to the caller
+NUMBERING_NUM_COMMAND_C8DA
+       BL   @EDITOR_PRINT_LINE_NUMBER                ;C8DA call EDITOR_PRINT_LINE_NUMBER
+       JMP  NUMBERING_NUM_COMMAND_LOOP3              ;C8DE go to NUMBERING_NUM_COMMAND_LOOP3
+NUMBERING_NUM_COMMAND_C8E0
+       BL   @EDITOR_SHOW_LINE_ERROR                  ;C8E0 call EDITOR_SHOW_LINE_ERROR
+       JMP  NUMBERING_NUM_COMMAND_LOOP               ;C8E4 go to NUMBERING_NUM_COMMAND_LOOP
+*
+* --- NUMBERING_TOKENIZE_INPUT
+* Called from 2 places
+NUMBERING_TOKENIZE_INPUT
+       DECT R10                                      ;C8E6 make room on the return stack
+       MOV  R11,*R10                                 ;C8E8 save the return address
+       CLR  @CARTVARS_IO_ERROR                       ;C8EA CARTVARS_IO_ERROR = 0
+       CLR  @PAD_CHAT                                ;C8EE PAD_CHAT = 0
+       LI   R0,>7CF8                                 ;C8F2 R0 = address of the line buffer
+       MOV  R0,@CARTVARS_TOKEN_OUTPUT_PTR            ;C8F6 copy R0 to CARTVARS_TOKEN_OUTPUT_PTR
+       CLR  R3                                       ;C8FA R3 = 0
+       BL   @BANKCALL_INDEXED                        ;C8FC call BANKCALL_INDEXED
+       DATA >110B                                    ;C900 inline: call TOKENIZE_LINE in bank 1
+       MOV  *R10+,R11                                ;C902 restore the return address
+       MOV  @CARTVARS_IO_ERROR,R1                    ;C904 copy CARTVARS_IO_ERROR to R1
+       B    *R11                                     ;C908 return to the caller
+NUMBERING_DATA_C90A
+       DATA >6D6E                                    ;C90A constant, bytes 109 and 110
+NUMBERING_DATA_C90C
+       DATA >6F00                                    ;C90C constant, bytes 111 and 0

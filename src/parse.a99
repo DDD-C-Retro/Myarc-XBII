@@ -1,0 +1,256 @@
+* ======================================================================
+* Module PARSE - Expression evaluator and statement loop
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >D1BC
+*
+* The heart of the interpreter. PARSE_EXPRESSION evaluates an
+* expression; PARSE_NEXT_STATEMENT runs statements one after another
+* through the DISPATCH tables.
+*
+* Routines:
+*   PARSE_EXPRESSION
+*   PARSE_NEXT_STATEMENT
+*   PARSE_NEXT_ON_SAME_LINE
+*   PARSE_SKIP_LINE
+*   PARSE_SKIP_STATEMENT
+*   PARSE_SYNTAX_ERROR
+*   PARSE_END_PROGRAM
+*   PARSE_TEST_BREAK_KEY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PARSE_EXPRESSION
+* Called from 38 places
+PARSE_EXPRESSION
+       DECT R10                                      ;D1BC make room on the return stack
+       MOV  R11,*R10                                 ;D1BE save the return address
+       CI   R10,>6042                                ;D1C0 compare R10 with >6042
+       JL   PARSE_EXPRESSION_ERR_STACK_OVERFLOW      ;D1C4 if lower, unsigned, go to PARSE_EXPRESSION_ERR_STACK_OVERFLOW
+       CI   R9,SYSDATA_VAR_6002                      ;D1C6 compare R9 with the address SYSDATA_VAR_6002
+       JL   PARSE_EXPRESSION_ERR_STACK_OVERFLOW      ;D1CA if lower, unsigned, go to PARSE_EXPRESSION_ERR_STACK_OVERFLOW
+       CLR  R7                                       ;D1CC R7 = 0
+PARSE_EXPRESSION_D1CE
+       MOVB R8,R7                                    ;D1CE copy byte R8 to R7
+       JLT  PARSE_EXPRESSION_CALL_FETCH_NEXT         ;D1D0 if less, signed, go to PARSE_EXPRESSION_CALL_FETCH_NEXT
+       B    @VARIABLE_FIND_CALL_COLLECT_NAME         ;D1D2 go to VARIABLE_FIND_CALL_COLLECT_NAME
+PARSE_EXPRESSION_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;D1D6 call TOKEN_FETCH_NEXT
+       SRL  R7,7                                     ;D1DA shift R7 right by 7 bits
+       AI   R7,>FE92                                 ;D1DC add >FE92 (-366) to R7
+       CI   R7,>005C                                 ;D1E0 compare R7 with >005C (92)
+       JH   PARSE_EXPRESSION_D20A                    ;D1E4 if higher, unsigned, go to PARSE_EXPRESSION_D20A
+       MOV  @DISPATCH_FUNCTIONS(R7),R7               ;D1E6 copy entry R7 of DISPATCH_FUNCTIONS to R7
+       B    *R7                                      ;D1EA go to the address in R7
+PARSE_EXPRESSION_ERR_STACK_OVERFLOW
+       LI   R0,>0C03                                 ;D1EC error number: STACK OVERFLOW
+       BL   @ERROR_REPORT                            ;D1F0 call ERROR_REPORT
+PARSE_EXPRESSION_GET_CHAT
+       MOVB @PAD_CHAT,R8                             ;D1F4 copy byte PAD_CHAT to R8
+       MOV  *R10,R6                                  ;D1F8 copy the value at R10 to R6
+       CB   *R6,R8                                   ;D1FA compare the byte at R6 with R8
+       JHE  PARSE_EXPRESSION_D220                    ;D1FC if higher or same, unsigned, go to PARSE_EXPRESSION_D220
+       SRL  R8,8                                     ;D1FE shift R8 right by 8 bits
+       SLA  R8,1                                     ;D200 shift R8 left by 1 bit
+       AI   R8,>FE90                                 ;D202 add >FE90 (-368) to R8
+       CI   R8,>001C                                 ;D206 compare R8 with >001C (28)
+PARSE_EXPRESSION_D20A
+       JH   PARSE_EXPRESSION_GO_TO_SYNTAX_ERROR      ;D20A if higher, unsigned, go to PARSE_EXPRESSION_GO_TO_SYNTAX_ERROR
+       MOV  @DISPATCH_OPERATORS(R8),R7               ;D20C copy entry R8 of DISPATCH_OPERATORS to R7
+       CLR  R8                                       ;D210 R8 = 0
+       BL   @TOKEN_FETCH_NEXT                        ;D212 call TOKEN_FETCH_NEXT
+       B    *R7                                      ;D216 go to the address in R7
+       INC  R7                                       ;D218 add 1 to R7
+       JMP  PARSE_EXPRESSION_D222                    ;D21A go to PARSE_EXPRESSION_D222
+PARSE_EXPRESSION_GO_TO_SYNTAX_ERROR
+       B    @PARSE_SYNTAX_ERROR                      ;D21C go to PARSE_SYNTAX_ERROR
+PARSE_EXPRESSION_D220
+       JMP  PARSE_SKIP_LINE                          ;D220 go to PARSE_SKIP_LINE
+PARSE_EXPRESSION_D222
+       B    @PARSE_END_PROGRAM_D36C                  ;D222 go to PARSE_END_PROGRAM_D36C
+PARSE_EXPRESSION_D226
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;D226 call FLAGTEST_PROGRAM_RUNNING
+       JEQ  PARSE_EXPRESSION_SET_LINE_PTR            ;D22A if equal (or zero), go to PARSE_EXPRESSION_SET_LINE_PTR
+       BL   @BANKCALL_INDEXED                        ;D22C call BANKCALL_INDEXED
+       DATA >1611                                    ;D230 inline: call VDP_SCROLL_SCREEN (no bank change)
+       LI   R0,>7CF8                                 ;D232 R0 = address of the line buffer
+       MOV  R0,@PAD_PROGRAM_PTR                      ;D236 copy R0 to PAD_PROGRAM_PTR
+       CLR  @CARTVARS_IO_ERROR                       ;D23A CARTVARS_IO_ERROR = 0
+       JMP  PARSE_NEXT_STATEMENT                     ;D23E go to PARSE_NEXT_STATEMENT
+PARSE_EXPRESSION_SET_LINE_PTR
+       MOV  @CARTVARS_VAR_7A20+2,@PAD_LINE_PTR       ;D240 copy CARTVARS_VAR_7A20+2 to PAD_LINE_PTR
+       BL   @RANDOM_SET_STANDARD_SEED                ;D246 call RANDOM_SET_STANDARD_SEED
+       CLR  @CARTVARS_IO_ERROR                       ;D24A CARTVARS_IO_ERROR = 0
+PARSE_EXPRESSION_GET_FLAGS
+       MOVB @PAD_FLAGS+1,R0                          ;D24E copy byte PAD_FLAGS+1 to R0
+       SLA  R0,4                                     ;D252 shift R0 left by 4 bits
+       JLT  PARSE_NEXT_ON_SAME_LINE_CALL_SHOW_LINE   ;D254 if less, signed, go to PARSE_NEXT_ON_SAME_LINE_CALL_SHOW_LINE
+PARSE_EXPRESSION_LOOP
+       MOV  @PAD_LINE_PTR,R0                         ;D256 copy PAD_LINE_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;D25A call BANKCALL_INDEXED
+       DATA >1024                                    ;D25E inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,R2                                    ;D260 copy R1 to R2
+       INCT R0                                       ;D262 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;D264 call BANKCALL_INDEXED
+       DATA >1024                                    ;D268 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_PROGRAM_PTR                      ;D26A copy R1 to PAD_PROGRAM_PTR
+       MOV  R2,R2                                    ;D26E test R2 against zero
+       JLT  PARSE_NEXT_ON_SAME_LINE_D2DA             ;D270 if less, signed, go to PARSE_NEXT_ON_SAME_LINE_D2DA
+*
+* --- PARSE_NEXT_STATEMENT
+PARSE_NEXT_STATEMENT
+       BL   @BANKCALL_INDEXED                        ;D272 call BANKCALL_INDEXED
+       DATA >100D                                    ;D276 inline: call SOUND_POLL_INTERRUPTS in bank 0
+       CLR  @PAD_SCREEN_TIMER                        ;D278 PAD_SCREEN_TIMER = 0
+       BL   @PARSE_TEST_BREAK_KEY                    ;D27C call PARSE_TEST_BREAK_KEY
+       JNE  PARSE_NEXT_ON_SAME_LINE_D2E4             ;D280 if not equal (or not zero), go to PARSE_NEXT_ON_SAME_LINE_D2E4
+PARSE_NEXT_STATEMENT_LOOP
+       MOV  @PAD_PROGRAM_PTR,@PAD_STATEMENT_PTR      ;D282 copy PAD_PROGRAM_PTR to PAD_STATEMENT_PTR
+       DECT R10                                      ;D288 make room on the return stack
+       MOV  @TRACE_DATA_D1BA,*R10                    ;D28A push TRACE_DATA_D1BA on the return stack [>D2B4]
+       BL   @TOKEN_FETCH_NEXT                        ;D28E call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;D292 test byte R8 against zero
+       JEQ  PARSE_NEXT_ON_SAME_LINE_D2D8             ;D294 if equal (or zero), go to PARSE_NEXT_ON_SAME_LINE_D2D8
+PARSE_NEXT_STATEMENT_LOOP2
+       JLT  PARSE_NEXT_STATEMENT_D29C                ;D296 if less, signed, go to PARSE_NEXT_STATEMENT_D29C
+       B    @LET_LET_STATEMENT                       ;D298 go to LET_LET_STATEMENT
+PARSE_NEXT_STATEMENT_D29C
+       CLR  R7                                       ;D29C R7 = 0
+       MOVB R8,R7                                    ;D29E copy byte R8 to R7
+       SLA  R7,1                                     ;D2A0 shift R7 left by 1 bit
+       SRL  R7,8                                     ;D2A2 shift R7 right by 8 bits
+       CI   R7,>005E                                 ;D2A4 compare R7 with >005E (94)
+       JH   PARSE_SYNTAX_ERROR                       ;D2A8 if higher, unsigned, go to PARSE_SYNTAX_ERROR
+       MOV  @DISPATCH_STATEMENTS(R7),R7              ;D2AA copy entry R7 of DISPATCH_STATEMENTS to R7
+       BL   @TOKEN_FETCH_NEXT                        ;D2AE call TOKEN_FETCH_NEXT
+       B    *R7                                      ;D2B2 go to the address in R7
+PARSE_NEXT_STATEMENT_D2B4
+       C    R2,R14                                   ;D2B4 compare R2 with R14
+       CB   R8,@PARSE_NEXT_STATEMENT_D2B4+1          ;D2B6 compare byte R8 with PARSE_NEXT_STATEMENT_D2B4+1
+       JEQ  PARSE_NEXT_STATEMENT                     ;D2BA if equal (or zero), go to PARSE_NEXT_STATEMENT
+PARSE_NEXT_STATEMENT_LOOP3
+       MOVB @PAD_FLAGS+1,R0                          ;D2BC copy byte PAD_FLAGS+1 to R0
+       JLT  PARSE_NEXT_STATEMENT_CHECK_LINE_PTR      ;D2C0 if less, signed, go to PARSE_NEXT_STATEMENT_CHECK_LINE_PTR
+       JMP  PARSE_END_PROGRAM_D36C                   ;D2C2 go to PARSE_END_PROGRAM_D36C
+PARSE_NEXT_STATEMENT_CHECK_LINE_PTR
+       S    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;D2C4 subtract SYSDATA_CONST_0004 from PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_END        ;D2CA compare PAD_LINE_PTR with PAD_LINE_TABLE_END
+       JHE  PARSE_EXPRESSION_GET_FLAGS               ;D2D0 if higher or same, unsigned, go to PARSE_EXPRESSION_GET_FLAGS
+       JMP  PARSE_END_PROGRAM_D364                   ;D2D2 go to PARSE_END_PROGRAM_D364
+*
+* --- PARSE_NEXT_ON_SAME_LINE
+* Used for: statement ::
+PARSE_NEXT_ON_SAME_LINE
+       MOVB R8,R8                                    ;D2D4 test byte R8 against zero
+       JNE  PARSE_NEXT_STATEMENT_LOOP2               ;D2D6 if not equal (or not zero), go to PARSE_NEXT_STATEMENT_LOOP2
+PARSE_NEXT_ON_SAME_LINE_D2D8
+       JMP  PARSE_NEXT_STATEMENT_LOOP3               ;D2D8 go to PARSE_NEXT_STATEMENT_LOOP3
+PARSE_NEXT_ON_SAME_LINE_D2DA
+       BL   @FLAGTEST_BREAK_NEXT                     ;D2DA call FLAGTEST_BREAK_NEXT
+       JEQ  PARSE_NEXT_STATEMENT                     ;D2DE if equal (or zero), go to PARSE_NEXT_STATEMENT
+PARSE_NEXT_ON_SAME_LINE_LOOP
+       B    @TRACE_SHOW_LINE_D038                    ;D2E0 go to TRACE_SHOW_LINE_D038
+PARSE_NEXT_ON_SAME_LINE_D2E4
+       BL   @FLAGTEST_BREAK_NEXT                     ;D2E4 call FLAGTEST_BREAK_NEXT
+       JEQ  PARSE_NEXT_STATEMENT_LOOP                ;D2E8 if equal (or zero), go to PARSE_NEXT_STATEMENT_LOOP
+       JMP  PARSE_NEXT_ON_SAME_LINE_LOOP             ;D2EA go to PARSE_NEXT_ON_SAME_LINE_LOOP
+PARSE_NEXT_ON_SAME_LINE_CALL_SHOW_LINE
+       BL   @TRACE_SHOW_LINE                         ;D2EC call TRACE_SHOW_LINE
+       JMP  PARSE_EXPRESSION_LOOP                    ;D2F0 go to PARSE_EXPRESSION_LOOP
+PARSE_NEXT_ON_SAME_LINE_D2F2
+       MOVB R8,R8                                    ;D2F2 test byte R8 against zero
+       JEQ  PARSE_SKIP_LINE_GET_FLAGS                ;D2F4 if equal (or zero), go to PARSE_SKIP_LINE_GET_FLAGS
+       CB   R8,@TRACE_DATA_D1B8+1                    ;D2F6 compare byte R8 with TRACE_DATA_D1B8+1 [>83 !]
+       JH   PARSE_SYNTAX_ERROR                       ;D2FA if higher, unsigned, go to PARSE_SYNTAX_ERROR
+       CB   R8,@SYSCALL_DATA_E586+1                  ;D2FC compare byte R8 with SYSCALL_DATA_E586+1 [>81 ELSE]
+       JL   PARSE_SYNTAX_ERROR                       ;D300 if lower, unsigned, go to PARSE_SYNTAX_ERROR
+*
+* --- PARSE_SKIP_LINE
+* Used for: statement !, statement DATA, statement REM, statement IMAGE, statement DEFINT, statement DEFREAL
+PARSE_SKIP_LINE
+       MOV  *R10+,R7                                 ;D302 copy the value at R10 (then step R10) to R7
+       B    @>0002(R7)                               ;D304 go to the field at R7+2
+PARSE_SKIP_LINE_GET_FLAGS
+       MOV  @PAD_FLAGS,R1                            ;D308 copy PAD_FLAGS to R1
+       COC  @SYSDATA_CONST_0800,R1                   ;D30C test that all bits of SYSDATA_CONST_0800 are on in R1 [>0800]
+       JNE  PARSE_SKIP_LINE                          ;D310 if not equal (or not zero), go to PARSE_SKIP_LINE
+       B    @VARIABLE_ASSIGN_CF52                    ;D312 go to VARIABLE_ASSIGN_CF52
+*
+* --- PARSE_SKIP_STATEMENT
+* Used for: statement DEF, statement DIM, statement OPTION
+PARSE_SKIP_STATEMENT
+       MOVB R8,R8                                    ;D316 test byte R8 against zero
+       JEQ  PARSE_SKIP_LINE                          ;D318 if equal (or zero), go to PARSE_SKIP_LINE
+PARSE_SKIP_STATEMENT_LOOP
+       CB   R8,@TRACE_DATA_D1B8                      ;D31A compare byte R8 with TRACE_DATA_D1B8 [>C7]
+       JL   PARSE_SKIP_STATEMENT_D332                ;D31E if lower, unsigned, go to PARSE_SKIP_STATEMENT_D332
+       CB   R8,@LET_DATA_DDA8+1                      ;D320 compare byte R8 with LET_DATA_DDA8+1 [>C9]
+       JEQ  PARSE_SKIP_STATEMENT_STEP_PROGRAM_PTR    ;D324 if equal (or zero), go to PARSE_SKIP_STATEMENT_STEP_PROGRAM_PTR
+       JL   PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT     ;D326 if lower, unsigned, go to PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT
+PARSE_SKIP_STATEMENT_LOOP2
+       BL   @TOKEN_FETCH_NEXT                        ;D328 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;D32C test byte R8 against zero
+       JEQ  PARSE_SKIP_LINE                          ;D32E if equal (or zero), go to PARSE_SKIP_LINE
+       JMP  PARSE_SKIP_STATEMENT_LOOP                ;D330 go to PARSE_SKIP_STATEMENT_LOOP
+PARSE_SKIP_STATEMENT_D332
+       CB   R8,@TRACE_DATA_D1B8+1                    ;D332 compare byte R8 with TRACE_DATA_D1B8+1 [>83 !]
+       JH   PARSE_SKIP_STATEMENT_LOOP2               ;D336 if higher, unsigned, go to PARSE_SKIP_STATEMENT_LOOP2
+       CB   R8,@PARSE_NEXT_STATEMENT_D2B4+1          ;D338 compare byte R8 with PARSE_NEXT_STATEMENT_D2B4+1
+       JL   PARSE_SKIP_STATEMENT_LOOP2               ;D33C if lower, unsigned, go to PARSE_SKIP_STATEMENT_LOOP2
+       JMP  PARSE_SKIP_LINE                          ;D33E go to PARSE_SKIP_LINE
+PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;D340 call TOKEN_FETCH_NEXT
+       SRL  R8,8                                     ;D344 shift R8 right by 8 bits
+       A    R8,@PAD_PROGRAM_PTR                      ;D346 add R8 to PAD_PROGRAM_PTR
+       CLR  R8                                       ;D34A R8 = 0
+PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT2
+       BL   @TOKEN_FETCH_NEXT                        ;D34C call TOKEN_FETCH_NEXT
+       JMP  PARSE_SKIP_STATEMENT                     ;D350 go to PARSE_SKIP_STATEMENT
+PARSE_SKIP_STATEMENT_STEP_PROGRAM_PTR
+       INCT @PAD_PROGRAM_PTR                         ;D352 add 2 to PAD_PROGRAM_PTR
+       JMP  PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT2    ;D356 go to PARSE_SKIP_STATEMENT_CALL_FETCH_NEXT2
+*
+* --- PARSE_SYNTAX_ERROR
+PARSE_SYNTAX_ERROR
+       LI   R0,>0303                                 ;D358 error number: SYNTAX ERROR
+       BL   @ERROR_REPORT                            ;D35C call ERROR_REPORT
+*
+* --- PARSE_END_PROGRAM
+* Used for: statement END, statement STOP, statement SUB
+PARSE_END_PROGRAM
+       CLR  @CARTVARS_IO_ERROR                       ;D360 CARTVARS_IO_ERROR = 0
+PARSE_END_PROGRAM_D364
+       LI   R10,SYSDATA_RETURN_STACK_TOP             ;D364 R10 = address of SYSDATA_RETURN_STACK_TOP
+       LI   R9,SYSDATA_DATA_STACK_TOP                ;D368 R9 = address of SYSDATA_DATA_STACK_TOP
+PARSE_END_PROGRAM_D36C
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;D36C call FLAGTEST_PROGRAM_RUNNING
+       JNE  PARSE_END_PROGRAM_GO_TO_NEW_COMMAND_CALL_PRINT_LINE ;D370 if not equal (or not zero), go to PARSE_END_PROGRAM_GO_TO_NEW_COMMAND_CALL_PRINT_LINE
+       MOV  @PAD_FLAGS,R0                            ;D372 copy PAD_FLAGS to R0
+       ANDI R0,>0100                                 ;D376 keep only bits >0100 of R0
+       MOV  R0,@PAD_FLAGS                            ;D37A copy R0 to PAD_FLAGS
+       LI   R0,>000C                                 ;D37E R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;D382 call BANKCALL_INDEXED
+       DATA >1203                                    ;D386 inline: call FILE_OPERATION in bank 2
+       CLR  @CARTVARS_ON_ERROR_LINE                  ;D388 CARTVARS_ON_ERROR_LINE = 0
+       LI   R4,>0217                                 ;D38C R4 = >0217 (535)
+       BL   @BANKCALL_SUBPROGRAM                     ;D390 call BANKCALL_SUBPROGRAM
+       BL   @SCREENTEXT_PRINT_READY                  ;D394 call SCREENTEXT_PRINT_READY
+PARSE_END_PROGRAM_GO_TO_NEW_COMMAND_CALL_PRINT_LINE
+       B    @STARTUP_NEW_COMMAND_CALL_PRINT_LINE     ;D398 go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+*
+* --- PARSE_TEST_BREAK_KEY
+* Called from 2 places
+PARSE_TEST_BREAK_KEY
+       LI   R12,>0024                                ;D39C R12 = >0024 (36)
+       LDCR @SYSDATA_CONST_0001,3                    ;D3A0 send 3 bits of SYSDATA_CONST_0001 to the CRU
+       TB   -11                                      ;D3A4 test CRU bit -11
+       JEQ  PARSE_TEST_BREAK_KEY_RETURN              ;D3A6 if equal (or zero), go to PARSE_TEST_BREAK_KEY_RETURN
+       LDCR @SYSDATA_CONST_0003+1,3                  ;D3A8 send 3 bits of SYSDATA_CONST_0003+1 to the CRU
+       TB   -11                                      ;D3AC test CRU bit -11
+PARSE_TEST_BREAK_KEY_RETURN
+       B    *R11                                     ;D3AE return to the caller
+PARSE_DATA_D3B0
+       DATA >0000                                    ;D3B0 constant 0
+PARSE_DATA_D3B2
+       DATA >0000                                    ;D3B2 constant 0
+PARSE_DATA_D3B4
+       DATA >4001                                    ;D3B4 constant, bytes 64 and 1

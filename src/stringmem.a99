@@ -1,0 +1,123 @@
+* ======================================================================
+* Module STRINGMEM - String memory and clean-up
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >647A
+*
+* Reserves space for strings and packs string memory when it fills up.
+*
+* Routines:
+*   STRINGMEM_ALLOCATE
+*   STRINGMEM_COLLECT_GARBAGE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- STRINGMEM_ALLOCATE
+* Used for: call index >0A
+* Called from 3 places
+STRINGMEM_ALLOCATE
+       DECT R10                                      ;647A make room on the return stack
+       MOV  R11,*R10                                 ;647C save the return address
+       CLR  R6                                       ;647E R6 = 0
+       CLR  @PAD_STRING_PTR                          ;6480 PAD_STRING_PTR = 0
+STRINGMEM_ALLOCATE_LOOP
+       MOV  @PAD_LENGTH,R0                           ;6484 copy PAD_LENGTH to R0
+       JEQ  STRINGMEM_ALLOCATE_RETURN                ;6488 if equal (or zero), go to STRINGMEM_ALLOCATE_RETURN
+       INC  R0                                       ;648A add 1 to R0
+       ANDI R0,>FFFE                                 ;648C keep only bits >FFFE of R0
+       MOV  @PAD_STRING_NEXT,R1                      ;6490 copy PAD_STRING_NEXT to R1
+       S    R0,R1                                    ;6494 subtract R0 from R1
+       MOV  @CARTVARS_MEMORY_LOW,R2                  ;6496 copy CARTVARS_MEMORY_LOW to R2
+       AI   R2,>003A                                 ;649A add >003A (58) to R2
+       C    R1,R2                                    ;649E compare R1 with R2
+       JH   STRINGMEM_ALLOCATE_GET_STRING_NEXT       ;64A0 if higher, unsigned, go to STRINGMEM_ALLOCATE_GET_STRING_NEXT
+       MOV  R6,R6                                    ;64A2 test R6 against zero
+       JNE  STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ;64A4 if not equal (or not zero), go to STRINGMEM_ALLOCATE_CALL_SELECT_BANK
+       BL   @STRINGMEM_COLLECT_GARBAGE               ;64A6 call STRINGMEM_COLLECT_GARBAGE
+       SETO R6                                       ;64AA R6 = >FFFF (all bits on)
+       JMP  STRINGMEM_ALLOCATE_LOOP                  ;64AC go to STRINGMEM_ALLOCATE_LOOP
+STRINGMEM_ALLOCATE_GET_STRING_NEXT
+       MOV  @PAD_STRING_NEXT,R1                      ;64AE copy PAD_STRING_NEXT to R1
+       MOV  @PAD_LENGTH,R0                           ;64B2 copy PAD_LENGTH to R0
+       MOV  R0,R2                                    ;64B6 copy R0 to R2
+       MOV  R0,*R1                                   ;64B8 copy R0 to the value at R1
+       INC  R2                                       ;64BA add 1 to R2
+       ANDI R2,>FFFE                                 ;64BC keep only bits >FFFE of R2
+       S    R2,R1                                    ;64C0 subtract R2 from R1
+       AI   R1,>FFFA                                 ;64C2 add >FFFA (-6) to R1
+       MOV  R1,@PAD_STRING_NEXT                      ;64C6 copy R1 to PAD_STRING_NEXT
+       CLR  *R1+                                     ;64CA the value at R1 (then step R1) = 0
+       CLR  *R1+                                     ;64CC the value at R1 (then step R1) = 0
+       MOV  R0,*R1+                                  ;64CE copy R0 to the value at R1 (then step R1)
+       MOV  R1,@PAD_STRING_PTR                       ;64D0 copy R1 to PAD_STRING_PTR
+STRINGMEM_ALLOCATE_RETURN
+       B    @BANKRETURN_TO_BANK_3                    ;64D4 go to BANKRETURN_TO_BANK_3
+STRINGMEM_ALLOCATE_CALL_SELECT_BANK
+       LI   R0,>0B03                                 ;64D8 error number: MEMORY FULL
+       BL   @BANKCALL_SELECT_BANK                    ;64DC select the bank given next
+       DATA >1004                                    ;64E0 inline: memory bank 3
+       BL   @ERROR_REPORT                            ;64E2 call ERROR_REPORT
+*
+* --- STRINGMEM_COLLECT_GARBAGE
+* Called from 1 place
+STRINGMEM_COLLECT_GARBAGE
+       DECT R10                                      ;64E6 make room on the return stack
+       MOV  R11,*R10                                 ;64E8 save the return address
+       LWPI >8380                                    ;64EA use workspace >8380
+       MOV  @CARTVARS_MEMORY_HIGH,R7                 ;64EE copy CARTVARS_MEMORY_HIGH to R7
+STRINGMEM_COLLECT_GARBAGE_LOOP
+       MOV  R7,@CARTVARS_VAR_7A50                    ;64F2 copy R7 to CARTVARS_VAR_7A50
+STRINGMEM_COLLECT_GARBAGE_LOOP2
+       C    R7,@PAD_STRING_NEXT                      ;64F6 compare R7 with PAD_STRING_NEXT
+       JLE  STRINGMEM_COLLECT_GARBAGE_SET_STRING_NEXT ;64FA if lower or same, unsigned, go to STRINGMEM_COLLECT_GARBAGE_SET_STRING_NEXT
+       MOV  R7,R3                                    ;64FC copy R7 to R3
+       MOV  *R7,R6                                   ;64FE copy the value at R7 to R6
+       INC  R6                                       ;6500 add 1 to R6
+       ANDI R6,>FFFE                                 ;6502 keep only bits >FFFE of R6
+       S    R6,R7                                    ;6506 subtract R6 from R7
+       AI   R7,>FFFC                                 ;6508 add >FFFC (-4) to R7
+       MOV  *R7,R0                                   ;650C copy the value at R7 to R0
+       DECT R7                                       ;650E subtract 2 from R7
+       MOV  R0,R0                                    ;6510 test R0 against zero
+       JEQ  STRINGMEM_COLLECT_GARBAGE_LOOP2          ;6512 if equal (or zero), go to STRINGMEM_COLLECT_GARBAGE_LOOP2
+       C    @CARTVARS_VAR_7A50,R3                    ;6514 compare CARTVARS_VAR_7A50 with R3
+       JEQ  STRINGMEM_COLLECT_GARBAGE_LOOP           ;6518 if equal (or zero), go to STRINGMEM_COLLECT_GARBAGE_LOOP
+       MOV  R3,R6                                    ;651A copy R3 to R6
+       MOV  R6,R4                                    ;651C copy R6 to R4
+       S    R7,R6                                    ;651E subtract R7 from R6
+       MOV  @CARTVARS_VAR_7A50,R5                    ;6520 copy CARTVARS_VAR_7A50 to R5
+STRINGMEM_COLLECT_GARBAGE_LOOP3
+       MOV  *R4,*R5                                  ;6524 copy the value at R4 to the value at R5
+       DECT R6                                       ;6526 subtract 2 from R6
+       JEQ  STRINGMEM_COLLECT_GARBAGE_6530           ;6528 if equal (or zero), go to STRINGMEM_COLLECT_GARBAGE_6530
+       DECT R4                                       ;652A subtract 2 from R4
+       DECT R5                                       ;652C subtract 2 from R5
+       JMP  STRINGMEM_COLLECT_GARBAGE_LOOP3          ;652E go to STRINGMEM_COLLECT_GARBAGE_LOOP3
+STRINGMEM_COLLECT_GARBAGE_6530
+       MOV  R5,R1                                    ;6530 copy R5 to R1
+       C    *R1+,*R1+                                ;6532 compare the value at R1 (then step R1) with the value at R1 (then step R1)
+       LI   R4,PAD_XB_WORKSPACE                      ;6534 R4 = address of PAD_XB_WORKSPACE
+       MOV  R0,*R4+                                  ;6538 copy R0 to the value at R4 (then step R4)
+       MOV  R1,*R4+                                  ;653A copy R1 to the value at R4 (then step R4)
+       MOV  R2,*R4                                   ;653C copy R2 to the value at R4
+       LWPI PAD_XB_WORKSPACE                         ;653E use workspace PAD_XB_WORKSPACE
+       CI   R0,>4000                                 ;6542 compare R0 with >4000
+       JH   STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD ;6546 if higher, unsigned, go to STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD
+       CI   R0,>3650                                 ;6548 compare R0 with >3650
+       JL   STRINGMEM_ALLOCATE_CALL_SELECT_BANK      ;654C if lower, unsigned, go to STRINGMEM_ALLOCATE_CALL_SELECT_BANK
+       BL   @BANKCALL_INDEXED                        ;654E call BANKCALL_INDEXED
+       DATA >1327                                    ;6552 inline: call BANKCOPY_WRITE_WORD in bank 3
+       JMP  STRINGMEM_COLLECT_GARBAGE_655C           ;6554 go to STRINGMEM_COLLECT_GARBAGE_655C
+STRINGMEM_COLLECT_GARBAGE_CALL_WRITE_WORD
+       BL   @BANKCALL_INDEXED                        ;6556 call BANKCALL_INDEXED
+       DATA >1127                                    ;655A inline: call BANKCOPY_WRITE_WORD in bank 1
+STRINGMEM_COLLECT_GARBAGE_655C
+       LWPI >8380                                    ;655C use workspace >8380
+       DECT R5                                       ;6560 subtract 2 from R5
+       MOV  R5,@CARTVARS_VAR_7A50                    ;6562 copy R5 to CARTVARS_VAR_7A50
+       JMP  STRINGMEM_COLLECT_GARBAGE_LOOP2          ;6566 go to STRINGMEM_COLLECT_GARBAGE_LOOP2
+STRINGMEM_COLLECT_GARBAGE_SET_STRING_NEXT
+       MOV  @CARTVARS_VAR_7A50,@PAD_STRING_NEXT      ;6568 copy CARTVARS_VAR_7A50 to PAD_STRING_NEXT
+       LWPI PAD_XB_WORKSPACE                         ;656E use workspace PAD_XB_WORKSPACE
+       CLR  R0                                       ;6572 R0 = 0
+       MOV  *R10+,R11                                ;6574 restore the return address
+       B    *R11                                     ;6576 return to the caller

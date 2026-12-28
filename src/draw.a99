@@ -1,0 +1,167 @@
+* ======================================================================
+* Module DRAW - Bitmap drawing calls
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >2A58
+*
+* CALL RECTANGLE, DRAW, DRAWTO, POINT, FILL and CIRCLE.
+*
+* Routines:
+*   DRAW_CALL_RECTANGLE
+*   DRAW_CALL_DRAW
+*   DRAW_CALL_DRAWTO
+*   DRAW_CALL_POINT
+*   DRAW_SET_UP_AND_READ_POINT
+*   DRAW_SET_UP_READ_POINT
+*   DRAW_READ_POINT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DRAW_CALL_RECTANGLE
+* Used for: CALL RECTANGLE
+DRAW_CALL_RECTANGLE
+       MOV  @CARTVARS_GRAPHICS_MODE,R0               ;2A58 copy CARTVARS_GRAPHICS_MODE to R0
+       CI   R0,>0002                                 ;2A5C compare R0 with >0002 (2)
+       JLE  DRAW_CALL_RECTANGLE_CALL_SET_UP_AND_READ_POINT ;2A60 if lower or same, unsigned, go to DRAW_CALL_RECTANGLE_CALL_SET_UP_AND_READ_POINT
+       S    @GFXDATA_CONST_3,@CARTVARS_GRAPHICS_MODE ;2A62 subtract GFXDATA_CONST_3 from CARTVARS_GRAPHICS_MODE
+DRAW_CALL_RECTANGLE_CALL_SET_UP_AND_READ_POINT
+       BL   @DRAW_SET_UP_AND_READ_POINT              ;2A68 call DRAW_SET_UP_AND_READ_POINT
+       MOV  *R9+,R6                                  ;2A6C pop from the data stack to R6
+       DEC  R6                                       ;2A6E subtract 1 from R6
+       CI   R6,>00BF                                 ;2A70 compare R6 with >00BF (191)
+       JH   SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A74 if higher, unsigned, go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       MOV  *R9+,R5                                  ;2A76 pop from the data stack to R5
+       DEC  R5                                       ;2A78 subtract 1 from R5
+       MOVB R5,R5                                    ;2A7A test byte R5 against zero
+       JNE  SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A7C if not equal (or not zero), go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       C    R5,R3                                    ;2A7E compare R5 with R3
+       JL   SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A80 if lower, unsigned, go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       MOV  *R9+,R8                                  ;2A82 pop from the data stack to R8
+       DEC  R8                                       ;2A84 subtract 1 from R8
+       CI   R8,>00BF                                 ;2A86 compare R8 with >00BF (191)
+       JH   SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A8A if higher, unsigned, go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       MOV  *R9+,R7                                  ;2A8C pop from the data stack to R7
+       DEC  R7                                       ;2A8E subtract 1 from R7
+       MOVB R7,R7                                    ;2A90 test byte R7 against zero
+       JNE  SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A92 if not equal (or not zero), go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       C    R8,R4                                    ;2A94 compare R8 with R4
+       JL   SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2A96 if lower, unsigned, go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       MOV  R3,@GFXDATA_WORK_AREA+4                  ;2A98 copy R3 to GFXDATA_WORK_AREA+4
+       MOV  R4,@GFXDATA_WORK_AREA+2                  ;2A9C copy R4 to GFXDATA_WORK_AREA+2
+       MOV  R7,@GFXDATA_WORK_AREA+12                 ;2AA0 copy R7 to GFXDATA_WORK_AREA+12
+       MOV  R8,@GFXDATA_WORK_AREA+10                 ;2AA4 copy R8 to GFXDATA_WORK_AREA+10
+       S    R3,R7                                    ;2AA8 subtract R3 from R7
+       S    R4,R8                                    ;2AAA subtract R4 from R8
+       A    R5,R7                                    ;2AAC add R5 to R7
+       A    R6,R8                                    ;2AAE add R6 to R8
+       MOV  R7,@GFXDATA_WORK_AREA+30                 ;2AB0 copy R7 to GFXDATA_WORK_AREA+30
+       MOV  R8,@GFXDATA_WORK_AREA+32                 ;2AB4 copy R8 to GFXDATA_WORK_AREA+32
+       CI   R0,>0002                                 ;2AB8 compare R0 with >0002 (2)
+       JH   DRAW_CALL_RECTANGLE_2AF8                 ;2ABC if higher, unsigned, go to DRAW_CALL_RECTANGLE_2AF8
+       BL   @DRAWLINE_LINE                           ;2ABE call DRAWLINE_LINE
+       MOV  @GFXDATA_WORK_AREA+30,R5                 ;2AC2 copy GFXDATA_WORK_AREA+30 to R5
+       MOV  @GFXDATA_WORK_AREA+32,R6                 ;2AC6 copy GFXDATA_WORK_AREA+32 to R6
+       BL   @DRAWLINE_LINE                           ;2ACA call DRAWLINE_LINE
+       MOV  @GFXDATA_WORK_AREA+4,R3                  ;2ACE copy GFXDATA_WORK_AREA+4 to R3
+       MOV  @GFXDATA_WORK_AREA+2,R4                  ;2AD2 copy GFXDATA_WORK_AREA+2 to R4
+       MOV  @GFXDATA_WORK_AREA+12,R5                 ;2AD6 copy GFXDATA_WORK_AREA+12 to R5
+       MOV  @GFXDATA_WORK_AREA+10,R6                 ;2ADA copy GFXDATA_WORK_AREA+10 to R6
+       BL   @DRAWLINE_LINE                           ;2ADE call DRAWLINE_LINE
+       MOV  @GFXDATA_WORK_AREA+12,R3                 ;2AE2 copy GFXDATA_WORK_AREA+12 to R3
+       MOV  @GFXDATA_WORK_AREA+10,R4                 ;2AE6 copy GFXDATA_WORK_AREA+10 to R4
+       MOV  @GFXDATA_WORK_AREA+30,R5                 ;2AEA copy GFXDATA_WORK_AREA+30 to R5
+       MOV  @GFXDATA_WORK_AREA+32,R6                 ;2AEE copy GFXDATA_WORK_AREA+32 to R6
+       BL   @DRAWLINE_LINE                           ;2AF2 call DRAWLINE_LINE
+       JMP  DRAW_CALL_RECTANGLE_2B26                 ;2AF6 go to DRAW_CALL_RECTANGLE_2B26
+DRAW_CALL_RECTANGLE_2AF8
+       C    R3,@GFXDATA_WORK_AREA+12                 ;2AF8 compare R3 with GFXDATA_WORK_AREA+12
+       JNE  SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2AFC if not equal (or not zero), go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       C    R4,R6                                    ;2AFE compare R4 with R6
+       JNE  SPRITE_SET_UP_ADDRESS_PORT_LOOP          ;2B00 if not equal (or not zero), go to SPRITE_SET_UP_ADDRESS_PORT_LOOP
+       S    R6,R8                                    ;2B02 subtract R6 from R8
+       INC  R8                                       ;2B04 add 1 to R8
+       MOV  R8,@GFXDATA_WORK_AREA                    ;2B06 copy R8 to GFXDATA_WORK_AREA
+DRAW_CALL_RECTANGLE_LOOP
+       MOV  @GFXDATA_WORK_AREA+4,R3                  ;2B0A copy GFXDATA_WORK_AREA+4 to R3
+       MOV  @GFXDATA_WORK_AREA+30,R5                 ;2B0E copy GFXDATA_WORK_AREA+30 to R5
+       MOV  @GFXDATA_WORK_AREA+2,R4                  ;2B12 copy GFXDATA_WORK_AREA+2 to R4
+       MOV  R4,R6                                    ;2B16 copy R4 to R6
+       BL   @DRAWLINE_LINE                           ;2B18 call DRAWLINE_LINE
+       INC  @GFXDATA_WORK_AREA+2                     ;2B1C add 1 to GFXDATA_WORK_AREA+2
+       DEC  @GFXDATA_WORK_AREA                       ;2B20 subtract 1 from GFXDATA_WORK_AREA
+       JNE  DRAW_CALL_RECTANGLE_LOOP                 ;2B24 if not equal (or not zero), go to DRAW_CALL_RECTANGLE_LOOP
+DRAW_CALL_RECTANGLE_2B26
+       B    @GFXMODE_CALL_MARGINS_2630               ;2B26 go to GFXMODE_CALL_MARGINS_2630
+*
+* --- DRAW_CALL_DRAW
+* Used for: CALL DRAW
+DRAW_CALL_DRAW
+       BL   @DRAW_SET_UP_AND_READ_POINT              ;2B2A call DRAW_SET_UP_AND_READ_POINT
+       MOV  *R9+,R6                                  ;2B2E pop from the data stack to R6
+       DEC  R6                                       ;2B30 subtract 1 from R6
+       CI   R6,>00BF                                 ;2B32 compare R6 with >00BF (191)
+       JH   DRAW_READ_POINT_2BB8                     ;2B36 if higher, unsigned, go to DRAW_READ_POINT_2BB8
+       MOV  *R9+,R5                                  ;2B38 pop from the data stack to R5
+       DEC  R5                                       ;2B3A subtract 1 from R5
+       CI   R5,>00FF                                 ;2B3C compare R5 with >00FF (255)
+       JH   DRAW_READ_POINT_2BB8                     ;2B40 if higher, unsigned, go to DRAW_READ_POINT_2BB8
+DRAW_CALL_DRAW_LOOP
+       MOV  R5,@GFXDATA_WORK_AREA+30                 ;2B42 copy R5 to GFXDATA_WORK_AREA+30
+       MOV  R6,@GFXDATA_WORK_AREA+32                 ;2B46 copy R6 to GFXDATA_WORK_AREA+32
+       BL   @DRAWLINE_LINE                           ;2B4A call DRAWLINE_LINE
+       B    @GFXMODE_CALL_MARGINS_2630               ;2B4E go to GFXMODE_CALL_MARGINS_2630
+*
+* --- DRAW_CALL_DRAWTO
+* Used for: CALL DRAWTO
+DRAW_CALL_DRAWTO
+       BL   @DRAW_SET_UP_AND_READ_POINT              ;2B52 call DRAW_SET_UP_AND_READ_POINT
+       MOV  R4,R6                                    ;2B56 copy R4 to R6
+       MOV  R3,R5                                    ;2B58 copy R3 to R5
+       MOV  @GFXDATA_WORK_AREA+30,R3                 ;2B5A copy GFXDATA_WORK_AREA+30 to R3
+       MOV  @GFXDATA_WORK_AREA+32,R4                 ;2B5E copy GFXDATA_WORK_AREA+32 to R4
+       JMP  DRAW_CALL_DRAW_LOOP                      ;2B62 go to DRAW_CALL_DRAW_LOOP
+*
+* --- DRAW_CALL_POINT
+* Used for: CALL POINT
+DRAW_CALL_POINT
+       BL   @DRAW_SET_UP_AND_READ_POINT              ;2B64 call DRAW_SET_UP_AND_READ_POINT
+       MOV  R3,@GFXDATA_WORK_AREA+30                 ;2B68 copy R3 to GFXDATA_WORK_AREA+30
+       MOV  R4,@GFXDATA_WORK_AREA+32                 ;2B6C copy R4 to GFXDATA_WORK_AREA+32
+       BL   @DRAWLINE_CHANGE_POINT                   ;2B70 call DRAWLINE_CHANGE_POINT
+       B    @GFXMODE_CALL_MARGINS_2630               ;2B74 go to GFXMODE_CALL_MARGINS_2630
+*
+* --- DRAW_SET_UP_AND_READ_POINT
+* Called from 5 places
+DRAW_SET_UP_AND_READ_POINT
+       INCT R9                                       ;2B78 add 2 to R9
+       MOV  @CARTVARS_GRAPHICS_MODE,R2               ;2B7A copy CARTVARS_GRAPHICS_MODE to R2
+       CI   R2,>0002                                 ;2B7E compare R2 with >0002 (2)
+       JH   DRAW_READ_POINT_2BB8                     ;2B82 if higher, unsigned, go to DRAW_READ_POINT_2BB8
+       A    R2,R2                                    ;2B84 add R2 to R2
+       MOV  @GFXDATA_POINT_ROUTINES(R2),R12          ;2B86 copy entry R2 of GFXDATA_POINT_ROUTINES to R12
+*
+* --- DRAW_SET_UP_READ_POINT
+* Called from 1 place
+DRAW_SET_UP_READ_POINT
+       MOV  R10,@GFXDATA_WORK_AREA+26                ;2B8A copy R10 to GFXDATA_WORK_AREA+26
+       LI   R13,>8C00                                ;2B8E R13 = >8C00
+       LI   R14,>8800                                ;2B92 R14 = >8800
+       LI   R15,>8C02                                ;2B96 R15 = >8C02
+       C    @GFXDATA_MODE_INDEX,@GFXDATA_CONST_4     ;2B9A compare GFXDATA_MODE_INDEX with GFXDATA_CONST_4
+       JNE  DRAW_READ_POINT_2BBC                     ;2BA0 if not equal (or not zero), go to DRAW_READ_POINT_2BBC
+*
+* --- DRAW_READ_POINT
+* Called from 1 place
+DRAW_READ_POINT
+       MOV  *R9+,R4                                  ;2BA2 pop from the data stack to R4
+       DEC  R4                                       ;2BA4 subtract 1 from R4
+       CI   R4,>00BF                                 ;2BA6 compare R4 with >00BF (191)
+       JH   DRAW_READ_POINT_2BB8                     ;2BAA if higher, unsigned, go to DRAW_READ_POINT_2BB8
+       MOV  *R9+,R3                                  ;2BAC pop from the data stack to R3
+       DEC  R3                                       ;2BAE subtract 1 from R3
+       CI   R3,>00FF                                 ;2BB0 compare R3 with >00FF (255)
+       JH   DRAW_READ_POINT_2BB8                     ;2BB4 if higher, unsigned, go to DRAW_READ_POINT_2BB8
+       B    *R11                                     ;2BB6 return to the caller
+DRAW_READ_POINT_2BB8
+       B    @GFXMODE_CALL_MARGINS_2644               ;2BB8 go to GFXMODE_CALL_MARGINS_2644
+DRAW_READ_POINT_2BBC
+       B    @GFXMODE_CALL_MARGINS_263A               ;2BBC go to GFXMODE_CALL_MARGINS_263A

@@ -1,0 +1,195 @@
+* ======================================================================
+* Module CHARCOLOR - Screen, colour and character set calls
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >264E
+*
+* CALL CLEAR, CHARSET, SCREEN, COLOR, DCOLOR and CHARPAT.
+*
+* Routines:
+*   CHARCOLOR_CALL_CLEAR
+*   CHARCOLOR_FILL_VIDEO_MEMORY
+*   CHARCOLOR_CALL_CHARSET
+*   CHARCOLOR_CALL_SCREEN
+*   CHARCOLOR_CALL_COLOR
+*   CHARCOLOR_CALL_DCOLOR
+*   CHARCOLOR_READ_COLOR_PAIR
+*   CHARCOLOR_READ_SECOND_COLOR
+*   CHARCOLOR_CALL_CHARPAT
+*   CHARCOLOR_COPY_TO_VIDEO_MEMORY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- CHARCOLOR_CALL_CLEAR
+* Used for: CALL CLEAR
+CHARCOLOR_CALL_CLEAR
+       BL   @SPRITE_SET_VIDEO_POINTERS               ;264E call SPRITE_SET_VIDEO_POINTERS
+       CLR  R5                                       ;2652 R5 = 0
+       CI   R12,>0004                                ;2654 compare R12 with >0004 (4)
+       JEQ  CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY ;2658 if equal (or zero), go to CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY
+       BL   @BANKCALL_INDEXED                        ;265A call BANKCALL_INDEXED
+       DATA >1610                                    ;265E inline: call VDP_CLEAR_SCREEN (no bank change)
+       JMP  CHARCOLOR_CALL_CHARSET_26CA              ;2660 go to CHARCOLOR_CALL_CHARSET_26CA
+       MOV  @GFXDATA_SCREEN_SIZE(R12),R2             ;2662 copy entry R12 of GFXDATA_SCREEN_SIZE to R2
+       LI   R1,>2020                                 ;2666 R1 = >2020
+CHARCOLOR_CALL_CLEAR_LOOP
+       LI   R11,GFXMODE_CALL_MARGINS_2634            ;266A R11 = address of GFXMODE_CALL_MARGINS_2634
+*
+* --- CHARCOLOR_FILL_VIDEO_MEMORY
+* Called from 2 places
+CHARCOLOR_FILL_VIDEO_MEMORY
+       MOVB @PAD_XB_WORKSPACE+11,*R15                ;266E copy byte PAD_XB_WORKSPACE+11 to the value at R15
+       ORI  R5,>4000                                 ;2672 turn on bits >4000 in R5
+       MOVB R5,*R15                                  ;2676 copy byte R5 to the value at R15
+       JMP  CHARCOLOR_FILL_VIDEO_MEMORY_267A         ;2678 go to CHARCOLOR_FILL_VIDEO_MEMORY_267A
+CHARCOLOR_FILL_VIDEO_MEMORY_267A
+       MOVB R1,*R13                                  ;267A copy byte R1 to the value at R13
+       DEC  R2                                       ;267C subtract 1 from R2
+       JNE  CHARCOLOR_FILL_VIDEO_MEMORY_267A         ;267E if not equal (or not zero), go to CHARCOLOR_FILL_VIDEO_MEMORY_267A
+       B    *R11                                     ;2680 return to the caller
+CHARCOLOR_FILL_VIDEO_MEMORY_CALL_FILL_VIDEO_MEMORY
+       CLR  R1                                       ;2682 R1 = 0
+       LI   R2,>1800                                 ;2684 R2 = >1800
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY             ;2688 call CHARCOLOR_FILL_VIDEO_MEMORY
+       LI   R5,>2000                                 ;268C R5 = >2000
+       LI   R2,>1800                                 ;2690 R2 = >1800
+       JMP  CHARCOLOR_CALL_CLEAR_LOOP                ;2694 go to CHARCOLOR_CALL_CLEAR_LOOP
+*
+* --- CHARCOLOR_CALL_CHARSET
+* Used for: CALL CHARSET
+CHARCOLOR_CALL_CHARSET
+       BL   @SPRITE_SET_VIDEO_POINTERS               ;2696 call SPRITE_SET_VIDEO_POINTERS
+       MOV  R12,R12                                  ;269A test R12 against zero
+       JEQ  CHARCOLOR_CALL_CHARSET_CALL_FILL_VIDEO_MEMORY ;269C if equal (or zero), go to CHARCOLOR_CALL_CHARSET_CALL_FILL_VIDEO_MEMORY
+       MOVB @GFXDATA_STANDARD_DRAW_COLOR,@GFXDATA_DRAW_COLOR ;269E copy byte GFXDATA_STANDARD_DRAW_COLOR to GFXDATA_DRAW_COLOR
+       JMP  CHARCOLOR_CALL_CHARSET_CALL_COPY_TO_VIDEO_MEMORY ;26A4 go to CHARCOLOR_CALL_CHARSET_CALL_COPY_TO_VIDEO_MEMORY
+CHARCOLOR_CALL_CHARSET_CALL_FILL_VIDEO_MEMORY
+       LI   R5,>0384                                 ;26A6 R5 = >0384 (900)
+       LI   R2,>000E                                 ;26AA R2 = >000E (14)
+       LI   R1,>1000                                 ;26AE R1 = >1000
+       BL   @CHARCOLOR_FILL_VIDEO_MEMORY             ;26B2 call CHARCOLOR_FILL_VIDEO_MEMORY
+CHARCOLOR_CALL_CHARSET_CALL_COPY_TO_VIDEO_MEMORY
+       MOV  @GFXDATA_CHARSET_ADDRESS(R12),R5         ;26B6 copy entry R12 of GFXDATA_CHARSET_ADDRESS to R5
+       AI   R5,>0010                                 ;26BA add >0010 (16) to R5
+       LI   R1,GFXDATA_VAR_20EC                      ;26BE R1 = address of GFXDATA_VAR_20EC
+       LI   R2,>0200                                 ;26C2 R2 = >0200 (512)
+       BL   @CHARCOLOR_COPY_TO_VIDEO_MEMORY          ;26C6 call CHARCOLOR_COPY_TO_VIDEO_MEMORY
+CHARCOLOR_CALL_CHARSET_26CA
+       JMP  CHARCOLOR_CALL_COLOR_272A                ;26CA go to CHARCOLOR_CALL_COLOR_272A
+*
+* --- CHARCOLOR_CALL_SCREEN
+* Used for: CALL SCREEN
+CHARCOLOR_CALL_SCREEN
+       BL   @SPRITE_SET_UP_ADDRESS_PORT              ;26CC call SPRITE_SET_UP_ADDRESS_PORT
+       DECT *R9+                                     ;26D0 subtract 2 from the value at R9 (then step R9)
+       JNE  CHARCOLOR_CALL_SCREEN_CALL_READ_SECOND_COLOR ;26D2 if not equal (or not zero), go to CHARCOLOR_CALL_SCREEN_CALL_READ_SECOND_COLOR
+       BL   @CHARCOLOR_READ_COLOR_PAIR               ;26D4 call CHARCOLOR_READ_COLOR_PAIR
+       JMP  CHARCOLOR_CALL_SCREEN_26E2               ;26D8 go to CHARCOLOR_CALL_SCREEN_26E2
+CHARCOLOR_CALL_SCREEN_CALL_READ_SECOND_COLOR
+       MOV  @GFXDATA_SCREEN_COLOR,R1                 ;26DA copy GFXDATA_SCREEN_COLOR to R1
+       BL   @CHARCOLOR_READ_SECOND_COLOR             ;26DE call CHARCOLOR_READ_SECOND_COLOR
+CHARCOLOR_CALL_SCREEN_26E2
+       MOVB @PAD_XB_WORKSPACE+3,*R15                 ;26E2 copy byte PAD_XB_WORKSPACE+3 to the value at R15
+       ORI  R1,>8700                                 ;26E6 turn on bits >8700 in R1
+       MOVB R1,*R15                                  ;26EA copy byte R1 to the value at R15
+       ANDI R1,>FFF0                                 ;26EC keep only bits >FFF0 of R1
+       MOV  R1,@GFXDATA_SCREEN_COLOR                 ;26F0 copy R1 to GFXDATA_SCREEN_COLOR
+       JMP  CHARCOLOR_CALL_COLOR_272A                ;26F4 go to CHARCOLOR_CALL_COLOR_272A
+*
+* --- CHARCOLOR_CALL_COLOR
+* Used for: CALL COLOR
+CHARCOLOR_CALL_COLOR
+       BL   @SPRITE_SET_VIDEO_POINTERS               ;26F6 call SPRITE_SET_VIDEO_POINTERS
+       C    *R9+,@GFXDATA_CONST_2                    ;26FA compare the value at R9 (then step R9) with GFXDATA_CONST_2
+       JNE  CHARCOLOR_CALL_COLOR_2704                ;26FE if not equal (or not zero), go to CHARCOLOR_CALL_COLOR_2704
+       B    @SPRITE_CALL_LOCATE_29AA                 ;2700 go to SPRITE_CALL_LOCATE_29AA
+CHARCOLOR_CALL_COLOR_2704
+       MOV  R12,R12                                  ;2704 test R12 against zero
+       JNE  CHARCOLOR_CALL_COLOR_2732                ;2706 if not equal (or not zero), go to CHARCOLOR_CALL_COLOR_2732
+       MOV  *R9+,R5                                  ;2708 pop from the data stack to R5
+       CI   R5,>001F                                 ;270A compare R5 with >001F (31)
+       JH   CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;270E if higher, unsigned, go to CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       AI   R5,>0003                                 ;2710 add >0003 (3) to R5
+       ANDI R5,>001F                                 ;2714 keep only bits >001F of R5
+       BL   @CHARCOLOR_READ_COLOR_PAIR               ;2718 call CHARCOLOR_READ_COLOR_PAIR
+       AI   R5,>4380                                 ;271C add >4380 to R5
+       MOVB @PAD_XB_WORKSPACE+11,*R15                ;2720 copy byte PAD_XB_WORKSPACE+11 to the value at R15
+       MOVB R5,*R15                                  ;2724 copy byte R5 to the value at R15
+       SWPB R1                                       ;2726 swap the two bytes of R1
+       MOVB R1,*R13                                  ;2728 copy byte R1 to the value at R13
+CHARCOLOR_CALL_COLOR_272A
+       B    @GFXMODE_CALL_MARGINS_2634               ;272A go to GFXMODE_CALL_MARGINS_2634
+CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       B    @GFXMODE_CALL_MARGINS_ERR_BAD_VALUE      ;272E go to GFXMODE_CALL_MARGINS_ERR_BAD_VALUE
+CHARCOLOR_CALL_COLOR_2732
+       B    @GFXMODE_CALL_MARGINS_263E               ;2732 go to GFXMODE_CALL_MARGINS_263E
+*
+* --- CHARCOLOR_CALL_DCOLOR
+* Used for: CALL DCOLOR
+CHARCOLOR_CALL_DCOLOR
+       INCT R9                                       ;2736 add 2 to R9
+       BL   @CHARCOLOR_READ_COLOR_PAIR               ;2738 call CHARCOLOR_READ_COLOR_PAIR
+       MOVB @PAD_XB_WORKSPACE+3,@GFXDATA_DRAW_COLOR  ;273C copy byte PAD_XB_WORKSPACE+3 to GFXDATA_DRAW_COLOR
+       JMP  CHARCOLOR_CALL_COLOR_272A                ;2742 go to CHARCOLOR_CALL_COLOR_272A
+*
+* --- CHARCOLOR_READ_COLOR_PAIR
+* Called from 3 places
+CHARCOLOR_READ_COLOR_PAIR
+       MOV  *R9+,R1                                  ;2744 pop from the data stack to R1
+       DEC  R1                                       ;2746 subtract 1 from R1
+       CI   R1,>000F                                 ;2748 compare R1 with >000F (15)
+       JH   CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;274C if higher, unsigned, go to CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       SLA  R1,4                                     ;274E shift R1 left by 4 bits
+*
+* --- CHARCOLOR_READ_SECOND_COLOR
+* Called from 1 place
+CHARCOLOR_READ_SECOND_COLOR
+       MOV  *R9,R2                                   ;2750 copy the value at R9 to R2
+       DEC  R2                                       ;2752 subtract 1 from R2
+       CI   R2,>000F                                 ;2754 compare R2 with >000F (15)
+       JH   CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;2758 if higher, unsigned, go to CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       SOC  R2,R1                                    ;275A turn on bits of R2 in R1
+       B    *R11                                     ;275C return to the caller
+*
+* --- CHARCOLOR_CALL_CHARPAT
+* Used for: CALL CHARPAT
+CHARCOLOR_CALL_CHARPAT
+       BL   @SPRITE_SET_UP_WITH_READ_PORT            ;275E call SPRITE_SET_UP_WITH_READ_PORT
+       INCT R9                                       ;2762 add 2 to R9
+       MOV  *R9+,R5                                  ;2764 pop from the data stack to R5
+       C    R5,@GFXDATA_LAST_CHARACTER(R12)          ;2766 compare R5 with entry R12 of GFXDATA_LAST_CHARACTER
+       JH   CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE ;276A if higher, unsigned, go to CHARCOLOR_CALL_COLOR_GO_TO_CALL_MARGINS_ERR_BAD_VALUE
+       SLA  R5,3                                     ;276C shift R5 left by 3 bits
+       A    @GFXDATA_PATTERN_TABLE_ADDRESS(R12),R5   ;276E add entry R12 of GFXDATA_PATTERN_TABLE_ADDRESS to R5
+       MOV  *R9,R1                                   ;2772 copy the value at R9 to R1
+       MOVB @CHARCOLOR_CALL_CHARPAT_2778+3,*R1+      ;2774 copy byte CHARCOLOR_CALL_CHARPAT_2778+3 to the value at R1 (then step R1)
+CHARCOLOR_CALL_CHARPAT_2778
+       LI   R2,>0010                                 ;2778 R2 = >0010 (16)
+       SWPB R5                                       ;277C swap the two bytes of R5
+       MOVB R5,*R15                                  ;277E copy byte R5 to the value at R15
+       SWPB R5                                       ;2780 swap the two bytes of R5
+       MOVB R5,*R15                                  ;2782 copy byte R5 to the value at R15
+       JMP  CHARCOLOR_CALL_CHARPAT_2786              ;2784 go to CHARCOLOR_CALL_CHARPAT_2786
+CHARCOLOR_CALL_CHARPAT_2786
+       MOVB *R14,R4                                  ;2786 copy the byte at R14 to R4
+       SRL  R4,8                                     ;2788 shift R4 right by 8 bits
+       MOV  R4,R5                                    ;278A copy R4 to R5
+       SRL  R4,4                                     ;278C shift R4 right by 4 bits
+       MOVB @GFXDATA_HEX_DIGITS(R4),*R1+             ;278E copy byte entry R4 of GFXDATA_HEX_DIGITS to the value at R1 (then step R1)
+       ANDI R5,>000F                                 ;2792 keep only bits >000F of R5
+       MOVB @GFXDATA_HEX_DIGITS(R5),*R1+             ;2796 copy byte entry R5 of GFXDATA_HEX_DIGITS to the value at R1 (then step R1)
+       DECT R2                                       ;279A subtract 2 from R2
+       JNE  CHARCOLOR_CALL_CHARPAT_2786              ;279C if not equal (or not zero), go to CHARCOLOR_CALL_CHARPAT_2786
+       B    @GFXMODE_CALL_MARGINS_2634               ;279E go to GFXMODE_CALL_MARGINS_2634
+*
+* --- CHARCOLOR_COPY_TO_VIDEO_MEMORY
+* Called from 1 place
+CHARCOLOR_COPY_TO_VIDEO_MEMORY
+       MOVB @PAD_XB_WORKSPACE+11,*R15                ;27A2 copy byte PAD_XB_WORKSPACE+11 to the value at R15
+       ORI  R5,>4000                                 ;27A6 turn on bits >4000 in R5
+       MOVB R5,*R15                                  ;27AA copy byte R5 to the value at R15
+       JMP  CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE      ;27AC go to CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
+CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
+       MOVB *R1+,*R13                                ;27AE copy the byte at R1 (then step R1) to the value at R13
+       DEC  R2                                       ;27B0 subtract 1 from R2
+       JNE  CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE      ;27B2 if not equal (or not zero), go to CHARCOLOR_COPY_TO_VIDEO_MEMORY_27AE
+       B    *R11                                     ;27B4 return to the caller

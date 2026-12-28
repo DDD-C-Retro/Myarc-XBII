@@ -1,0 +1,64 @@
+* ======================================================================
+* Module FLAGTEST - Test interpreter status flags
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A440
+*
+* Small routines that each test one bit of the FLAGS word. The result is
+* returned in the equal status bit.
+*
+* Routines:
+*   FLAGTEST_PROGRAM_MODE
+*   FLAGTEST_PROTECTED
+*   FLAGTEST_PROGRAM_RUNNING
+*   FLAGTEST_WARNING_NEXT
+*   FLAGTEST_WARNING_STOP
+*   FLAGTEST_BREAK_NEXT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- FLAGTEST_PROGRAM_MODE
+* Equal if a program is at work. Not equal for a typed command (bit >0400)
+* Called from 5 places
+FLAGTEST_PROGRAM_MODE
+       LI   R1,>000A                                 ;A440 R1 = >000A (10)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A444 go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+*
+* --- FLAGTEST_PROTECTED
+* Equal if the program is protected (bit >0100)
+* Called from 4 places
+FLAGTEST_PROTECTED
+       LI   R1,>000E                                 ;A446 R1 = >000E (14)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A44A go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+*
+* --- FLAGTEST_PROGRAM_RUNNING
+* Equal if the current statement is in a program line (bit >0080)
+* Called from 8 places
+FLAGTEST_PROGRAM_RUNNING
+       LI   R1,>0010                                 ;A44C R1 = >0010 (16)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A450 go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+*
+* --- FLAGTEST_WARNING_NEXT
+* Equal after ON WARNING NEXT (bit >0040)
+* Called from 1 place
+FLAGTEST_WARNING_NEXT
+       LI   R1,>0012                                 ;A452 R1 = >0012 (18)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A456 go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+*
+* --- FLAGTEST_WARNING_STOP
+* Equal after ON WARNING STOP (bit >0020)
+* Called from 1 place
+FLAGTEST_WARNING_STOP
+       LI   R1,>0014                                 ;A458 R1 = >0014 (20)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A45C go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+       LI   R1,>0018                                 ;A45E R1 = >0018 (24)
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A462 go to FLAGTEST_BREAK_NEXT_GET_FLAGS
+*
+* --- FLAGTEST_BREAK_NEXT
+* Equal after ON BREAK NEXT (bit >0002)
+* Called from 3 places
+FLAGTEST_BREAK_NEXT
+       LI   R1,>001C                                 ;A464 R1 = >001C (28)
+FLAGTEST_BREAK_NEXT_GET_FLAGS
+       MOV  @PAD_FLAGS,R0                            ;A468 copy PAD_FLAGS to R0
+       COC  @SYSDATA_CONST_8000(R1),R0               ;A46C test that all bits of entry R1 of SYSDATA_CONST_8000 are on in R0
+       B    *R11                                     ;A470 return to the caller

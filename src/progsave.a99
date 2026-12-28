@@ -1,0 +1,380 @@
+* ======================================================================
+* Module PROGSAVE - SAVE command
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >AE98
+*
+* Saves a program as a memory image, an INTERNAL file or a MERGE file.
+*
+* Routines:
+*   PROGSAVE_SAVE_COMMAND
+*   PROGSAVE_WRITE_END_RECORD
+*   PROGSAVE_WRITE_INTERNAL
+*   PROGSAVE_FILL_IN_HEADER
+*   PROGSAVE_BUILD_FILE_HEADER
+*   PROGSAVE_GET_VIDEO_MEMORY_SIZE
+*   PROGSAVE_GET_PROGRAM_SIZE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PROGSAVE_SAVE_COMMAND
+* Used for: command SAVE
+PROGSAVE_SAVE_COMMAND
+       DECT R10                                      ;AE98 make room on the return stack
+       MOV  R11,*R10                                 ;AE9A save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;AE9C subtract 1 from CARTVARS_WORD_COUNT
+       JNE  PROGSAVE_SAVE_COMMAND_AEA8               ;AEA0 if not equal (or not zero), go to PROGSAVE_SAVE_COMMAND_AEA8
+       LI   R0,>3400                                 ;AEA2 error number: MISSING ARGUMENT
+       JMP  PROGSAVE_SAVE_COMMAND_RAISE_ERROR        ;AEA6 go to PROGSAVE_SAVE_COMMAND_RAISE_ERROR
+PROGSAVE_SAVE_COMMAND_AEA8
+       BL   @FLAGTEST_PROTECTED                      ;AEA8 call FLAGTEST_PROTECTED
+       JNE  PROGSAVE_SAVE_COMMAND_AEB4               ;AEAC if not equal (or not zero), go to PROGSAVE_SAVE_COMMAND_AEB4
+       LI   R0,>2700                                 ;AEAE error number: PROTECTION VIOLATION
+       JMP  PROGSAVE_SAVE_COMMAND_RAISE_ERROR        ;AEB2 go to PROGSAVE_SAVE_COMMAND_RAISE_ERROR
+PROGSAVE_SAVE_COMMAND_AEB4
+       CLR  @CARTVARS_VAR_79D0                       ;AEB4 CARTVARS_VAR_79D0 = 0
+       BL   @PROGFILE_CLOSE_ALL_FILES                ;AEB8 call PROGFILE_CLOSE_ALL_FILES
+       BL   @PROGFILE_CLEAR_FILE_RECORD              ;AEBC call PROGFILE_CLEAR_FILE_RECORD
+       DECT R9                                       ;AEC0 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;AEC2 push CARTVARS_WORD_2 on the data stack
+       BL   @COMMAND_TEST_ALL_DIGITS                 ;AEC6 call COMMAND_TEST_ALL_DIGITS
+       JMP  PROGSAVE_SAVE_COMMAND_AED8               ;AECA go to PROGSAVE_SAVE_COMMAND_AED8
+       LI   R0,>3300                                 ;AECC error number: ARGUMENT NOT NUMERIC
+PROGSAVE_SAVE_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;AED0 call ERROR_REPORT
+PROGSAVE_SAVE_COMMAND_LOOP
+       B    @PROGSAVE_WRITE_INTERNAL                 ;AED4 go to PROGSAVE_WRITE_INTERNAL
+PROGSAVE_SAVE_COMMAND_AED8
+       MOV  @PAD_LINE_COUNT,R0                       ;AED8 copy PAD_LINE_COUNT to R0
+       JNE  PROGSAVE_SAVE_COMMAND_AEE4               ;AEDC if not equal (or not zero), go to PROGSAVE_SAVE_COMMAND_AEE4
+       LI   R1,>1D03                                 ;AEDE error number: NO PROGRAM PRESENT
+       JMP  PROGSAVE_SAVE_COMMAND_RAISE_ERROR        ;AEE2 go to PROGSAVE_SAVE_COMMAND_RAISE_ERROR
+PROGSAVE_SAVE_COMMAND_AEE4
+       DECT R9                                       ;AEE4 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;AEE6 push CARTVARS_WORD_2 on the data stack
+       BL   @COMMAND_SET_FILE_NAME                   ;AEEA call COMMAND_SET_FILE_NAME
+       DEC  @CARTVARS_WORD_COUNT                     ;AEEE subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  PROGSAVE_SAVE_COMMAND_CALL_CLEAR_ALL_BREAKPOINTS ;AEF2 if equal (or zero), go to PROGSAVE_SAVE_COMMAND_CALL_CLEAR_ALL_BREAKPOINTS
+       DECT R9                                       ;AEF4 make room on the data stack
+       MOV  @CARTVARS_WORD_3,*R9                     ;AEF6 push CARTVARS_WORD_3 on the data stack
+       DECT R9                                       ;AEFA subtract 2 from R9
+       LI   R0,PROGFILE_PROTECTED_TEXT               ;AEFC R0 = address of PROGFILE_PROTECTED_TEXT
+       MOV  R0,*R9                                   ;AF00 push R0 on the data stack
+       BL   @ROMTEXT_COMPARE_TEXTS                   ;AF02 call ROMTEXT_COMPARE_TEXTS
+       MOV  R0,R0                                    ;AF06 test R0 against zero
+       JEQ  PROGSAVE_SAVE_COMMAND_AF50               ;AF08 if equal (or zero), go to PROGSAVE_SAVE_COMMAND_AF50
+       DECT R9                                       ;AF0A make room on the data stack
+       MOV  @CARTVARS_WORD_3,*R9                     ;AF0C push CARTVARS_WORD_3 on the data stack
+       DECT R9                                       ;AF10 subtract 2 from R9
+       LI   R0,PROGFILE_MERGE_TEXT                   ;AF12 R0 = address of PROGFILE_MERGE_TEXT
+       MOV  R0,*R9                                   ;AF16 push R0 on the data stack
+       BL   @ROMTEXT_COMPARE_TEXTS                   ;AF18 call ROMTEXT_COMPARE_TEXTS
+       MOV  R0,R0                                    ;AF1C test R0 against zero
+       JEQ  PROGSAVE_SAVE_COMMAND_AF44               ;AF1E if equal (or zero), go to PROGSAVE_SAVE_COMMAND_AF44
+       DECT R9                                       ;AF20 make room on the data stack
+       MOV  @CARTVARS_WORD_3,*R9                     ;AF22 push CARTVARS_WORD_3 on the data stack
+       LI   R0,PROGFILE_INTERNAL_TEXT                ;AF26 R0 = address of PROGFILE_INTERNAL_TEXT
+       DECT R9                                       ;AF2A make room on the data stack
+       MOV  R0,*R9                                   ;AF2C push R0 on the data stack
+       BL   @ROMTEXT_COMPARE_TEXTS                   ;AF2E call ROMTEXT_COMPARE_TEXTS
+       MOV  R0,R0                                    ;AF32 test R0 against zero
+       JNE  PROGSAVE_SAVE_COMMAND_AF40               ;AF34 if not equal (or not zero), go to PROGSAVE_SAVE_COMMAND_AF40
+       BL   @TRACE_CLEAR_ALL_BREAKPOINTS             ;AF36 call TRACE_CLEAR_ALL_BREAKPOINTS
+       BL   @PROGSAVE_GET_PROGRAM_SIZE               ;AF3A call PROGSAVE_GET_PROGRAM_SIZE
+       JMP  PROGSAVE_SAVE_COMMAND_LOOP               ;AF3E go to PROGSAVE_SAVE_COMMAND_LOOP
+PROGSAVE_SAVE_COMMAND_AF40
+       BL   @PROGFILE_ERR_SYNTAX_ERROR               ;AF40 call PROGFILE_ERR_SYNTAX_ERROR
+PROGSAVE_SAVE_COMMAND_AF44
+       BL   @PROGFILE_SET_UP_WRITING                 ;AF44 call PROGFILE_SET_UP_WRITING
+       BL   @PROGFILE_OPEN_FILE                      ;AF48 call PROGFILE_OPEN_FILE
+       B    @PROGSAVE_SAVE_COMMAND_SET_LINE_PTR2     ;AF4C go to PROGSAVE_SAVE_COMMAND_SET_LINE_PTR2
+PROGSAVE_SAVE_COMMAND_AF50
+       SETO @>000E(R8)                               ;AF50 the field at R8+14 = >FFFF (all bits on)
+PROGSAVE_SAVE_COMMAND_CALL_CLEAR_ALL_BREAKPOINTS
+       BL   @TRACE_CLEAR_ALL_BREAKPOINTS             ;AF54 call TRACE_CLEAR_ALL_BREAKPOINTS
+       BL   @PROGSAVE_GET_PROGRAM_SIZE               ;AF58 call PROGSAVE_GET_PROGRAM_SIZE
+       BL   @PROGSAVE_GET_VIDEO_MEMORY_SIZE          ;AF5C call PROGSAVE_GET_VIDEO_MEMORY_SIZE
+       C    R0,@>000A(R8)                            ;AF60 compare R0 with the field at R8+10
+       JL   PROGSAVE_SAVE_COMMAND_LOOP               ;AF64 if lower, unsigned, go to PROGSAVE_SAVE_COMMAND_LOOP
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;AF66 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0008                                 ;AF6A add >0008 (8) to R0
+       MOV  R0,@CARTVARS_VAR_79BC                    ;AF6E copy R0 to CARTVARS_VAR_79BC
+       MOV  R0,@CARTVARS_VAR_79B6                    ;AF72 copy R0 to CARTVARS_VAR_79B6
+       MOV  R0,@CARTVARS_VAR_79BA                    ;AF76 copy R0 to CARTVARS_VAR_79BA
+       MOV  @PAD_LINE_TABLE_START,R2                 ;AF7A copy PAD_LINE_TABLE_START to R2
+       INCT R2                                       ;AF7E add 2 to R2
+       MOV  @PAD_LINE_TABLE_END,R1                   ;AF80 copy PAD_LINE_TABLE_END to R1
+       S    R1,R2                                    ;AF84 subtract R1 from R2
+       INCT R2                                       ;AF86 add 2 to R2
+       A    R2,@CARTVARS_VAR_79B6                    ;AF88 add R2 to CARTVARS_VAR_79B6
+       A    R2,@CARTVARS_VAR_79BA                    ;AF8C add R2 to CARTVARS_VAR_79BA
+       DEC  @CARTVARS_VAR_79BA                       ;AF90 subtract 1 from CARTVARS_VAR_79BA
+       MOV  @PAD_LINE_TABLE_END,R1                   ;AF94 copy PAD_LINE_TABLE_END to R1
+       BL   @BANKCALL_INDEXED                        ;AF98 call BANKCALL_INDEXED
+       DATA >101D                                    ;AF9C inline: call MOVE_VDP_WRITE_BANKED in bank 0
+       MOV  @PAD_LINE_TABLE_END,@PAD_LINE_PTR        ;AF9E copy PAD_LINE_TABLE_END to PAD_LINE_PTR
+       MOV  @CARTVARS_VAR_79BC,@CARTVARS_VAR_79B8    ;AFA4 copy CARTVARS_VAR_79BC to CARTVARS_VAR_79B8
+PROGSAVE_SAVE_COMMAND_LOOP2
+       MOV  @PAD_LINE_PTR,R0                         ;AFAA copy PAD_LINE_PTR to R0
+       INCT R0                                       ;AFAE add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;AFB0 call BANKCALL_INDEXED
+       DATA >1024                                    ;AFB4 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,R0                                    ;AFB6 copy R1 to R0
+       DEC  R0                                       ;AFB8 subtract 1 from R0
+       MOV  R0,R3                                    ;AFBA copy R0 to R3
+       BL   @BANKCALL_INDEXED                        ;AFBC call BANKCALL_INDEXED
+       DATA >1025                                    ;AFC0 inline: call BANKCOPY_READ_BYTE in bank 0
+       MOV  R1,R2                                    ;AFC2 copy R1 to R2
+       SRL  R2,8                                     ;AFC4 shift R2 right by 8 bits
+       INC  R2                                       ;AFC6 add 1 to R2
+       MOV  R2,R4                                    ;AFC8 copy R2 to R4
+       MOV  @CARTVARS_VAR_79B6,R0                    ;AFCA copy CARTVARS_VAR_79B6 to R0
+       MOV  R3,R1                                    ;AFCE copy R3 to R1
+       BL   @BANKCALL_INDEXED                        ;AFD0 call BANKCALL_INDEXED
+       DATA >101D                                    ;AFD4 inline: call MOVE_VDP_WRITE_BANKED in bank 0
+       MOV  @CARTVARS_VAR_79B6,@CARTVARS_VAR_79B4    ;AFD6 copy CARTVARS_VAR_79B6 to CARTVARS_VAR_79B4
+       INC  @CARTVARS_VAR_79B4                       ;AFDC add 1 to CARTVARS_VAR_79B4
+       MOV  @CARTVARS_VAR_79B8,R0                    ;AFE0 copy CARTVARS_VAR_79B8 to R0
+       INCT R0                                       ;AFE4 add 2 to R0
+       LI   R2,>0002                                 ;AFE6 R2 = >0002 (2)
+       LI   R1,CARTVARS_VAR_79B4                     ;AFEA R1 = address of CARTVARS_VAR_79B4
+       BL   @BANKCALL_INDEXED                        ;AFEE call BANKCALL_INDEXED
+       DATA >1614                                    ;AFF2 inline: call VDP_WRITE_BLOCK (no bank change)
+       A    R4,@CARTVARS_VAR_79B6                    ;AFF4 add R4 to CARTVARS_VAR_79B6
+       A    @SYSDATA_CONST_0004,@CARTVARS_VAR_79B8   ;AFF8 add SYSDATA_CONST_0004 to CARTVARS_VAR_79B8 [>0004]
+PROGSAVE_SAVE_COMMAND_CHECK_LINE_PTR
+       A    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;AFFE add SYSDATA_CONST_0004 to PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_START      ;B004 compare PAD_LINE_PTR with PAD_LINE_TABLE_START
+       JLE  PROGSAVE_SAVE_COMMAND_LOOP2              ;B00A if lower or same, unsigned, go to PROGSAVE_SAVE_COMMAND_LOOP2
+PROGSAVE_SAVE_COMMAND_B00C
+       MOV  @PROGFILE_DATA_AA90+2,R0                 ;B00C copy PROGFILE_DATA_AA90+2 to R0 [>37D7]
+PROGSAVE_SAVE_COMMAND_SET_LINE_PTR
+       S    @CARTVARS_VAR_79B6,R0                    ;B010 subtract CARTVARS_VAR_79B6 from R0
+       MOV  R0,@CARTVARS_VAR_79B2                    ;B014 copy R0 to CARTVARS_VAR_79B2
+       MOV  @PAD_LINE_TABLE_END,@PAD_LINE_PTR        ;B018 copy PAD_LINE_TABLE_END to PAD_LINE_PTR
+       MOV  @CARTVARS_VAR_79BC,@CARTVARS_VAR_79B8    ;B01E copy CARTVARS_VAR_79BC to CARTVARS_VAR_79B8
+PROGSAVE_SAVE_COMMAND_LOOP3
+       MOV  @CARTVARS_VAR_79B8,R0                    ;B024 copy CARTVARS_VAR_79B8 to R0
+       INCT R0                                       ;B028 add 2 to R0
+       LI   R1,CARTVARS_VAR_79B4                     ;B02A R1 = address of CARTVARS_VAR_79B4
+       LI   R2,>0002                                 ;B02E R2 = >0002 (2)
+       BL   @BANKCALL_INDEXED                        ;B032 call BANKCALL_INDEXED
+       DATA >1615                                    ;B036 inline: call VDP_READ_BLOCK (no bank change)
+       A    @CARTVARS_VAR_79B2,@CARTVARS_VAR_79B4    ;B038 add CARTVARS_VAR_79B2 to CARTVARS_VAR_79B4
+       MOV  @CARTVARS_VAR_79B8,R0                    ;B03E copy CARTVARS_VAR_79B8 to R0
+       INCT R0                                       ;B042 add 2 to R0
+       LI   R1,CARTVARS_VAR_79B4                     ;B044 R1 = address of CARTVARS_VAR_79B4
+       LI   R2,>0002                                 ;B048 R2 = >0002 (2)
+       BL   @BANKCALL_INDEXED                        ;B04C call BANKCALL_INDEXED
+       DATA >1614                                    ;B050 inline: call VDP_WRITE_BLOCK (no bank change)
+       A    @SYSDATA_CONST_0004,@CARTVARS_VAR_79B8   ;B052 add SYSDATA_CONST_0004 to CARTVARS_VAR_79B8 [>0004]
+       A    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;B058 add SYSDATA_CONST_0004 to PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_START      ;B05E compare PAD_LINE_PTR with PAD_LINE_TABLE_START
+       JLE  PROGSAVE_SAVE_COMMAND_LOOP3              ;B064 if lower or same, unsigned, go to PROGSAVE_SAVE_COMMAND_LOOP3
+       BL   @PROGSAVE_FILL_IN_HEADER                 ;B066 call PROGSAVE_FILL_IN_HEADER
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;B06A copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       MOV  R8,R1                                    ;B06E copy R8 to R1
+       INCT R1                                       ;B070 add 2 to R1
+       LI   R2,>0008                                 ;B072 R2 = >0008 (8)
+       BL   @BANKCALL_INDEXED                        ;B076 call BANKCALL_INDEXED
+PROGSAVE_DATA_B07A
+       DATA >1614                                    ;B07A inline: call VDP_WRITE_BLOCK (no bank change)
+       MOV  @CARTVARS_VAR_79B6,R0                    ;B07C copy CARTVARS_VAR_79B6 to R0
+       S    @CARTVARS_FREE_VIDEO_MEMORY,R0           ;B080 subtract CARTVARS_FREE_VIDEO_MEMORY from R0
+       MOV  R0,@>000A(R8)                            ;B084 copy R0 to the field at R8+10
+       MOV  R0,@SYSDATA_PAB_RECORD_NUMBER            ;B088 copy R0 to SYSDATA_PAB_RECORD_NUMBER
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,@SYSDATA_PAB_BUFFER ;B08C copy CARTVARS_FREE_VIDEO_MEMORY to SYSDATA_PAB_BUFFER
+       LI   R0,>0001                                 ;B092 R0 = >0001 (1)
+       BL   @BANKCALL_INDEXED                        ;B096 call BANKCALL_INDEXED
+       DATA >1203                                    ;B09A inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;B09C test R0 against zero
+       JNE  PROGSAVE_SAVE_COMMAND_B0A8               ;B09E if not equal (or not zero), go to PROGSAVE_SAVE_COMMAND_B0A8
+PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR
+       CLR  @CARTVARS_IO_ERROR                       ;B0A0 CARTVARS_IO_ERROR = 0
+PROGSAVE_SAVE_COMMAND_RETURN
+       MOV  *R10+,R11                                ;B0A4 restore the return address
+       B    *R11                                     ;B0A6 return to the caller
+PROGSAVE_SAVE_COMMAND_B0A8
+       JMP  PROGSAVE_WRITE_END_RECORD_RAISE_ERROR    ;B0A8 go to PROGSAVE_WRITE_END_RECORD_RAISE_ERROR
+PROGSAVE_SAVE_COMMAND_SET_LINE_PTR2
+       MOV  @PAD_LINE_TABLE_START,@PAD_LINE_PTR      ;B0AA copy PAD_LINE_TABLE_START to PAD_LINE_PTR
+PROGSAVE_SAVE_COMMAND_LOOP4
+       LI   R3,>7CF8                                 ;B0B0 R3 = address of the line buffer
+       MOV  @PAD_LINE_PTR,R0                         ;B0B4 copy PAD_LINE_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;B0B8 call BANKCALL_INDEXED
+       DATA >1024                                    ;B0BC inline: call BANKCOPY_READ_WORD in bank 0
+       MOVB R1,*R3+                                  ;B0BE copy byte R1 to the value at R3 (then step R3)
+       SWPB R1                                       ;B0C0 swap the two bytes of R1
+       MOVB R1,*R3+                                  ;B0C2 copy byte R1 to the value at R3 (then step R3)
+       INCT R0                                       ;B0C4 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;B0C6 call BANKCALL_INDEXED
+       DATA >1024                                    ;B0CA inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,R4                                    ;B0CC copy R1 to R4
+       MOV  R1,R0                                    ;B0CE copy R1 to R0
+       DEC  R0                                       ;B0D0 subtract 1 from R0
+       BL   @BANKCALL_INDEXED                        ;B0D2 call BANKCALL_INDEXED
+       DATA >1025                                    ;B0D6 inline: call BANKCOPY_READ_BYTE in bank 0
+       MOV  R1,R2                                    ;B0D8 copy R1 to R2
+       SRL  R2,8                                     ;B0DA shift R2 right by 8 bits
+       INCT R2                                       ;B0DC add 2 to R2
+       MOV  R2,R1                                    ;B0DE copy R2 to R1
+       DECT R2                                       ;B0E0 subtract 2 from R2
+       MOV  R1,@PAD_FAC+6                            ;B0E2 copy R1 to PAD_FAC+6
+       CI   R1,>00A3                                 ;B0E6 compare R1 with >00A3 (163)
+       JLE  PROGSAVE_SAVE_COMMAND_B0F8               ;B0EA if lower or same, unsigned, go to PROGSAVE_SAVE_COMMAND_B0F8
+       BL   @PROGSAVE_WRITE_END_RECORD               ;B0EC call PROGSAVE_WRITE_END_RECORD
+       BL   @ERROR_WARNING                           ;B0F0 call ERROR_WARNING
+       DATA >1803                                    ;B0F4 inline: argument for the call above
+       JMP  PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR     ;B0F6 go to PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR
+PROGSAVE_SAVE_COMMAND_B0F8
+       MOV  R3,R1                                    ;B0F8 copy R3 to R1
+       MOV  R4,R0                                    ;B0FA copy R4 to R0
+PROGSAVE_SAVE_COMMAND_CALL_COPY_BYTES
+       BL   @BANKCALL_INDEXED                        ;B0FC call BANKCALL_INDEXED
+       DATA >1023                                    ;B100 inline: call BANKCOPY_COPY_BYTES in bank 0
+       MOV  @PAD_FAC+7,@SYSDATA_FILE_NUMBER+1        ;B102 copy PAD_FAC+7 to SYSDATA_FILE_NUMBER+1
+       BL   @PROGFILE_WRITE_RECORD                   ;B108 call PROGFILE_WRITE_RECORD
+       S    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;B10C subtract SYSDATA_CONST_0004 from PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_END        ;B112 compare PAD_LINE_PTR with PAD_LINE_TABLE_END
+       JHE  PROGSAVE_SAVE_COMMAND_LOOP4              ;B118 if higher or same, unsigned, go to PROGSAVE_SAVE_COMMAND_LOOP4
+       BL   @PROGSAVE_WRITE_END_RECORD               ;B11A call PROGSAVE_WRITE_END_RECORD
+       JMP  PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR     ;B11E go to PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR
+*
+* --- PROGSAVE_WRITE_END_RECORD
+* Write the record >FFFF that ends a MERGE file
+* Called from 2 places
+PROGSAVE_WRITE_END_RECORD
+       DECT R10                                      ;B120 make room on the return stack
+       MOV  R11,*R10                                 ;B122 save the return address
+       LI   R3,>7CF8                                 ;B124 R3 = address of the line buffer
+       LI   R2,>0002                                 ;B128 R2 = >0002 (2)
+       MOV  R2,@PAD_FAC+6                            ;B12C copy R2 to PAD_FAC+6
+       SETO R0                                       ;B130 R0 = >FFFF (all bits on)
+       MOVB R0,*R3+                                  ;B132 copy byte R0 to the value at R3 (then step R3)
+       MOVB R0,*R3+                                  ;B134 copy byte R0 to the value at R3 (then step R3)
+       MOV  @PAD_FAC+7,@SYSDATA_FILE_NUMBER+1        ;B136 copy PAD_FAC+7 to SYSDATA_FILE_NUMBER+1
+       BL   @PROGFILE_WRITE_RECORD                   ;B13C call PROGFILE_WRITE_RECORD
+       BL   @PROGFILE_CLOSE_FILE                     ;B140 call PROGFILE_CLOSE_FILE
+       JMP  PROGSAVE_SAVE_COMMAND_RETURN             ;B144 go to PROGSAVE_SAVE_COMMAND_RETURN
+PROGSAVE_WRITE_END_RECORD_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;B146 call ERROR_REPORT
+*
+* --- PROGSAVE_WRITE_INTERNAL
+* Save the program as an INTERNAL file, 254 bytes in each record
+PROGSAVE_WRITE_INTERNAL
+       CLR  @SYSDATA_PAB_OPCODE                      ;B14A SYSDATA_PAB_OPCODE = 0
+       LI   R0,>1A00                                 ;B14E R0 = >1A00
+       MOVB R0,@SYSDATA_PAB_OPCODE+1                 ;B152 copy byte R0 to SYSDATA_PAB_OPCODE+1
+       LI   R0,>FE00                                 ;B156 R0 = >FE00 (-512)
+       MOVB R0,@SYSDATA_PAB_RECORD_LENGTH            ;B15A copy byte R0 to SYSDATA_PAB_RECORD_LENGTH
+       LI   R0,CARTVARS_ARGUMENTS                    ;B15E R0 = address of CARTVARS_ARGUMENTS
+       MOV  R0,@SYSDATA_FILE_BUFFER                  ;B162 copy R0 to SYSDATA_FILE_BUFFER
+       BL   @PROGFILE_OPEN_FILE                      ;B166 call PROGFILE_OPEN_FILE
+       BL   @PROGSAVE_BUILD_FILE_HEADER              ;B16A call PROGSAVE_BUILD_FILE_HEADER
+       LI   R0,>0A00                                 ;B16E R0 = >0A00
+       MOVB R0,@SYSDATA_FILE_NUMBER+1                ;B172 copy byte R0 to SYSDATA_FILE_NUMBER+1
+       BL   @PROGFILE_WRITE_RECORD                   ;B176 call PROGFILE_WRITE_RECORD
+       BL   @PROGFILE_ADD_ONE_TO_LINE_ADDRESSES      ;B17A call PROGFILE_ADD_ONE_TO_LINE_ADDRESSES
+PROGSAVE_WRITE_INTERNAL_LOOP
+       MOV  @CARTVARS_IMAGE_START,R0                 ;B17E copy CARTVARS_IMAGE_START to R0
+       LI   R1,CARTVARS_ARGUMENTS                    ;B182 R1 = address of CARTVARS_ARGUMENTS
+       LI   R2,>00FE                                 ;B186 R2 = >00FE (254)
+       A    R2,@CARTVARS_IMAGE_START                 ;B18A add R2 to CARTVARS_IMAGE_START
+       MOV  @CARTVARS_VAR_79CC,R3                    ;B18E copy CARTVARS_VAR_79CC to R3
+       CI   R3,>00FE                                 ;B192 compare R3 with >00FE (254)
+       JLE  PROGSAVE_WRITE_INTERNAL_CALL_COPY_BYTES  ;B196 if lower or same, unsigned, go to PROGSAVE_WRITE_INTERNAL_CALL_COPY_BYTES
+       S    R2,R3                                    ;B198 subtract R2 from R3
+       MOV  R3,@CARTVARS_VAR_79CC                    ;B19A copy R3 to CARTVARS_VAR_79CC
+       BL   @BANKCALL_INDEXED                        ;B19E call BANKCALL_INDEXED
+       DATA >1023                                    ;B1A2 inline: call BANKCOPY_COPY_BYTES in bank 0
+       LI   R0,>FE00                                 ;B1A4 R0 = >FE00 (-512)
+       MOVB R0,@SYSDATA_FILE_NUMBER+1                ;B1A8 copy byte R0 to SYSDATA_FILE_NUMBER+1
+       LI   R0,>0004                                 ;B1AC R0 = >0004 (4)
+       BL   @BANKCALL_INDEXED                        ;B1B0 call BANKCALL_INDEXED
+       DATA >1203                                    ;B1B4 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;B1B6 test R0 against zero
+       JEQ  PROGSAVE_WRITE_INTERNAL_LOOP             ;B1B8 if equal (or zero), go to PROGSAVE_WRITE_INTERNAL_LOOP
+PROGSAVE_WRITE_INTERNAL_LOOP2
+       MOV  R0,@CARTVARS_VAR_79D2                    ;B1BA copy R0 to CARTVARS_VAR_79D2
+       BL   @PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES ;B1BE call PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES
+       MOV  @CARTVARS_VAR_79D2,R0                    ;B1C2 copy CARTVARS_VAR_79D2 to R0
+       JMP  PROGSAVE_WRITE_END_RECORD_RAISE_ERROR    ;B1C6 go to PROGSAVE_WRITE_END_RECORD_RAISE_ERROR
+PROGSAVE_WRITE_INTERNAL_CALL_COPY_BYTES
+       MOV  @CARTVARS_VAR_79CC,R2                    ;B1C8 copy CARTVARS_VAR_79CC to R2
+       BL   @BANKCALL_INDEXED                        ;B1CC call BANKCALL_INDEXED
+       DATA >1023                                    ;B1D0 inline: call BANKCOPY_COPY_BYTES in bank 0
+       MOV  @CARTVARS_VAR_79CC,R2                    ;B1D2 copy CARTVARS_VAR_79CC to R2
+       SWPB R2                                       ;B1D6 swap the two bytes of R2
+       MOVB R2,@SYSDATA_FILE_NUMBER+1                ;B1D8 copy byte R2 to SYSDATA_FILE_NUMBER+1
+       LI   R0,>0004                                 ;B1DC R0 = >0004 (4)
+       BL   @BANKCALL_INDEXED                        ;B1E0 call BANKCALL_INDEXED
+       DATA >1203                                    ;B1E4 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;B1E6 test R0 against zero
+       JNE  PROGSAVE_WRITE_INTERNAL_LOOP2            ;B1E8 if not equal (or not zero), go to PROGSAVE_WRITE_INTERNAL_LOOP2
+       BL   @PROGFILE_CLOSE_FILE                     ;B1EA call PROGFILE_CLOSE_FILE
+       BL   @PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES ;B1EE call PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES
+       B    @PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR    ;B1F2 go to PROGSAVE_SAVE_COMMAND_CLEAR_IO_ERROR
+*
+* --- PROGSAVE_FILL_IN_HEADER
+* Fill in the addresses and the check word of the header
+* Called from 1 place
+PROGSAVE_FILL_IN_HEADER
+       MOV  @PROGFILE_DATA_AA90+2,R0                 ;B1F6 copy PROGFILE_DATA_AA90+2 to R0 [>37D7]
+       MOV  R0,@>0008(R8)                            ;B1FA copy R0 to the field at R8+8
+       MOV  @CARTVARS_VAR_79BA,R0                    ;B1FE copy CARTVARS_VAR_79BA to R0
+       A    @CARTVARS_VAR_79B2,R0                    ;B202 add CARTVARS_VAR_79B2 to R0
+       MOV  R0,@>0004(R8)                            ;B206 copy R0 to the field at R8+4
+       MOV  @CARTVARS_VAR_79BC,R0                    ;B20A copy CARTVARS_VAR_79BC to R0
+       A    @CARTVARS_VAR_79B2,R0                    ;B20E add CARTVARS_VAR_79B2 to R0
+       MOV  R0,@>0006(R8)                            ;B212 copy R0 to the field at R8+6
+       MOV  @>0004(R8),R0                            ;B216 copy the field at R8+4 to R0
+       MOV  @>0006(R8),R1                            ;B21A copy the field at R8+6 to R1
+       XOR  R1,R0                                    ;B21E exclusive-or R1 into R0
+       MOV  @>000E(R8),R1                            ;B220 copy the field at R8+14 to R1
+       JEQ  PROGSAVE_FILL_IN_HEADER_B228             ;B224 if equal (or zero), go to PROGSAVE_FILL_IN_HEADER_B228
+       NEG  R0                                       ;B226 negate R0
+PROGSAVE_FILL_IN_HEADER_B228
+       MOV  R0,@>0002(R8)                            ;B228 copy R0 to the field at R8+2
+       B    *R11                                     ;B22C return to the caller
+*
+* --- PROGSAVE_BUILD_FILE_HEADER
+* Called from 1 place
+PROGSAVE_BUILD_FILE_HEADER
+       LI   R8,CARTVARS_ARGUMENTS                    ;B22E R8 = address of CARTVARS_ARGUMENTS
+       MOV  @PROGFILE_DATA_AA90,*R8+                 ;B232 copy PROGFILE_DATA_AA90 to the value at R8 (then step R8) [>ABCD]
+       MOV  @PAD_LINE_TABLE_END,R0                   ;B236 copy PAD_LINE_TABLE_END to R0
+       MOV  R0,@CARTVARS_IMAGE_START                 ;B23A copy R0 to CARTVARS_IMAGE_START
+       INC  R0                                       ;B23E add 1 to R0
+       MOV  R0,*R8+                                  ;B240 copy R0 to the value at R8 (then step R8)
+       MOV  @PAD_LINE_TABLE_START,R1                 ;B242 copy PAD_LINE_TABLE_START to R1
+       AI   R1,>0004                                 ;B246 add >0004 (4) to R1
+       MOV  R1,*R8+                                  ;B24A copy R1 to the value at R8 (then step R8)
+       XOR  R0,R1                                    ;B24C exclusive-or R0 into R1
+       MOV  @CARTVARS_VAR_79D0,R0                    ;B24E copy CARTVARS_VAR_79D0 to R0
+       JEQ  PROGSAVE_BUILD_FILE_HEADER_GET_MEMORY_HIGH ;B252 if equal (or zero), go to PROGSAVE_BUILD_FILE_HEADER_GET_MEMORY_HIGH
+       NEG  R1                                       ;B254 negate R1
+PROGSAVE_BUILD_FILE_HEADER_GET_MEMORY_HIGH
+       MOV  R1,*R8+                                  ;B256 copy R1 to the value at R8 (then step R8)
+       MOV  @CARTVARS_MEMORY_HIGH,*R8                ;B258 copy CARTVARS_MEMORY_HIGH to the value at R8
+       INC  *R8                                      ;B25C add 1 to the value at R8
+       B    *R11                                     ;B25E return to the caller
+*
+* --- PROGSAVE_GET_VIDEO_MEMORY_SIZE
+* R0 = room for a memory image in video memory
+* Called from 1 place
+PROGSAVE_GET_VIDEO_MEMORY_SIZE
+       MOV  @PAD_VDP_TOP,R0                          ;B260 copy PAD_VDP_TOP to R0
+       S    @CARTVARS_FREE_VIDEO_MEMORY,R0           ;B264 subtract CARTVARS_FREE_VIDEO_MEMORY from R0
+       INC  R0                                       ;B268 add 1 to R0
+       S    @SYSDATA_VAR_60E6,R0                     ;B26A subtract SYSDATA_VAR_60E6 from R0
+       AI   R0,>FF00                                 ;B26E add >FF00 (-256) to R0
+       B    *R11                                     ;B272 return to the caller
+*
+* --- PROGSAVE_GET_PROGRAM_SIZE
+* Store the size of the program
+* Called from 2 places
+PROGSAVE_GET_PROGRAM_SIZE
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;B274 copy CARTVARS_MEMORY_HIGH to R0
+       S    @PAD_LINE_TABLE_END,R0                   ;B278 subtract PAD_LINE_TABLE_END from R0
+       INC  R0                                       ;B27C add 1 to R0
+       MOV  R0,@>000A(R8)                            ;B27E copy R0 to the field at R8+10
+       B    *R11                                     ;B282 return to the caller

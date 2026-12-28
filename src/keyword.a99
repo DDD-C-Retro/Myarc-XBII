@@ -1,0 +1,898 @@
+* ======================================================================
+* Module KEYWORD - BASIC keyword tables
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >2D1E
+*
+* Three tables: an index from token to keyword, an index by keyword
+* length, and the keywords themselves. Each keyword is stored as token,
+* length, text. They are used to turn typed text into tokens and tokens
+* back into text.
+*
+* Routines:
+*   KEYWORD_INDEX_BY_TOKEN
+*   KEYWORD_INDEX_BY_LENGTH
+*   KEYWORD_NAME_IF
+*   KEYWORD_NAME_GO
+*   KEYWORD_NAME_GOTO
+*   KEYWORD_NAME_GOSUB
+*   KEYWORD_NAME_DIM
+*   KEYWORD_NAME_FOR
+*   KEYWORD_NAME_BREAK
+*   KEYWORD_NAME_TRACE
+*   KEYWORD_NAME_INPUT
+*   KEYWORD_NAME_RANDOMIZE
+*   KEYWORD_NAME_ON
+*   KEYWORD_NAME_PRINT
+*   KEYWORD_NAME_SUB
+*   KEYWORD_NAME_IMAGE
+*   KEYWORD_NAME_WARNING
+*   KEYWORD_NAME_SUBEND
+*   KEYWORD_NAME_RUN
+*   KEYWORD_NAME_THEN
+*   KEYWORD_NAME_TO
+*   KEYWORD_NAME_STEP
+*   KEYWORD_NAME_COMMA
+*   KEYWORD_NAME_COLON
+*   KEYWORD_NAME_OPEN_PAREN
+*   KEYWORD_NAME_OR
+*   KEYWORD_NAME_AND
+*   KEYWORD_NAME_NOT
+*   KEYWORD_NAME_LESS
+*   KEYWORD_NAME_PLUS
+*   KEYWORD_NAME_MULTIPLY
+*   KEYWORD_NAME_POWER
+*   KEYWORD_NAME_ABS
+*   KEYWORD_NAME_COS
+*   KEYWORD_NAME_INT
+*   KEYWORD_NAME_SGN
+*   KEYWORD_NAME_SQR
+*   KEYWORD_NAME_LEN
+*   KEYWORD_NAME_SEG_STR
+*   KEYWORD_NAME_POS
+*   KEYWORD_NAME_STR_STR
+*   KEYWORD_NAME_ASC
+*   KEYWORD_NAME_MAX
+*   KEYWORD_NAME_RPT_STR
+*   KEYWORD_NAME_VALHEX
+*   KEYWORD_NAME_TERMCHAR
+*   KEYWORD_NAME_ALPHA
+*   KEYWORD_NAME_DIGIT
+*   KEYWORD_NAME_USING
+*   KEYWORD_NAME_AT
+*   KEYWORD_NAME_BASE
+*   KEYWORD_NAME_CONTINUE
+*   KEYWORD_NAME_VARIABLE
+*   KEYWORD_NAME_RELATIVE
+*   KEYWORD_NAME_INTERNAL
+*   KEYWORD_NAME_SEQUENTIAL
+*   KEYWORD_NAME_OUTPUT
+*   KEYWORD_NAME_UPDATE
+*   KEYWORD_NAME_APPEND
+*   KEYWORD_NAME_FIXED
+*   KEYWORD_NAME_TAB
+*   KEYWORD_NAME_VALIDATE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- KEYWORD_INDEX_BY_TOKEN
+KEYWORD_INDEX_BY_TOKEN
+       DATA KEYWORD_DATA_2F2E                        ;2D1E token >80: unused
+       DATA KEYWORD_DATA_2F30+1                      ;2D20 token >81: ELSE
+       DATA KEYWORD_DATA_2F36+1                      ;2D22 token >82: ::
+       DATA KEYWORD_DATA_2F3A+1                      ;2D24 token >83: !
+       DATA KEYWORD_NAME_IF                          ;2D26 token >84: IF
+       DATA KEYWORD_NAME_GO                          ;2D28 token >85: GO
+       DATA KEYWORD_NAME_GOTO                        ;2D2A token >86: GOTO
+       DATA KEYWORD_NAME_GOSUB                       ;2D2C token >87: GOSUB
+       DATA KEYWORD_TEXT_GOSUB+5                     ;2D2E token >88: RETURN
+       DATA KEYWORD_TEXT_ETURN+5                     ;2D30 token >89: DEF
+       DATA KEYWORD_NAME_DIM                         ;2D32 token >8A: DIM
+       DATA KEYWORD_DATA_2F64+1                      ;2D34 token >8B: END
+       DATA KEYWORD_NAME_FOR                         ;2D36 token >8C: FOR
+       DATA KEYWORD_DATA_2F6E+1                      ;2D38 token >8D: LET
+       DATA KEYWORD_NAME_BREAK                       ;2D3A token >8E: BREAK
+       DATA KEYWORD_TEXT_BREAK+5                     ;2D3C token >8F: UNBREAK
+       DATA KEYWORD_NAME_TRACE                       ;2D3E token >90: TRACE
+       DATA KEYWORD_TEXT_TRACE+5                     ;2D40 token >91: UNTRACE
+       DATA KEYWORD_NAME_INPUT                       ;2D42 token >92: INPUT
+       DATA KEYWORD_TEXT_INPUT+5                     ;2D44 token >93: DATA
+       DATA KEYWORD_DATA_2FA0+1                      ;2D46 token >94: RESTORE
+       DATA KEYWORD_NAME_RANDOMIZE                   ;2D48 token >95: RANDOMIZE
+       DATA KEYWORD_TEXT_RANDOMIZE+9                 ;2D4A token >96: NEXT
+       DATA KEYWORD_DATA_2FBA+1                      ;2D4C token >97: READ
+       DATA KEYWORD_DATA_2FC0+1                      ;2D4E token >98: STOP
+       DATA KEYWORD_DATA_2FC6+1                      ;2D50 token >99: DELETE
+       DATA KEYWORD_TEXT_ELETE+5                     ;2D52 token >9A: REM
+       DATA KEYWORD_NAME_ON                          ;2D54 token >9B: ON
+       DATA KEYWORD_NAME_PRINT                       ;2D56 token >9C: PRINT
+       DATA KEYWORD_TEXT_PRINT+5                     ;2D58 token >9D: CALL
+       DATA KEYWORD_DATA_2FE4+1                      ;2D5A token >9E: OPTION
+       DATA KEYWORD_TEXT_PTION+5                     ;2D5C token >9F: OPEN
+       DATA KEYWORD_DATA_2FF2+1                      ;2D5E token >A0: CLOSE
+       DATA KEYWORD_NAME_SUB                         ;2D60 token >A1: SUB
+       DATA KEYWORD_DATA_2FFE+1                      ;2D62 token >A2: DISPLAY
+       DATA KEYWORD_NAME_IMAGE                       ;2D64 token >A3: IMAGE
+       DATA KEYWORD_TEXT_IMAGE+5                     ;2D66 token >A4: ACCEPT
+       DATA KEYWORD_TEXT_CCEPT+5                     ;2D68 token >A5: ERROR
+       DATA KEYWORD_NAME_WARNING                     ;2D6A token >A6: WARNING
+       DATA KEYWORD_TEXT_WARNING+7                   ;2D6C token >A7: SUBEXIT
+       DATA KEYWORD_NAME_SUBEND                      ;2D6E token >A8: SUBEND
+       DATA KEYWORD_NAME_RUN                         ;2D70 token >A9: RUN
+       DATA KEYWORD_DATA_303C+1                      ;2D72 token >AA: LINPUT
+       DATA KEYWORD_DATA_2F2E                        ;2D74 token >AB: unused
+       DATA KEYWORD_DATA_2F2E                        ;2D76 token >AC: unused
+       DATA KEYWORD_DATA_2F2E                        ;2D78 token >AD: unused
+       DATA KEYWORD_TEXT_INPUT2+5                    ;2D7A token >AE: DEFINT
+       DATA KEYWORD_TEXT_EFINT+5                     ;2D7C token >AF: DEFREAL
+       DATA KEYWORD_NAME_THEN                        ;2D7E token >B0: THEN
+       DATA KEYWORD_NAME_TO                          ;2D80 token >B1: TO
+       DATA KEYWORD_NAME_STEP                        ;2D82 token >B2: STEP
+       DATA KEYWORD_NAME_COMMA                       ;2D84 token >B3: ,
+       DATA KEYWORD_DATA_3068+1                      ;2D86 token >B4: ;
+       DATA KEYWORD_NAME_COLON                       ;2D88 token >B5: :
+       DATA KEYWORD_DATA_306E+1                      ;2D8A token >B6: )
+       DATA KEYWORD_NAME_OPEN_PAREN                  ;2D8C token >B7: (
+       DATA KEYWORD_DATA_3074+1                      ;2D8E token >B8: &
+       DATA KEYWORD_DATA_2F2E                        ;2D90 token >B9: unused
+       DATA KEYWORD_NAME_OR                          ;2D92 token >BA: OR
+       DATA KEYWORD_NAME_AND                         ;2D94 token >BB: AND
+       DATA KEYWORD_DATA_3080+1                      ;2D96 token >BC: XOR
+       DATA KEYWORD_NAME_NOT                         ;2D98 token >BD: NOT
+       DATA KEYWORD_DATA_308A+1                      ;2D9A token >BE: =
+       DATA KEYWORD_NAME_LESS                        ;2D9C token >BF: <
+       DATA KEYWORD_DATA_3090+1                      ;2D9E token >C0: >
+       DATA KEYWORD_NAME_PLUS                        ;2DA0 token >C1: +
+       DATA KEYWORD_DATA_3096+1                      ;2DA2 token >C2: -
+       DATA KEYWORD_NAME_MULTIPLY                    ;2DA4 token >C3: *
+       DATA KEYWORD_DATA_309C+1                      ;2DA6 token >C4: /
+       DATA KEYWORD_NAME_POWER                       ;2DA8 token >C5: ^
+       DATA KEYWORD_DATA_2F2E                        ;2DAA token >C6: unused
+       DATA KEYWORD_DATA_2F2E                        ;2DAC token >C7: unused
+       DATA KEYWORD_DATA_2F2E                        ;2DAE token >C8: unused
+       DATA KEYWORD_DATA_2F2E                        ;2DB0 token >C9: unused
+       DATA KEYWORD_DATA_30A2+1                      ;2DB2 token >CA: EOF
+       DATA KEYWORD_NAME_ABS                         ;2DB4 token >CB: ABS
+       DATA KEYWORD_DATA_30AC+1                      ;2DB6 token >CC: ATN
+       DATA KEYWORD_NAME_COS                         ;2DB8 token >CD: COS
+       DATA KEYWORD_DATA_30B6+1                      ;2DBA token >CE: EXP
+       DATA KEYWORD_NAME_INT                         ;2DBC token >CF: INT
+       DATA KEYWORD_DATA_30C0+1                      ;2DBE token >D0: LOG
+       DATA KEYWORD_NAME_SGN                         ;2DC0 token >D1: SGN
+       DATA KEYWORD_DATA_30CA+1                      ;2DC2 token >D2: SIN
+       DATA KEYWORD_NAME_SQR                         ;2DC4 token >D3: SQR
+       DATA KEYWORD_DATA_30D4+1                      ;2DC6 token >D4: TAN
+       DATA KEYWORD_NAME_LEN                         ;2DC8 token >D5: LEN
+       DATA KEYWORD_DATA_30DE+1                      ;2DCA token >D6: CHR$
+       DATA KEYWORD_DATA_30E4+1                      ;2DCC token >D7: RND
+       DATA KEYWORD_NAME_SEG_STR                     ;2DCE token >D8: SEG$
+       DATA KEYWORD_NAME_POS                         ;2DD0 token >D9: POS
+       DATA KEYWORD_DATA_30F4+1                      ;2DD2 token >DA: VAL
+       DATA KEYWORD_NAME_STR_STR                     ;2DD4 token >DB: STR$
+       DATA KEYWORD_NAME_ASC                         ;2DD6 token >DC: ASC
+       DATA KEYWORD_DATA_3104+1                      ;2DD8 token >DD: PI
+       DATA KEYWORD_DATA_3108+1                      ;2DDA token >DE: REC
+       DATA KEYWORD_NAME_MAX                         ;2DDC token >DF: MAX
+       DATA KEYWORD_DATA_3112+1                      ;2DDE token >E0: MIN
+       DATA KEYWORD_NAME_RPT_STR                     ;2DE0 token >E1: RPT$
+       DATA KEYWORD_NAME_VALHEX                      ;2DE2 token >E2: VALHEX
+       DATA KEYWORD_DATA_2F2E                        ;2DE4 token >E3: unused
+       DATA KEYWORD_NAME_TERMCHAR                    ;2DE6 token >E4: TERMCHAR
+       DATA KEYWORD_DATA_2F2E                        ;2DE8 token >E5: unused
+       DATA KEYWORD_NAME_ALPHA                       ;2DEA token >E6: ALPHA
+       DATA KEYWORD_TEXT_ALPHA+5                     ;2DEC token >E7: LALPHA
+       DATA KEYWORD_TEXT_ALPHA2+5                    ;2DEE token >E8: NUMERIC
+       DATA KEYWORD_NAME_DIGIT                       ;2DF0 token >E9: DIGIT
+       DATA KEYWORD_TEXT_DIGIT+5                     ;2DF2 token >EA: UALPHA
+       DATA KEYWORD_TEXT_ALPHA3+5                    ;2DF4 token >EB: SIZE
+       DATA KEYWORD_DATA_315C+1                      ;2DF6 token >EC: ALL
+       DATA KEYWORD_NAME_USING                       ;2DF8 token >ED: USING
+       DATA KEYWORD_TEXT_USING+5                     ;2DFA token >EE: BEEP
+       DATA KEYWORD_DATA_316E+1                      ;2DFC token >EF: ERASE
+       DATA KEYWORD_NAME_AT                          ;2DFE token >F0: AT
+       DATA KEYWORD_NAME_BASE                        ;2E00 token >F1: BASE
+       DATA KEYWORD_NAME_CONTINUE                    ;2E02 token >F2: CONTINUE
+       DATA KEYWORD_NAME_VARIABLE                    ;2E04 token >F3: VARIABLE
+       DATA KEYWORD_NAME_RELATIVE                    ;2E06 token >F4: RELATIVE
+       DATA KEYWORD_NAME_INTERNAL                    ;2E08 token >F5: INTERNAL
+       DATA KEYWORD_NAME_SEQUENTIAL                  ;2E0A token >F6: SEQUENTIAL
+       DATA KEYWORD_NAME_OUTPUT                      ;2E0C token >F7: OUTPUT
+       DATA KEYWORD_NAME_UPDATE                      ;2E0E token >F8: UPDATE
+       DATA KEYWORD_NAME_APPEND                      ;2E10 token >F9: APPEND
+       DATA KEYWORD_NAME_FIXED                       ;2E12 token >FA: FIXED
+       DATA KEYWORD_TEXT_FIXED+5                     ;2E14 token >FB: PERMANENT
+       DATA KEYWORD_NAME_TAB                         ;2E16 token >FC: TAB
+       DATA KEYWORD_DATA_31E2+1                      ;2E18 token >FD: #
+       DATA KEYWORD_NAME_VALIDATE                    ;2E1A token >FE: VALIDATE
+       DATA KEYWORD_DATA_2F2E                        ;2E1C token >FF: unused
+*
+* --- KEYWORD_INDEX_BY_LENGTH
+KEYWORD_INDEX_BY_LENGTH
+       DATA KEYWORD_DATA_2E32                        ;2E1E address of KEYWORD_DATA_2E32
+       DATA KEYWORD_DATA_2E54                        ;2E20 address of KEYWORD_DATA_2E54
+       DATA KEYWORD_DATA_2E66                        ;2E22 address of KEYWORD_DATA_2E66
+       DATA KEYWORD_DATA_2EA8                        ;2E24 address of KEYWORD_DATA_2EA8
+       DATA KEYWORD_DATA_2ECC                        ;2E26 address of KEYWORD_DATA_2ECC
+       DATA KEYWORD_DATA_2EE8                        ;2E28 address of KEYWORD_DATA_2EE8
+       DATA KEYWORD_DATA_2F04                        ;2E2A address of KEYWORD_DATA_2F04
+       DATA KEYWORD_DATA_2F16                        ;2E2C address of KEYWORD_DATA_2F16
+       DATA KEYWORD_DATA_2F24                        ;2E2E address of KEYWORD_DATA_2F24
+       DATA KEYWORD_DATA_2F2A                        ;2E30 address of KEYWORD_DATA_2F2A
+KEYWORD_DATA_2E32
+       DATA >0010                                    ;2E32 constant 16
+       DATA KEYWORD_DATA_2F3A+1                      ;2E34 address of KEYWORD_DATA_2F3A+1
+       DATA KEYWORD_DATA_31E2+1                      ;2E36 address of KEYWORD_DATA_31E2+1
+       DATA KEYWORD_DATA_3074+1                      ;2E38 address of KEYWORD_DATA_3074+1
+       DATA KEYWORD_NAME_OPEN_PAREN                  ;2E3A address of KEYWORD_NAME_OPEN_PAREN
+       DATA KEYWORD_DATA_306E+1                      ;2E3C address of KEYWORD_DATA_306E+1
+       DATA KEYWORD_NAME_MULTIPLY                    ;2E3E address of KEYWORD_NAME_MULTIPLY
+       DATA KEYWORD_NAME_PLUS                        ;2E40 address of KEYWORD_NAME_PLUS
+       DATA KEYWORD_NAME_COMMA                       ;2E42 address of KEYWORD_NAME_COMMA
+       DATA KEYWORD_DATA_3096+1                      ;2E44 address of KEYWORD_DATA_3096+1
+       DATA KEYWORD_DATA_309C+1                      ;2E46 address of KEYWORD_DATA_309C+1
+       DATA KEYWORD_NAME_COLON                       ;2E48 address of KEYWORD_NAME_COLON
+       DATA KEYWORD_DATA_3068+1                      ;2E4A address of KEYWORD_DATA_3068+1
+       DATA KEYWORD_NAME_LESS                        ;2E4C address of KEYWORD_NAME_LESS
+       DATA KEYWORD_DATA_308A+1                      ;2E4E address of KEYWORD_DATA_308A+1
+       DATA KEYWORD_DATA_3090+1                      ;2E50 address of KEYWORD_DATA_3090+1
+       DATA KEYWORD_NAME_POWER                       ;2E52 address of KEYWORD_NAME_POWER
+KEYWORD_DATA_2E54
+       DATA >0008                                    ;2E54 constant 8
+       DATA KEYWORD_DATA_2F36+1                      ;2E56 address of KEYWORD_DATA_2F36+1
+       DATA KEYWORD_NAME_AT                          ;2E58 address of KEYWORD_NAME_AT
+       DATA KEYWORD_NAME_GO                          ;2E5A address of KEYWORD_NAME_GO
+       DATA KEYWORD_NAME_IF                          ;2E5C address of KEYWORD_NAME_IF
+       DATA KEYWORD_NAME_ON                          ;2E5E address of KEYWORD_NAME_ON
+       DATA KEYWORD_NAME_OR                          ;2E60 address of KEYWORD_NAME_OR
+       DATA KEYWORD_DATA_3104+1                      ;2E62 address of KEYWORD_DATA_3104+1
+       DATA KEYWORD_NAME_TO                          ;2E64 address of KEYWORD_NAME_TO
+KEYWORD_DATA_2E66
+       DATA >0020                                    ;2E66 constant 32
+       DATA KEYWORD_NAME_ABS                         ;2E68 address of KEYWORD_NAME_ABS
+       DATA KEYWORD_DATA_315C+1                      ;2E6A address of KEYWORD_DATA_315C+1
+       DATA KEYWORD_NAME_AND                         ;2E6C address of KEYWORD_NAME_AND
+       DATA KEYWORD_NAME_ASC                         ;2E6E address of KEYWORD_NAME_ASC
+       DATA KEYWORD_DATA_30AC+1                      ;2E70 address of KEYWORD_DATA_30AC+1
+       DATA KEYWORD_NAME_COS                         ;2E72 address of KEYWORD_NAME_COS
+       DATA KEYWORD_TEXT_ETURN+5                     ;2E74 address of KEYWORD_TEXT_ETURN+5
+       DATA KEYWORD_NAME_DIM                         ;2E76 address of KEYWORD_NAME_DIM
+       DATA KEYWORD_DATA_2F64+1                      ;2E78 address of KEYWORD_DATA_2F64+1
+       DATA KEYWORD_DATA_30A2+1                      ;2E7A address of KEYWORD_DATA_30A2+1
+       DATA KEYWORD_DATA_30B6+1                      ;2E7C address of KEYWORD_DATA_30B6+1
+       DATA KEYWORD_NAME_FOR                         ;2E7E address of KEYWORD_NAME_FOR
+       DATA KEYWORD_NAME_INT                         ;2E80 address of KEYWORD_NAME_INT
+       DATA KEYWORD_NAME_LEN                         ;2E82 address of KEYWORD_NAME_LEN
+       DATA KEYWORD_DATA_2F6E+1                      ;2E84 address of KEYWORD_DATA_2F6E+1
+       DATA KEYWORD_DATA_30C0+1                      ;2E86 address of KEYWORD_DATA_30C0+1
+       DATA KEYWORD_NAME_MAX                         ;2E88 address of KEYWORD_NAME_MAX
+       DATA KEYWORD_DATA_3112+1                      ;2E8A address of KEYWORD_DATA_3112+1
+       DATA KEYWORD_NAME_NOT                         ;2E8C address of KEYWORD_NAME_NOT
+       DATA KEYWORD_NAME_POS                         ;2E8E address of KEYWORD_NAME_POS
+       DATA KEYWORD_DATA_3108+1                      ;2E90 address of KEYWORD_DATA_3108+1
+       DATA KEYWORD_TEXT_ELETE+5                     ;2E92 address of KEYWORD_TEXT_ELETE+5
+       DATA KEYWORD_DATA_30E4+1                      ;2E94 address of KEYWORD_DATA_30E4+1
+       DATA KEYWORD_NAME_RUN                         ;2E96 address of KEYWORD_NAME_RUN
+       DATA KEYWORD_NAME_SGN                         ;2E98 address of KEYWORD_NAME_SGN
+       DATA KEYWORD_DATA_30CA+1                      ;2E9A address of KEYWORD_DATA_30CA+1
+       DATA KEYWORD_NAME_SQR                         ;2E9C address of KEYWORD_NAME_SQR
+       DATA KEYWORD_NAME_SUB                         ;2E9E address of KEYWORD_NAME_SUB
+       DATA KEYWORD_NAME_TAB                         ;2EA0 address of KEYWORD_NAME_TAB
+       DATA KEYWORD_DATA_30D4+1                      ;2EA2 address of KEYWORD_DATA_30D4+1
+       DATA KEYWORD_DATA_30F4+1                      ;2EA4 address of KEYWORD_DATA_30F4+1
+       DATA KEYWORD_DATA_3080+1                      ;2EA6 address of KEYWORD_DATA_3080+1
+KEYWORD_DATA_2EA8
+       DATA >0011                                    ;2EA8 constant 17
+       DATA KEYWORD_NAME_BASE                        ;2EAA address of KEYWORD_NAME_BASE
+       DATA KEYWORD_TEXT_USING+5                     ;2EAC address of KEYWORD_TEXT_USING+5
+       DATA KEYWORD_TEXT_PRINT+5                     ;2EAE address of KEYWORD_TEXT_PRINT+5
+       DATA KEYWORD_DATA_30DE+1                      ;2EB0 address of KEYWORD_DATA_30DE+1
+       DATA KEYWORD_TEXT_INPUT+5                     ;2EB2 address of KEYWORD_TEXT_INPUT+5
+       DATA KEYWORD_DATA_2F30+1                      ;2EB4 address of KEYWORD_DATA_2F30+1
+       DATA KEYWORD_NAME_GOTO                        ;2EB6 address of KEYWORD_NAME_GOTO
+       DATA KEYWORD_TEXT_RANDOMIZE+9                 ;2EB8 address of KEYWORD_TEXT_RANDOMIZE+9
+       DATA KEYWORD_TEXT_PTION+5                     ;2EBA address of KEYWORD_TEXT_PTION+5
+       DATA KEYWORD_DATA_2FBA+1                      ;2EBC address of KEYWORD_DATA_2FBA+1
+       DATA KEYWORD_NAME_RPT_STR                     ;2EBE address of KEYWORD_NAME_RPT_STR
+       DATA KEYWORD_NAME_SEG_STR                     ;2EC0 address of KEYWORD_NAME_SEG_STR
+       DATA KEYWORD_TEXT_ALPHA3+5                    ;2EC2 address of KEYWORD_TEXT_ALPHA3+5
+       DATA KEYWORD_NAME_STEP                        ;2EC4 address of KEYWORD_NAME_STEP
+       DATA KEYWORD_DATA_2FC0+1                      ;2EC6 address of KEYWORD_DATA_2FC0+1
+       DATA KEYWORD_NAME_STR_STR                     ;2EC8 address of KEYWORD_NAME_STR_STR
+       DATA KEYWORD_NAME_THEN                        ;2ECA address of KEYWORD_NAME_THEN
+KEYWORD_DATA_2ECC
+       DATA >000D                                    ;2ECC constant 13
+       DATA KEYWORD_NAME_ALPHA                       ;2ECE address of KEYWORD_NAME_ALPHA
+       DATA KEYWORD_NAME_BREAK                       ;2ED0 address of KEYWORD_NAME_BREAK
+       DATA KEYWORD_DATA_2FF2+1                      ;2ED2 address of KEYWORD_DATA_2FF2+1
+       DATA KEYWORD_NAME_DIGIT                       ;2ED4 address of KEYWORD_NAME_DIGIT
+       DATA KEYWORD_DATA_316E+1                      ;2ED6 address of KEYWORD_DATA_316E+1
+       DATA KEYWORD_TEXT_CCEPT+5                     ;2ED8 address of KEYWORD_TEXT_CCEPT+5
+       DATA KEYWORD_NAME_FIXED                       ;2EDA address of KEYWORD_NAME_FIXED
+       DATA KEYWORD_NAME_GOSUB                       ;2EDC address of KEYWORD_NAME_GOSUB
+       DATA KEYWORD_NAME_IMAGE                       ;2EDE address of KEYWORD_NAME_IMAGE
+       DATA KEYWORD_NAME_INPUT                       ;2EE0 address of KEYWORD_NAME_INPUT
+       DATA KEYWORD_NAME_PRINT                       ;2EE2 address of KEYWORD_NAME_PRINT
+       DATA KEYWORD_NAME_TRACE                       ;2EE4 address of KEYWORD_NAME_TRACE
+       DATA KEYWORD_NAME_USING                       ;2EE6 address of KEYWORD_NAME_USING
+KEYWORD_DATA_2EE8
+       DATA >000D                                    ;2EE8 constant 13
+       DATA KEYWORD_TEXT_IMAGE+5                     ;2EEA address of KEYWORD_TEXT_IMAGE+5
+       DATA KEYWORD_NAME_APPEND                      ;2EEC address of KEYWORD_NAME_APPEND
+       DATA KEYWORD_TEXT_INPUT2+5                    ;2EEE address of KEYWORD_TEXT_INPUT2+5
+       DATA KEYWORD_DATA_2FC6+1                      ;2EF0 address of KEYWORD_DATA_2FC6+1
+       DATA KEYWORD_TEXT_ALPHA+5                     ;2EF2 address of KEYWORD_TEXT_ALPHA+5
+       DATA KEYWORD_DATA_303C+1                      ;2EF4 address of KEYWORD_DATA_303C+1
+       DATA KEYWORD_DATA_2FE4+1                      ;2EF6 address of KEYWORD_DATA_2FE4+1
+       DATA KEYWORD_NAME_OUTPUT                      ;2EF8 address of KEYWORD_NAME_OUTPUT
+       DATA KEYWORD_TEXT_GOSUB+5                     ;2EFA address of KEYWORD_TEXT_GOSUB+5
+       DATA KEYWORD_NAME_SUBEND                      ;2EFC address of KEYWORD_NAME_SUBEND
+       DATA KEYWORD_TEXT_DIGIT+5                     ;2EFE address of KEYWORD_TEXT_DIGIT+5
+       DATA KEYWORD_NAME_UPDATE                      ;2F00 address of KEYWORD_NAME_UPDATE
+       DATA KEYWORD_NAME_VALHEX                      ;2F02 address of KEYWORD_NAME_VALHEX
+KEYWORD_DATA_2F04
+       DATA >0008                                    ;2F04 constant 8
+       DATA KEYWORD_TEXT_EFINT+5                     ;2F06 address of KEYWORD_TEXT_EFINT+5
+       DATA KEYWORD_DATA_2FFE+1                      ;2F08 address of KEYWORD_DATA_2FFE+1
+       DATA KEYWORD_TEXT_ALPHA2+5                    ;2F0A address of KEYWORD_TEXT_ALPHA2+5
+       DATA KEYWORD_DATA_2FA0+1                      ;2F0C address of KEYWORD_DATA_2FA0+1
+       DATA KEYWORD_TEXT_WARNING+7                   ;2F0E address of KEYWORD_TEXT_WARNING+7
+       DATA KEYWORD_TEXT_BREAK+5                     ;2F10 address of KEYWORD_TEXT_BREAK+5
+       DATA KEYWORD_TEXT_TRACE+5                     ;2F12 address of KEYWORD_TEXT_TRACE+5
+       DATA KEYWORD_NAME_WARNING                     ;2F14 address of KEYWORD_NAME_WARNING
+KEYWORD_DATA_2F16
+       DATA >0006                                    ;2F16 constant 6
+       DATA KEYWORD_NAME_CONTINUE                    ;2F18 address of KEYWORD_NAME_CONTINUE
+       DATA KEYWORD_NAME_INTERNAL                    ;2F1A address of KEYWORD_NAME_INTERNAL
+       DATA KEYWORD_NAME_RELATIVE                    ;2F1C address of KEYWORD_NAME_RELATIVE
+       DATA KEYWORD_NAME_TERMCHAR                    ;2F1E address of KEYWORD_NAME_TERMCHAR
+       DATA KEYWORD_NAME_VALIDATE                    ;2F20 address of KEYWORD_NAME_VALIDATE
+       DATA KEYWORD_NAME_VARIABLE                    ;2F22 address of KEYWORD_NAME_VARIABLE
+KEYWORD_DATA_2F24
+       DATA >0002                                    ;2F24 constant 2
+       DATA KEYWORD_TEXT_FIXED+5                     ;2F26 address of KEYWORD_TEXT_FIXED+5
+       DATA KEYWORD_NAME_RANDOMIZE                   ;2F28 address of KEYWORD_NAME_RANDOMIZE
+KEYWORD_DATA_2F2A
+       DATA >0001                                    ;2F2A constant 1
+       DATA KEYWORD_NAME_SEQUENTIAL                  ;2F2C address of KEYWORD_NAME_SEQUENTIAL
+KEYWORD_DATA_2F2E
+       DATA >8001                                    ;2F2E constant, bytes 128 and 1
+KEYWORD_DATA_2F30
+       DATA >2081                                    ;2F30 constant, bytes 32 and 129
+       DATA >0445                                    ;2F32 constant, bytes 4 and 69
+       DATA >4C53                                    ;2F34 constant, bytes 76 and 83
+KEYWORD_DATA_2F36
+       DATA >4582                                    ;2F36 constant, bytes 69 and 130
+       DATA >023A                                    ;2F38 constant 570
+KEYWORD_DATA_2F3A
+       DATA >3A83                                    ;2F3A constant, bytes 58 and 131
+       DATA >0121                                    ;2F3C constant 289
+*
+* --- KEYWORD_NAME_IF
+KEYWORD_NAME_IF
+       DATA >8402                                    ;2F3E constant, bytes 132 and 2
+       DATA >4946                                    ;2F40 constant, bytes 73 and 70
+*
+* --- KEYWORD_NAME_GO
+KEYWORD_NAME_GO
+       DATA >8502                                    ;2F42 constant, bytes 133 and 2
+       DATA >474F                                    ;2F44 constant, bytes 71 and 79
+*
+* --- KEYWORD_NAME_GOTO
+KEYWORD_NAME_GOTO
+       DATA >8604                                    ;2F46 constant, bytes 134 and 4
+       DATA >474F                                    ;2F48 constant, bytes 71 and 79
+       DATA >544F                                    ;2F4A constant, bytes 84 and 79
+*
+* --- KEYWORD_NAME_GOSUB
+KEYWORD_NAME_GOSUB
+       DATA >8705                                    ;2F4C constant, bytes 135 and 5
+KEYWORD_TEXT_GOSUB
+       TEXT 'GOSUB'                                  ;2F4E text
+       BYTE >88                                      ;2F53 byte value 136
+       DATA >0652                                    ;2F54 constant, bytes 6 and 82
+KEYWORD_TEXT_ETURN
+       TEXT 'ETURN'                                  ;2F56 text
+       BYTE >89                                      ;2F5B byte value 137
+       DATA >0344                                    ;2F5C constant 836
+       DATA >4546                                    ;2F5E constant, bytes 69 and 70
+*
+* --- KEYWORD_NAME_DIM
+KEYWORD_NAME_DIM
+       DATA >8A03                                    ;2F60 constant, bytes 138 and 3
+       DATA >4449                                    ;2F62 constant, bytes 68 and 73
+KEYWORD_DATA_2F64
+       DATA >4D8B                                    ;2F64 constant, bytes 77 and 139
+       DATA >0345                                    ;2F66 constant 837
+       DATA >4E44                                    ;2F68 constant, bytes 78 and 68
+*
+* --- KEYWORD_NAME_FOR
+KEYWORD_NAME_FOR
+       DATA >8C03                                    ;2F6A constant, bytes 140 and 3
+       DATA >464F                                    ;2F6C constant, bytes 70 and 79
+KEYWORD_DATA_2F6E
+       DATA >528D                                    ;2F6E constant, bytes 82 and 141
+       DATA >034C                                    ;2F70 constant 844
+       DATA >4554                                    ;2F72 constant, bytes 69 and 84
+*
+* --- KEYWORD_NAME_BREAK
+KEYWORD_NAME_BREAK
+       DATA >8E05                                    ;2F74 constant, bytes 142 and 5
+KEYWORD_TEXT_BREAK
+       TEXT 'BREAK'                                  ;2F76 text
+       BYTE >8F                                      ;2F7B byte value 143
+       DATA >0755                                    ;2F7C constant, bytes 7 and 85
+       TEXT 'NBREAK'                                 ;2F7E text
+*
+* --- KEYWORD_NAME_TRACE
+KEYWORD_NAME_TRACE
+       DATA >9005                                    ;2F84 constant, bytes 144 and 5
+KEYWORD_TEXT_TRACE
+       TEXT 'TRACE'                                  ;2F86 text
+       BYTE >91                                      ;2F8B byte value 145
+       DATA >0755                                    ;2F8C constant, bytes 7 and 85
+       TEXT 'NTRACE'                                 ;2F8E text
+*
+* --- KEYWORD_NAME_INPUT
+KEYWORD_NAME_INPUT
+       DATA >9205                                    ;2F94 constant, bytes 146 and 5
+KEYWORD_TEXT_INPUT
+       TEXT 'INPUT'                                  ;2F96 text
+       BYTE >93                                      ;2F9B byte value 147
+       DATA >0444                                    ;2F9C constant, bytes 4 and 68
+       DATA >4154                                    ;2F9E constant, bytes 65 and 84
+KEYWORD_DATA_2FA0
+       DATA >4194                                    ;2FA0 constant, bytes 65 and 148
+       DATA >0752                                    ;2FA2 constant, bytes 7 and 82
+       TEXT 'ESTORE'                                 ;2FA4 text
+*
+* --- KEYWORD_NAME_RANDOMIZE
+KEYWORD_NAME_RANDOMIZE
+       DATA >9509                                    ;2FAA constant, bytes 149 and 9
+KEYWORD_TEXT_RANDOMIZE
+       TEXT 'RANDOMIZE'                              ;2FAC text
+       BYTE >96                                      ;2FB5 byte value 150
+       DATA >044E                                    ;2FB6 constant, bytes 4 and 78
+       DATA >4558                                    ;2FB8 constant, bytes 69 and 88
+KEYWORD_DATA_2FBA
+       DATA >5497                                    ;2FBA constant, bytes 84 and 151
+       DATA >0452                                    ;2FBC constant, bytes 4 and 82
+       DATA >4541                                    ;2FBE constant, bytes 69 and 65
+KEYWORD_DATA_2FC0
+       DATA >4498                                    ;2FC0 constant, bytes 68 and 152
+       DATA >0453                                    ;2FC2 constant, bytes 4 and 83
+       DATA >544F                                    ;2FC4 constant, bytes 84 and 79
+KEYWORD_DATA_2FC6
+       DATA >5099                                    ;2FC6 constant, bytes 80 and 153
+       DATA >0644                                    ;2FC8 constant, bytes 6 and 68
+KEYWORD_TEXT_ELETE
+       TEXT 'ELETE'                                  ;2FCA text
+       BYTE >9A                                      ;2FCF byte value 154
+       DATA >0352                                    ;2FD0 constant 850
+       DATA >454D                                    ;2FD2 constant, bytes 69 and 77
+*
+* --- KEYWORD_NAME_ON
+KEYWORD_NAME_ON
+       DATA >9B02                                    ;2FD4 constant, bytes 155 and 2
+       DATA >4F4E                                    ;2FD6 constant, bytes 79 and 78
+*
+* --- KEYWORD_NAME_PRINT
+KEYWORD_NAME_PRINT
+       DATA >9C05                                    ;2FD8 constant, bytes 156 and 5
+KEYWORD_TEXT_PRINT
+       TEXT 'PRINT'                                  ;2FDA text
+       BYTE >9D                                      ;2FDF byte value 157
+       DATA >0443                                    ;2FE0 constant, bytes 4 and 67
+       DATA >414C                                    ;2FE2 constant, bytes 65 and 76
+KEYWORD_DATA_2FE4
+       DATA >4C9E                                    ;2FE4 constant, bytes 76 and 158
+       DATA >064F                                    ;2FE6 constant, bytes 6 and 79
+KEYWORD_TEXT_PTION
+       TEXT 'PTION'                                  ;2FE8 text
+       BYTE >9F                                      ;2FED byte value 159
+       DATA >044F                                    ;2FEE constant, bytes 4 and 79
+       DATA >5045                                    ;2FF0 constant, bytes 80 and 69
+KEYWORD_DATA_2FF2
+       DATA >4EA0                                    ;2FF2 constant, bytes 78 and 160
+       DATA >0543                                    ;2FF4 constant, bytes 5 and 67
+       DATA >4C4F                                    ;2FF6 constant, bytes 76 and 79
+       DATA >5345                                    ;2FF8 constant, bytes 83 and 69
+*
+* --- KEYWORD_NAME_SUB
+KEYWORD_NAME_SUB
+       DATA >A103                                    ;2FFA constant, bytes 161 and 3
+       DATA >5355                                    ;2FFC constant, bytes 83 and 85
+KEYWORD_DATA_2FFE
+       DATA >42A2                                    ;2FFE constant, bytes 66 and 162
+       DATA >0744                                    ;3000 constant, bytes 7 and 68
+       TEXT 'ISPLAY'                                 ;3002 text
+*
+* --- KEYWORD_NAME_IMAGE
+KEYWORD_NAME_IMAGE
+       DATA >A305                                    ;3008 constant, bytes 163 and 5
+KEYWORD_TEXT_IMAGE
+       TEXT 'IMAGE'                                  ;300A text
+       BYTE >A4                                      ;300F byte value 164
+       DATA >0641                                    ;3010 constant, bytes 6 and 65
+KEYWORD_TEXT_CCEPT
+       TEXT 'CCEPT'                                  ;3012 text
+       BYTE >A5                                      ;3017 byte value 165
+       DATA >0545                                    ;3018 constant, bytes 5 and 69
+       DATA >5252                                    ;301A constant, bytes 82 and 82
+       DATA >4F52                                    ;301C constant, bytes 79 and 82
+*
+* --- KEYWORD_NAME_WARNING
+KEYWORD_NAME_WARNING
+       DATA >A607                                    ;301E constant, bytes 166 and 7
+KEYWORD_TEXT_WARNING
+       TEXT 'WARNING'                                ;3020 text
+       BYTE >A7                                      ;3027 byte value 167
+       DATA >0753                                    ;3028 constant, bytes 7 and 83
+       TEXT 'UBEXIT'                                 ;302A text
+*
+* --- KEYWORD_NAME_SUBEND
+KEYWORD_NAME_SUBEND
+       DATA >A806                                    ;3030 constant, bytes 168 and 6
+       TEXT 'SUBEND'                                 ;3032 text
+*
+* --- KEYWORD_NAME_RUN
+KEYWORD_NAME_RUN
+       DATA >A903                                    ;3038 constant, bytes 169 and 3
+       DATA >5255                                    ;303A constant, bytes 82 and 85
+KEYWORD_DATA_303C
+       DATA >4EAA                                    ;303C constant, bytes 78 and 170
+       DATA >064C                                    ;303E constant, bytes 6 and 76
+KEYWORD_TEXT_INPUT2
+       TEXT 'INPUT'                                  ;3040 text
+       BYTE >AE                                      ;3045 byte value 174
+       DATA >0644                                    ;3046 constant, bytes 6 and 68
+KEYWORD_TEXT_EFINT
+       TEXT 'EFINT'                                  ;3048 text
+       BYTE >AF                                      ;304D byte value 175
+       DATA >0744                                    ;304E constant, bytes 7 and 68
+       TEXT 'EFREAL'                                 ;3050 text
+*
+* --- KEYWORD_NAME_THEN
+KEYWORD_NAME_THEN
+       DATA >B004                                    ;3056 constant, bytes 176 and 4
+       DATA >5448                                    ;3058 constant, bytes 84 and 72
+       DATA >454E                                    ;305A constant, bytes 69 and 78
+*
+* --- KEYWORD_NAME_TO
+KEYWORD_NAME_TO
+       DATA >B102                                    ;305C constant, bytes 177 and 2
+       DATA >544F                                    ;305E constant, bytes 84 and 79
+*
+* --- KEYWORD_NAME_STEP
+KEYWORD_NAME_STEP
+       DATA >B204                                    ;3060 constant, bytes 178 and 4
+       DATA >5354                                    ;3062 constant, bytes 83 and 84
+       DATA >4550                                    ;3064 constant, bytes 69 and 80
+*
+* --- KEYWORD_NAME_COMMA
+KEYWORD_NAME_COMMA
+       DATA >B301                                    ;3066 constant, bytes 179 and 1
+KEYWORD_DATA_3068
+       DATA >2CB4                                    ;3068 constant, bytes 44 and 180
+       DATA >013B                                    ;306A constant 315
+*
+* --- KEYWORD_NAME_COLON
+KEYWORD_NAME_COLON
+       DATA >B501                                    ;306C constant, bytes 181 and 1
+KEYWORD_DATA_306E
+       DATA >3AB6                                    ;306E constant, bytes 58 and 182
+       DATA >0129                                    ;3070 constant 297
+*
+* --- KEYWORD_NAME_OPEN_PAREN
+KEYWORD_NAME_OPEN_PAREN
+       DATA >B701                                    ;3072 constant, bytes 183 and 1
+KEYWORD_DATA_3074
+       DATA >28B8                                    ;3074 constant, bytes 40 and 184
+       DATA >0126                                    ;3076 constant 294
+*
+* --- KEYWORD_NAME_OR
+KEYWORD_NAME_OR
+       DATA >BA02                                    ;3078 constant, bytes 186 and 2
+       DATA >4F52                                    ;307A constant, bytes 79 and 82
+*
+* --- KEYWORD_NAME_AND
+KEYWORD_NAME_AND
+       DATA >BB03                                    ;307C constant, bytes 187 and 3
+       DATA >414E                                    ;307E constant, bytes 65 and 78
+KEYWORD_DATA_3080
+       DATA >44BC                                    ;3080 constant, bytes 68 and 188
+       DATA >0358                                    ;3082 constant 856
+       DATA >4F52                                    ;3084 constant, bytes 79 and 82
+*
+* --- KEYWORD_NAME_NOT
+KEYWORD_NAME_NOT
+       DATA >BD03                                    ;3086 constant, bytes 189 and 3
+       DATA >4E4F                                    ;3088 constant, bytes 78 and 79
+KEYWORD_DATA_308A
+       DATA >54BE                                    ;308A constant, bytes 84 and 190
+       DATA >013D                                    ;308C constant 317
+*
+* --- KEYWORD_NAME_LESS
+KEYWORD_NAME_LESS
+       DATA >BF01                                    ;308E constant, bytes 191 and 1
+KEYWORD_DATA_3090
+       DATA >3CC0                                    ;3090 constant, bytes 60 and 192
+       DATA >013E                                    ;3092 constant 318
+*
+* --- KEYWORD_NAME_PLUS
+KEYWORD_NAME_PLUS
+       DATA >C101                                    ;3094 constant, bytes 193 and 1
+KEYWORD_DATA_3096
+       DATA >2BC2                                    ;3096 constant, bytes 43 and 194
+       DATA >012D                                    ;3098 constant 301
+*
+* --- KEYWORD_NAME_MULTIPLY
+KEYWORD_NAME_MULTIPLY
+       DATA >C301                                    ;309A constant, bytes 195 and 1
+KEYWORD_DATA_309C
+       DATA >2AC4                                    ;309C constant, bytes 42 and 196
+       DATA >012F                                    ;309E constant 303
+*
+* --- KEYWORD_NAME_POWER
+KEYWORD_NAME_POWER
+       DATA >C501                                    ;30A0 constant, bytes 197 and 1
+KEYWORD_DATA_30A2
+       DATA >5ECA                                    ;30A2 constant, bytes 94 and 202
+       DATA >0345                                    ;30A4 constant 837
+       DATA >4F46                                    ;30A6 constant, bytes 79 and 70
+*
+* --- KEYWORD_NAME_ABS
+KEYWORD_NAME_ABS
+       DATA >CB03                                    ;30A8 constant, bytes 203 and 3
+       DATA >4142                                    ;30AA constant, bytes 65 and 66
+KEYWORD_DATA_30AC
+       DATA >53CC                                    ;30AC constant, bytes 83 and 204
+       DATA >0341                                    ;30AE constant 833
+       DATA >544E                                    ;30B0 constant, bytes 84 and 78
+*
+* --- KEYWORD_NAME_COS
+KEYWORD_NAME_COS
+       DATA >CD03                                    ;30B2 constant, bytes 205 and 3
+       DATA >434F                                    ;30B4 constant, bytes 67 and 79
+KEYWORD_DATA_30B6
+       DATA >53CE                                    ;30B6 constant, bytes 83 and 206
+       DATA >0345                                    ;30B8 constant 837
+       DATA >5850                                    ;30BA constant, bytes 88 and 80
+*
+* --- KEYWORD_NAME_INT
+KEYWORD_NAME_INT
+       DATA >CF03                                    ;30BC constant, bytes 207 and 3
+       DATA >494E                                    ;30BE constant, bytes 73 and 78
+KEYWORD_DATA_30C0
+       DATA >54D0                                    ;30C0 constant, bytes 84 and 208
+       DATA >034C                                    ;30C2 constant 844
+       DATA >4F47                                    ;30C4 constant, bytes 79 and 71
+*
+* --- KEYWORD_NAME_SGN
+KEYWORD_NAME_SGN
+       DATA >D103                                    ;30C6 constant, bytes 209 and 3
+       DATA >5347                                    ;30C8 constant, bytes 83 and 71
+KEYWORD_DATA_30CA
+       DATA >4ED2                                    ;30CA constant, bytes 78 and 210
+       DATA >0353                                    ;30CC constant 851
+       DATA >494E                                    ;30CE constant, bytes 73 and 78
+*
+* --- KEYWORD_NAME_SQR
+KEYWORD_NAME_SQR
+       DATA >D303                                    ;30D0 constant, bytes 211 and 3
+       DATA >5351                                    ;30D2 constant, bytes 83 and 81
+KEYWORD_DATA_30D4
+       DATA >52D4                                    ;30D4 constant, bytes 82 and 212
+       DATA >0354                                    ;30D6 constant 852
+       DATA >414E                                    ;30D8 constant, bytes 65 and 78
+*
+* --- KEYWORD_NAME_LEN
+KEYWORD_NAME_LEN
+       DATA >D503                                    ;30DA constant, bytes 213 and 3
+       DATA >4C45                                    ;30DC constant, bytes 76 and 69
+KEYWORD_DATA_30DE
+       DATA >4ED6                                    ;30DE constant, bytes 78 and 214
+       DATA >0443                                    ;30E0 constant, bytes 4 and 67
+       DATA >4852                                    ;30E2 constant, bytes 72 and 82
+KEYWORD_DATA_30E4
+       DATA >24D7                                    ;30E4 constant, bytes 36 and 215
+       DATA >0352                                    ;30E6 constant 850
+       DATA >4E44                                    ;30E8 constant, bytes 78 and 68
+*
+* --- KEYWORD_NAME_SEG_STR
+KEYWORD_NAME_SEG_STR
+       DATA >D804                                    ;30EA constant, bytes 216 and 4
+       DATA >5345                                    ;30EC constant, bytes 83 and 69
+       DATA >4724                                    ;30EE constant, bytes 71 and 36
+*
+* --- KEYWORD_NAME_POS
+KEYWORD_NAME_POS
+       DATA >D903                                    ;30F0 constant, bytes 217 and 3
+       DATA >504F                                    ;30F2 constant, bytes 80 and 79
+KEYWORD_DATA_30F4
+       DATA >53DA                                    ;30F4 constant, bytes 83 and 218
+       DATA >0356                                    ;30F6 constant 854
+       DATA >414C                                    ;30F8 constant, bytes 65 and 76
+*
+* --- KEYWORD_NAME_STR_STR
+KEYWORD_NAME_STR_STR
+       DATA >DB04                                    ;30FA constant, bytes 219 and 4
+       DATA >5354                                    ;30FC constant, bytes 83 and 84
+       DATA >5224                                    ;30FE constant, bytes 82 and 36
+*
+* --- KEYWORD_NAME_ASC
+KEYWORD_NAME_ASC
+       DATA >DC03                                    ;3100 constant, bytes 220 and 3
+       DATA >4153                                    ;3102 constant, bytes 65 and 83
+KEYWORD_DATA_3104
+       DATA >43DD                                    ;3104 constant, bytes 67 and 221
+       DATA >0250                                    ;3106 constant 592
+KEYWORD_DATA_3108
+       DATA >49DE                                    ;3108 constant, bytes 73 and 222
+       DATA >0352                                    ;310A constant 850
+       DATA >4543                                    ;310C constant, bytes 69 and 67
+*
+* --- KEYWORD_NAME_MAX
+KEYWORD_NAME_MAX
+       DATA >DF03                                    ;310E constant, bytes 223 and 3
+       DATA >4D41                                    ;3110 constant, bytes 77 and 65
+KEYWORD_DATA_3112
+       DATA >58E0                                    ;3112 constant, bytes 88 and 224
+       DATA >034D                                    ;3114 constant 845
+       DATA >494E                                    ;3116 constant, bytes 73 and 78
+*
+* --- KEYWORD_NAME_RPT_STR
+KEYWORD_NAME_RPT_STR
+       DATA >E104                                    ;3118 constant, bytes 225 and 4
+       DATA >5250                                    ;311A constant, bytes 82 and 80
+       DATA >5424                                    ;311C constant, bytes 84 and 36
+*
+* --- KEYWORD_NAME_VALHEX
+KEYWORD_NAME_VALHEX
+       DATA >E206                                    ;311E constant, bytes 226 and 6
+       TEXT 'VALHEX'                                 ;3120 text
+*
+* --- KEYWORD_NAME_TERMCHAR
+KEYWORD_NAME_TERMCHAR
+       DATA >E408                                    ;3126 constant, bytes 228 and 8
+       TEXT 'TERMCHAR'                               ;3128 text
+*
+* --- KEYWORD_NAME_ALPHA
+KEYWORD_NAME_ALPHA
+       DATA >E605                                    ;3130 constant, bytes 230 and 5
+KEYWORD_TEXT_ALPHA
+       TEXT 'ALPHA'                                  ;3132 text
+       BYTE >E7                                      ;3137 byte value 231
+       DATA >064C                                    ;3138 constant, bytes 6 and 76
+KEYWORD_TEXT_ALPHA2
+       TEXT 'ALPHA'                                  ;313A text
+       BYTE >E8                                      ;313F byte value 232
+       DATA >074E                                    ;3140 constant, bytes 7 and 78
+       TEXT 'UMERIC'                                 ;3142 text
+*
+* --- KEYWORD_NAME_DIGIT
+KEYWORD_NAME_DIGIT
+       DATA >E905                                    ;3148 constant, bytes 233 and 5
+KEYWORD_TEXT_DIGIT
+       TEXT 'DIGIT'                                  ;314A text
+       BYTE >EA                                      ;314F byte value 234
+       DATA >0655                                    ;3150 constant, bytes 6 and 85
+KEYWORD_TEXT_ALPHA3
+       TEXT 'ALPHA'                                  ;3152 text
+       BYTE >EB                                      ;3157 byte value 235
+       DATA >0453                                    ;3158 constant, bytes 4 and 83
+       DATA >495A                                    ;315A constant, bytes 73 and 90
+KEYWORD_DATA_315C
+       DATA >45EC                                    ;315C constant, bytes 69 and 236
+       DATA >0341                                    ;315E constant 833
+       DATA >4C4C                                    ;3160 constant, bytes 76 and 76
+*
+* --- KEYWORD_NAME_USING
+KEYWORD_NAME_USING
+       DATA >ED05                                    ;3162 constant, bytes 237 and 5
+KEYWORD_TEXT_USING
+       TEXT 'USING'                                  ;3164 text
+       BYTE >EE                                      ;3169 byte value 238
+       DATA >0442                                    ;316A constant, bytes 4 and 66
+       DATA >4545                                    ;316C constant, bytes 69 and 69
+KEYWORD_DATA_316E
+       DATA >50EF                                    ;316E constant, bytes 80 and 239
+       DATA >0545                                    ;3170 constant, bytes 5 and 69
+       DATA >5241                                    ;3172 constant, bytes 82 and 65
+       DATA >5345                                    ;3174 constant, bytes 83 and 69
+*
+* --- KEYWORD_NAME_AT
+KEYWORD_NAME_AT
+       DATA >F002                                    ;3176 constant, bytes 240 and 2
+       DATA >4154                                    ;3178 constant, bytes 65 and 84
+*
+* --- KEYWORD_NAME_BASE
+KEYWORD_NAME_BASE
+       DATA >F104                                    ;317A constant, bytes 241 and 4
+       DATA >4241                                    ;317C constant, bytes 66 and 65
+       DATA >5345                                    ;317E constant, bytes 83 and 69
+*
+* --- KEYWORD_NAME_CONTINUE
+KEYWORD_NAME_CONTINUE
+       DATA >F208                                    ;3180 constant, bytes 242 and 8
+       TEXT 'CONTINUE'                               ;3182 text
+*
+* --- KEYWORD_NAME_VARIABLE
+KEYWORD_NAME_VARIABLE
+       DATA >F308                                    ;318A constant, bytes 243 and 8
+       TEXT 'VARIABLE'                               ;318C text
+*
+* --- KEYWORD_NAME_RELATIVE
+KEYWORD_NAME_RELATIVE
+       DATA >F408                                    ;3194 constant, bytes 244 and 8
+       TEXT 'RELATIVE'                               ;3196 text
+*
+* --- KEYWORD_NAME_INTERNAL
+KEYWORD_NAME_INTERNAL
+       DATA >F508                                    ;319E constant, bytes 245 and 8
+       TEXT 'INTERNAL'                               ;31A0 text
+*
+* --- KEYWORD_NAME_SEQUENTIAL
+KEYWORD_NAME_SEQUENTIAL
+       DATA >F60A                                    ;31A8 constant, bytes 246 and 10
+       TEXT 'SEQUENTIAL'                             ;31AA text
+*
+* --- KEYWORD_NAME_OUTPUT
+KEYWORD_NAME_OUTPUT
+       DATA >F706                                    ;31B4 constant, bytes 247 and 6
+       TEXT 'OUTPUT'                                 ;31B6 text
+*
+* --- KEYWORD_NAME_UPDATE
+KEYWORD_NAME_UPDATE
+       DATA >F806                                    ;31BC constant, bytes 248 and 6
+       TEXT 'UPDATE'                                 ;31BE text
+*
+* --- KEYWORD_NAME_APPEND
+KEYWORD_NAME_APPEND
+       DATA >F906                                    ;31C4 constant, bytes 249 and 6
+       TEXT 'APPEND'                                 ;31C6 text
+*
+* --- KEYWORD_NAME_FIXED
+KEYWORD_NAME_FIXED
+       DATA >FA05                                    ;31CC constant, bytes 250 and 5
+KEYWORD_TEXT_FIXED
+       TEXT 'FIXED'                                  ;31CE text
+       BYTE >FB                                      ;31D3 byte value 251
+       DATA >0950                                    ;31D4 constant, bytes 9 and 80
+       TEXT 'ERMANENT'                               ;31D6 text
+*
+* --- KEYWORD_NAME_TAB
+KEYWORD_NAME_TAB
+       DATA >FC03                                    ;31DE constant, bytes 252 and 3
+       DATA >5441                                    ;31E0 constant, bytes 84 and 65
+KEYWORD_DATA_31E2
+       DATA >42FD                                    ;31E2 constant, bytes 66 and 253
+       DATA >0123                                    ;31E4 constant 291
+*
+* --- KEYWORD_NAME_VALIDATE
+KEYWORD_NAME_VALIDATE
+       DATA >FE08                                    ;31E6 constant, bytes 254 and 8
+       TEXT 'VALIDATE'                               ;31E8 text
+KEYWORD_AREA_31F0
+       BSS  32                                       ;31F0 reserve 32 bytes
+       DATA >8008                                    ;3210 constant, bytes 128 and 8
+       DATA >0008                                    ;3212 constant 8
+       DATA >0000                                    ;3214 constant 0
+       DATA >0800                                    ;3216 constant, bytes 8 and 0
+       DATA >4040                                    ;3218 constant, bytes 64 and 64
+       DATA >080C                                    ;321A constant, bytes 8 and 12
+       DATA >400C                                    ;321C constant, bytes 64 and 12
+       DATA >0408                                    ;321E constant, bytes 4 and 8
+       DATA >0606                                    ;3220 constant, bytes 6 and 6
+       DATA >0606                                    ;3222 constant, bytes 6 and 6
+       DATA >0606                                    ;3224 constant, bytes 6 and 6
+       DATA >0606                                    ;3226 constant, bytes 6 and 6
+       DATA >0606                                    ;3228 constant, bytes 6 and 6
+KEYWORD_DATA_322A
+       DATA >1040                                    ;322A constant, bytes 16 and 64
+       DATA >0808                                    ;322C constant, bytes 8 and 8
+       DATA >0800                                    ;322E constant, bytes 8 and 0
+       TEXT '     $                        '         ;3230 text
+       DATA >0820                                    ;324E constant, bytes 8 and 32
+       DATA >0020                                    ;3250 constant 32
+       TEXT '   $                        '           ;3252 text
+       DATA >0820                                    ;326E constant, bytes 8 and 32
+       DATA >0000                                    ;3270 constant 0

@@ -1,0 +1,125 @@
+* ======================================================================
+* MAIN - build file for Myarc Extended BASIC II v2.12, clearer source
+* Builds the same bytes as the original program
+*
+* Assemble with xas99 (xdt99):  xas99.py -R -b -M --quiet-opts main.a99
+* Module order sets the memory layout, so keep the order below.
+* Each SAVE makes one output file per bank. The ranges run past the real
+* segment ends so that code that is too long fails the size check in build.bat.
+* ======================================================================
+       SAVE >2000,>6000        ; low half of banks 1, 2 and 3
+       SAVE >6000,>8000        ; cartridge RAM and the loader
+       SAVE >A000,>C000        ; file XBII4
+       SAVE >C000,>E000        ; file XBII5
+       SAVE >E000,             ; file XBII6
+       COPY "console.a99"         ; console addresses
+       COPY "card.a99"            ; memory card addresses
+       COPY "pad.a99"             ; scratchpad variables
+* --- Segment bank1
+       BANK 1,>2300            ; memory bank 1
+       COPY "namefind.a99"        ; Find a name in the variable or subprogram list
+       COPY "prescan.a99"         ; Scan the program before it runs
+       COPY "keyword.a99"         ; BASIC keyword tables
+       COPY "subname.a99"         ; Built-in CALL subprogram names
+       COPY "tokenize.a99"        ; Turn a typed line into tokens
+       COPY "listline.a99"        ; Turn a tokenized line back into text
+       COPY "numformat.a99"       ; Turn a number into text
+       COPY "cardrom.a99"         ; Enter the memory card EPROM
+* --- Segment bank2
+       BANK 2,>2000            ; memory bank 2
+       COPY "gfxdata.a99"         ; Graphics constants and variables
+       COPY "gfxmode.a99"         ; CALL GRAPHICS and CALL MARGINS
+       COPY "charcolor.a99"       ; Screen, colour and character set calls
+       COPY "sprite.a99"          ; Sprite calls
+       COPY "draw.a99"            ; Bitmap drawing calls
+       COPY "fill.a99"            ; CALL FILL
+       COPY "drawline.a99"        ; Lines, circles and points
+       COPY "chario.a99"          ; Character screen calls
+       COPY "speech.a99"          ; Speech synthesizer access
+       COPY "filetable.a99"       ; Open-file table and file buffers
+* --- Segment bank3lo
+       BANK 3,>2000            ; memory bank 3, low half
+       COPY "fileio.a99"          ; OPEN, CLOSE, DELETE, REC and EOF
+       COPY "print.a99"           ; PRINT and DISPLAY
+       COPY "displayopt.a99"      ; Options of DISPLAY and ACCEPT
+       COPY "using.a99"           ; PRINT USING and DISPLAY USING
+       COPY "output.a99"          ; Write the output of PRINT and DISPLAY
+       COPY "readdata.a99"        ; RESTORE and READ
+       COPY "linput.a99"          ; LINPUT, and routines shared with INPUT and ACCEPT
+       COPY "accept.a99"          ; ACCEPT statement
+       COPY "input.a99"           ; INPUT statement
+       COPY "speechcall.a99"      ; CALL SAY and CALL SPGET arguments
+       COPY "valuestack.a99"      ; Run-time value stack
+* --- Segment bank3hi
+       AORG >A000              ; still bank 3, high half
+       COPY "startup.a99"         ; Start-up, NEW, BYE, CON and SIZE
+       COPY "flagtest.a99"        ; Test interpreter status flags
+       COPY "command.a99"         ; Command names and command line parsing
+       COPY "resequence.a99"      ; RES command
+       COPY "list.a99"            ; LIST command
+       COPY "progfile.a99"        ; CHDIR, PWD, OLD and MERGE
+       COPY "progsave.a99"        ; SAVE command
+       COPY "run.a99"             ; CLS and RUN
+       COPY "errormsg.a99"        ; Error message table
+       COPY "error.a99"           ; Report warnings and errors
+       COPY "stackclean.a99"      ; Clean up the value stack after an error
+       COPY "lineinput.a99"       ; Keyboard input and on-screen line editing
+       COPY "screentext.a99"      ; Write text on the screen and read it back
+       COPY "editor.a99"          ; Program line editor and EDIT
+       COPY "linestore.a99"       ; Store, replace and delete program lines
+       COPY "numbering.a99"       ; NUM command, and turning a typed line into tokens
+       COPY "dispatch.a99"        ; Statement, function and operator jump tables
+       COPY "value.a99"           ; Value stack and token checks
+       COPY "variable.a99"        ; Find variables and assign values
+       COPY "trace.a99"           ; TRACE, UNTRACE, BREAK and UNBREAK
+       COPY "parse.a99"           ; Expression evaluator and statement loop
+       COPY "fornext.a99"         ; FOR and NEXT
+       COPY "branch.a99"          ; GO, ON, GOSUB, GOTO, RETURN and IF
+       COPY "operator.a99"        ; Operators and numeric functions
+       COPY "let.a99"             ; LET and plain assignment
+       COPY "subprogram.a99"      ; CALL, SUB parameters, SUBEXIT and SUBEND
+       COPY "syscall.a99"         ; System CALLs
+       COPY "stringfn.a99"        ; String operator and string functions
+       COPY "miscfn.a99"          ; PI, TERMCHAR, MAX and MIN
+       COPY "peekload.a99"        ; CALL INIT, LOAD, PEEK, PEEKV, POKEV and ERR
+       COPY "linkload.a99"        ; CALL LINK
+       COPY "random.a99"          ; RND and RANDOMIZE
+       COPY "convert.a99"         ; Convert between number types
+       COPY "mathfn.a99"          ; Power, square root, logarithm and trigonometry
+       COPY "mathtool.a99"        ; Helper routines of the math functions
+       COPY "mathdata.a99"        ; Constants of the math functions
+       COPY "inputitem.a99"       ; Split typed input into items
+       COPY "banktail.a99"        ; Last code in bank 3
+* --- Segment cart
+       BANK 0,>6000            ; cartridge RAM (bank 0 only keeps its output file separate)
+       COPY "sysdata.a99"         ; Cartridge RAM header, system variables and constants
+       COPY "bankcall.a99"        ; Call a routine in any memory bank
+       COPY "token.a99"           ; Fetch the next program token
+       COPY "bankreturn.a99"      ; Return from a banked call
+       COPY "progread.a99"        ; Read and write values in bank 0
+       COPY "arith.a99"           ; Arithmetic dispatcher and integer arithmetic
+       COPY "stringmem.a99"       ; String memory and clean-up
+       COPY "romtext.a99"         ; String search and console ROM text helpers
+       COPY "linefind.a99"        ; Find a program line by number
+       COPY "bankcopy.a99"        ; Read, write and copy in another bank
+       COPY "keyscan.a99"         ; Keyboard scan used by the memory card ROM
+       COPY "sound.a99"           ; Interrupt poll and sound
+       COPY "move.a99"            ; Block moves
+       COPY "meminit.a99"         ; Clear variables, stack and file table
+       COPY "fetchval.a99"        ; Copy a variable value to FAC
+       COPY "vdp.a99"             ; Video memory access and scrolling
+       COPY "file.a99"            ; File operations
+       COPY "lowmem.a99"          ; Set up low memory for assembly programs
+       COPY "fileop.a99"          ; File operations of the device routines
+       COPY "objload.a99"         ; Load assembly object files
+       COPY "device.a99"          ; Call the ROM of a card
+       COPY "asmrun.a99"          ; Run assembly routines
+       COPY "motion.a99"          ; Move the sprites
+       COPY "dirchange.a99"       ; Change the directory for CHDIR
+       COPY "asmlink.a99"         ; Pass values between BASIC and assembly routines
+       COPY "inttext.a99"         ; Whole numbers to and from text
+       COPY "cartvars.a99"        ; Run-time variables in cartridge RAM
+* --- Segment loader
+       BANK 4,>7BFA            ; loader (bank 4 only keeps its output file separate)
+       COPY "loader.a99"          ; Load XB II from disk
+       END                     ; end of program

@@ -1,0 +1,276 @@
+* ======================================================================
+* Module DRAWLINE - Lines, circles and points
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >2DEE
+*
+* Draws a line or a circle and changes single points of the bitmap screen.
+*
+* Routines:
+*   DRAWLINE_LINE
+*   DRAWLINE_CALL_CIRCLE
+*   DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+*   DRAWLINE_CHANGE_POINT
+*   DRAWLINE_INVERT_POINT
+*   DRAWLINE_ERASE_POINT
+*   DRAWLINE_SET_POINT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DRAWLINE_LINE
+* Called from 6 places
+DRAWLINE_LINE
+       MOV  R11,@GFXDATA_WORK_AREA+28                ;2DEE copy R11 to GFXDATA_WORK_AREA+28
+       C    R5,R3                                    ;2DF2 compare R5 with R3
+       JHE  DRAWLINE_LINE_2E02                       ;2DF4 if higher or same, unsigned, go to DRAWLINE_LINE_2E02
+       MOV  R3,R7                                    ;2DF6 copy R3 to R7
+       MOV  R5,R3                                    ;2DF8 copy R5 to R3
+       MOV  R7,R5                                    ;2DFA copy R7 to R5
+       MOV  R4,R7                                    ;2DFC copy R4 to R7
+       MOV  R6,R4                                    ;2DFE copy R6 to R4
+       MOV  R7,R6                                    ;2E00 copy R7 to R6
+DRAWLINE_LINE_2E02
+       MOV  R5,R8                                    ;2E02 copy R5 to R8
+       S    R3,R8                                    ;2E04 subtract R3 from R8
+       MOV  R6,R10                                   ;2E06 copy R6 to R10
+       S    R4,R10                                   ;2E08 subtract R4 from R10
+       CI   R10,>0000                                ;2E0A compare R10 with >0000 (0)
+       JLT  DRAWLINE_LINE_2E18                       ;2E0E if less, signed, go to DRAWLINE_LINE_2E18
+       C    R10,R8                                   ;2E10 compare R10 with R8
+       JGT  DRAWLINE_LINE_2E46                       ;2E12 if greater, signed, go to DRAWLINE_LINE_2E46
+       B    @DRAWLINE_LINE_2E24                      ;2E14 go to DRAWLINE_LINE_2E24
+DRAWLINE_LINE_2E18
+       MOV  R10,R7                                   ;2E18 copy R10 to R7
+       NEG  R7                                       ;2E1A negate R7
+       C    R7,R8                                    ;2E1C compare R7 with R8
+       JGT  DRAWLINE_LINE_2E68                       ;2E1E if greater, signed, go to DRAWLINE_LINE_2E68
+       B    @DRAWLINE_LINE_2E86                      ;2E20 go to DRAWLINE_LINE_2E86
+DRAWLINE_LINE_2E24
+       MOV  R8,R6                                    ;2E24 copy R8 to R6
+       INC  R6                                       ;2E26 add 1 to R6
+       MOV  R8,R5                                    ;2E28 copy R8 to R5
+       SRA  R5,1                                     ;2E2A shift R5 right, keeping the sign by 1 bit
+       NEG  R5                                       ;2E2C negate R5
+       JNE  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN ;2E2E if not equal (or not zero), go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN
+       SETO R5                                       ;2E30 R5 = >FFFF (all bits on)
+DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2E32 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       DEC  R6                                       ;2E36 subtract 1 from R6
+       JEQ  DRAWLINE_LINE_2EA4                       ;2E38 if equal (or zero), go to DRAWLINE_LINE_2EA4
+       INC  R3                                       ;2E3A add 1 to R3
+       A    R10,R5                                   ;2E3C add R10 to R5
+       JLT  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN ;2E3E if less, signed, go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN
+       INC  R4                                       ;2E40 add 1 to R4
+       S    R8,R5                                    ;2E42 subtract R8 from R5
+       JMP  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN ;2E44 go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN
+DRAWLINE_LINE_2E46
+       MOV  R10,R6                                   ;2E46 copy R10 to R6
+       INC  R6                                       ;2E48 add 1 to R6
+       MOV  R10,R5                                   ;2E4A copy R10 to R5
+       SRA  R5,1                                     ;2E4C shift R5 right, keeping the sign by 1 bit
+       NEG  R5                                       ;2E4E negate R5
+       JNE  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2 ;2E50 if not equal (or not zero), go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2
+       SETO R5                                       ;2E52 R5 = >FFFF (all bits on)
+DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2E54 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       DEC  R6                                       ;2E58 subtract 1 from R6
+       JEQ  DRAWLINE_LINE_2EA4                       ;2E5A if equal (or zero), go to DRAWLINE_LINE_2EA4
+       INC  R4                                       ;2E5C add 1 to R4
+       A    R8,R5                                    ;2E5E add R8 to R5
+       JLT  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2 ;2E60 if less, signed, go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2
+       INC  R3                                       ;2E62 add 1 to R3
+       S    R10,R5                                   ;2E64 subtract R10 from R5
+       JMP  DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2 ;2E66 go to DRAWLINE_LINE_CALL_PLOT_POINT_IF_ON_SCREEN2
+DRAWLINE_LINE_2E68
+       MOV  R10,R6                                   ;2E68 copy R10 to R6
+       NEG  R6                                       ;2E6A negate R6
+       INC  R6                                       ;2E6C add 1 to R6
+       MOV  R10,R5                                   ;2E6E copy R10 to R5
+       SRA  R5,1                                     ;2E70 shift R5 right, keeping the sign by 1 bit
+DRAWLINE_LINE_LOOP
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2E72 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       DEC  R6                                       ;2E76 subtract 1 from R6
+       JEQ  DRAWLINE_LINE_2EA4                       ;2E78 if equal (or zero), go to DRAWLINE_LINE_2EA4
+       DEC  R4                                       ;2E7A subtract 1 from R4
+       A    R8,R5                                    ;2E7C add R8 to R5
+       JLT  DRAWLINE_LINE_LOOP                       ;2E7E if less, signed, go to DRAWLINE_LINE_LOOP
+       INC  R3                                       ;2E80 add 1 to R3
+       A    R10,R5                                   ;2E82 add R10 to R5
+       JMP  DRAWLINE_LINE_LOOP                       ;2E84 go to DRAWLINE_LINE_LOOP
+DRAWLINE_LINE_2E86
+       MOV  R8,R6                                    ;2E86 copy R8 to R6
+       INC  R6                                       ;2E88 add 1 to R6
+       MOV  R8,R5                                    ;2E8A copy R8 to R5
+       SRA  R5,1                                     ;2E8C shift R5 right, keeping the sign by 1 bit
+       NEG  R5                                       ;2E8E negate R5
+DRAWLINE_LINE_LOOP2
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2E90 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       DEC  R6                                       ;2E94 subtract 1 from R6
+       JEQ  DRAWLINE_LINE_2EA4                       ;2E96 if equal (or zero), go to DRAWLINE_LINE_2EA4
+       INC  R3                                       ;2E98 add 1 to R3
+       S    R10,R5                                   ;2E9A subtract R10 from R5
+       JLT  DRAWLINE_LINE_LOOP2                      ;2E9C if less, signed, go to DRAWLINE_LINE_LOOP2
+       DEC  R4                                       ;2E9E subtract 1 from R4
+       S    R8,R5                                    ;2EA0 subtract R8 from R5
+       JMP  DRAWLINE_LINE_LOOP2                      ;2EA2 go to DRAWLINE_LINE_LOOP2
+DRAWLINE_LINE_2EA4
+       MOV  @GFXDATA_WORK_AREA+28,R11                ;2EA4 copy GFXDATA_WORK_AREA+28 to R11
+       B    *R11                                     ;2EA8 return to the caller
+*
+* --- DRAWLINE_CALL_CIRCLE
+* Used for: CALL CIRCLE
+DRAWLINE_CALL_CIRCLE
+       BL   @DRAW_SET_UP_AND_READ_POINT              ;2EAA call DRAW_SET_UP_AND_READ_POINT
+       MOV  R3,@GFXDATA_WORK_AREA+30                 ;2EAE copy R3 to GFXDATA_WORK_AREA+30
+       MOV  R4,@GFXDATA_WORK_AREA+32                 ;2EB2 copy R4 to GFXDATA_WORK_AREA+32
+       MOV  R3,R5                                    ;2EB6 copy R3 to R5
+       MOV  R4,R6                                    ;2EB8 copy R4 to R6
+       MOV  *R9+,R8                                  ;2EBA pop from the data stack to R8
+       JEQ  DRAWLINE_CALL_CIRCLE_2EC4                ;2EBC if equal (or zero), go to DRAWLINE_CALL_CIRCLE_2EC4
+       CI   R8,>0140                                 ;2EBE compare R8 with >0140 (320)
+       JLE  DRAWLINE_CALL_CIRCLE_2EC8                ;2EC2 if lower or same, unsigned, go to DRAWLINE_CALL_CIRCLE_2EC8
+DRAWLINE_CALL_CIRCLE_2EC4
+       B    @GFXMODE_CALL_MARGINS_2644               ;2EC4 go to GFXMODE_CALL_MARGINS_2644
+DRAWLINE_CALL_CIRCLE_2EC8
+       CLR  @GFXDATA_WORK_AREA                       ;2EC8 GFXDATA_WORK_AREA = 0
+       CLR  R10                                      ;2ECC R10 = 0
+DRAWLINE_CALL_CIRCLE_LOOP
+       MOV  @GFXDATA_WORK_AREA,@GFXDATA_WORK_AREA+2  ;2ECE copy GFXDATA_WORK_AREA to GFXDATA_WORK_AREA+2
+       A    R10,@GFXDATA_WORK_AREA+2                 ;2ED4 add R10 to GFXDATA_WORK_AREA+2
+       A    R10,@GFXDATA_WORK_AREA+2                 ;2ED8 add R10 to GFXDATA_WORK_AREA+2
+       INC  @GFXDATA_WORK_AREA+2                     ;2EDC add 1 to GFXDATA_WORK_AREA+2
+       MOV  @GFXDATA_WORK_AREA+2,@GFXDATA_WORK_AREA+4 ;2EE0 copy GFXDATA_WORK_AREA+2 to GFXDATA_WORK_AREA+4
+       S    R8,@GFXDATA_WORK_AREA+4                  ;2EE6 subtract R8 from GFXDATA_WORK_AREA+4
+       S    R8,@GFXDATA_WORK_AREA+4                  ;2EEA subtract R8 from GFXDATA_WORK_AREA+4
+       INC  @GFXDATA_WORK_AREA+4                     ;2EEE add 1 to GFXDATA_WORK_AREA+4
+       MOV  R5,R3                                    ;2EF2 copy R5 to R3
+       A    R8,R3                                    ;2EF4 add R8 to R3
+       MOV  R6,R4                                    ;2EF6 copy R6 to R4
+       A    R10,R4                                   ;2EF8 add R10 to R4
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2EFA call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2EFE copy R5 to R3
+       S    R8,R3                                    ;2F00 subtract R8 from R3
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F02 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F06 copy R5 to R3
+       A    R8,R3                                    ;2F08 add R8 to R3
+       MOV  R6,R4                                    ;2F0A copy R6 to R4
+       S    R10,R4                                   ;2F0C subtract R10 from R4
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F0E call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F12 copy R5 to R3
+       S    R8,R3                                    ;2F14 subtract R8 from R3
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F16 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F1A copy R5 to R3
+       A    R10,R3                                   ;2F1C add R10 to R3
+       MOV  R6,R4                                    ;2F1E copy R6 to R4
+       A    R8,R4                                    ;2F20 add R8 to R4
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F22 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F26 copy R5 to R3
+       S    R10,R3                                   ;2F28 subtract R10 from R3
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F2A call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F2E copy R5 to R3
+       A    R10,R3                                   ;2F30 add R10 to R3
+       MOV  R6,R4                                    ;2F32 copy R6 to R4
+       S    R8,R4                                    ;2F34 subtract R8 from R4
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F36 call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  R5,R3                                    ;2F3A copy R5 to R3
+       S    R10,R3                                   ;2F3C subtract R10 from R3
+       BL   @DRAWLINE_PLOT_POINT_IF_ON_SCREEN        ;2F3E call DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       MOV  @GFXDATA_WORK_AREA+2,@GFXDATA_WORK_AREA  ;2F42 copy GFXDATA_WORK_AREA+2 to GFXDATA_WORK_AREA
+       INC  R10                                      ;2F48 add 1 to R10
+       MOV  @GFXDATA_WORK_AREA+4,R3                  ;2F4A copy GFXDATA_WORK_AREA+4 to R3
+       MOV  @GFXDATA_WORK_AREA+2,R4                  ;2F4E copy GFXDATA_WORK_AREA+2 to R4
+       ABS  R3                                       ;2F52 make R3 positive
+       ABS  R4                                       ;2F54 make R4 positive
+       C    R3,R4                                    ;2F56 compare R3 with R4
+       JLT  DRAWLINE_CALL_CIRCLE_2F5C                ;2F58 if less, signed, go to DRAWLINE_CALL_CIRCLE_2F5C
+       JMP  DRAWLINE_CALL_CIRCLE_2F64                ;2F5A go to DRAWLINE_CALL_CIRCLE_2F64
+DRAWLINE_CALL_CIRCLE_2F5C
+       MOV  @GFXDATA_WORK_AREA+4,@GFXDATA_WORK_AREA  ;2F5C copy GFXDATA_WORK_AREA+4 to GFXDATA_WORK_AREA
+       DEC  R8                                       ;2F62 subtract 1 from R8
+DRAWLINE_CALL_CIRCLE_2F64
+       C    R8,R10                                   ;2F64 compare R8 with R10
+       JHE  DRAWLINE_CALL_CIRCLE_LOOP                ;2F66 if higher or same, unsigned, go to DRAWLINE_CALL_CIRCLE_LOOP
+       B    @GFXMODE_CALL_MARGINS_2630               ;2F68 go to GFXMODE_CALL_MARGINS_2630
+*
+* --- DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+* Called from 12 places
+DRAWLINE_PLOT_POINT_IF_ON_SCREEN
+       CI   R3,>00FF                                 ;2F6C compare R3 with >00FF (255)
+       JH   DRAWLINE_CHANGE_POINT_RETURN             ;2F70 if higher, unsigned, go to DRAWLINE_CHANGE_POINT_RETURN
+       CI   R4,>00BF                                 ;2F72 compare R4 with >00BF (191)
+       JH   DRAWLINE_CHANGE_POINT_RETURN             ;2F76 if higher, unsigned, go to DRAWLINE_CHANGE_POINT_RETURN
+*
+* --- DRAWLINE_CHANGE_POINT
+* Read the byte with the point at column R3, row R4, and go to the routine in R12
+* Called from 2 places
+DRAWLINE_CHANGE_POINT
+       MOV  R3,R2                                    ;2F78 copy R3 to R2
+       MOV  R4,R1                                    ;2F7A copy R4 to R1
+       SLA  R1,5                                     ;2F7C shift R1 left by 5 bits
+       SOC  R4,R1                                    ;2F7E turn on bits of R4 in R1
+       ANDI R1,>FF07                                 ;2F80 keep only bits >FF07 of R1
+       ANDI R2,>0007                                 ;2F84 keep only bits >0007 of R2
+       A    R3,R1                                    ;2F88 add R3 to R1
+       S    R2,R1                                    ;2F8A subtract R2 from R1
+       MOV  R1,R0                                    ;2F8C copy R1 to R0
+       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;2F8E copy byte PAD_XB_WORKSPACE+1 to the value at R15
+       MOVB R0,*R15                                  ;2F92 copy byte R0 to the value at R15
+       LI   R7,GFXDATA_POINT_MASKS                   ;2F94 R7 = address of GFXDATA_POINT_MASKS
+       MOVB @CONSOLE_VDP_READ,R1                     ;2F98 read a byte of video memory to R1
+       A    R2,R7                                    ;2F9C add R2 to R7
+       B    *R12                                     ;2F9E go to the address in R12
+DRAWLINE_CHANGE_POINT_RETURN
+       B    *R11                                     ;2FA0 return to the caller
+*
+* --- DRAWLINE_INVERT_POINT
+* Change the point: on to off, off to on
+DRAWLINE_INVERT_POINT
+       MOVB *R7,R7                                   ;2FA2 copy the byte at R7 to R7
+       XOR  R7,R1                                    ;2FA4 exclusive-or R7 into R1
+       JMP  DRAWLINE_SET_POINT_2FCE                  ;2FA6 go to DRAWLINE_SET_POINT_2FCE
+*
+* --- DRAWLINE_ERASE_POINT
+* Turn the point off
+DRAWLINE_ERASE_POINT
+       SZCB *R7,R1                                   ;2FA8 turn the point off
+       JMP  DRAWLINE_SET_POINT_2FCE                  ;2FAA go and write the byte
+*
+* --- DRAWLINE_SET_POINT
+* Turn the point on and store its colour
+DRAWLINE_SET_POINT
+       SOCB *R7,R1                                   ;2FAC turn the point on
+       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;2FAE send low byte of the address in R0
+       ORI  R0,>4000                                 ;2FB2 the address is for writing
+       MOVB R0,*R15                                  ;2FB6 send high byte of the address
+       NOP                                           ;2FB8 wait for the video chip
+       MOVB R1,*R13                                  ;2FBA write the byte with the point
+       AI   R0,>2000                                 ;2FBC the colour table is >2000 higher
+       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;2FC0 send low byte of the address
+       MOVB R0,*R15                                  ;2FC4 send high byte of the address
+       NOP                                           ;2FC6 wait for the video chip
+       MOVB @GFXDATA_DRAW_COLOR,*R13                 ;2FC8 write the colour
+       B    *R11                                     ;2FCC return to the caller
+DRAWLINE_SET_POINT_2FCE
+       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;2FCE copy byte PAD_XB_WORKSPACE+1 to the value at R15
+       ORI  R0,>4000                                 ;2FD2 turn on bits >4000 in R0
+       MOVB R0,*R15                                  ;2FD6 copy byte R0 to the value at R15
+       JMP  DRAWLINE_SET_POINT_2FDA                  ;2FD8 go to DRAWLINE_SET_POINT_2FDA
+DRAWLINE_SET_POINT_2FDA
+       MOVB R1,*R13                                  ;2FDA copy byte R1 to the value at R13
+       B    *R11                                     ;2FDC return to the caller
+DRAWLINE_SET_POINT_LOOP
+       INCT R9                                       ;2FDE add 2 to R9
+       LI   R12,DRAWLINE_CHANGE_POINT_RETURN         ;2FE0 R12 = address of DRAWLINE_CHANGE_POINT_RETURN
+       BL   @DRAW_READ_POINT                         ;2FE4 call DRAW_READ_POINT
+       BL   @DRAWLINE_CHANGE_POINT                   ;2FE8 call DRAWLINE_CHANGE_POINT
+       CLR  R5                                       ;2FEC R5 = 0
+       MOVB *R7,R5                                   ;2FEE copy the byte at R7 to R5
+       SETO R7                                       ;2FF0 R7 = >FFFF (all bits on)
+       INV  R5                                       ;2FF2 invert the bits of R5
+       SZC  R5,R1                                    ;2FF4 turn off bits of R5 in R1
+       JEQ  DRAWLINE_SET_POINT_2FFA                  ;2FF6 if equal (or zero), go to DRAWLINE_SET_POINT_2FFA
+       INC  R7                                       ;2FF8 add 1 to R7
+DRAWLINE_SET_POINT_2FFA
+       INC  R7                                       ;2FFA add 1 to R7
+       MOV  *R9+,R0                                  ;2FFC pop from the data stack to R0
+       MOV  R7,*R0                                   ;2FFE copy R7 to the value at R0
+       B    @GFXMODE_CALL_MARGINS_2630               ;3000 go to GFXMODE_CALL_MARGINS_2630

@@ -1,0 +1,132 @@
+* ======================================================================
+* Module DISPATCH - Statement, function and operator jump tables
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >C90E
+*
+* Three tables of routine addresses, indexed by token: statements from
+* token >80, functions and prefixes from >B7, operators from >B8.
+* DISPATCH_SYNTAX entries are tokens that are not allowed there.
+*
+* Routines:
+*   DISPATCH_STATEMENTS
+*   DISPATCH_FUNCTIONS
+*   DISPATCH_OPERATORS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DISPATCH_STATEMENTS
+DISPATCH_STATEMENTS
+       DATA PARSE_SYNTAX_ERROR                       ;C90E token >80 unused as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C910 token >81 ELSE as a statement
+       DATA PARSE_NEXT_ON_SAME_LINE                  ;C912 token >82 :: as a statement
+       DATA PARSE_SKIP_LINE                          ;C914 token >83 ! as a statement
+       DATA BRANCH_IF_STATEMENT                      ;C916 token >84 IF as a statement
+       DATA BRANCH_GO_STATEMENT                      ;C918 token >85 GO as a statement
+       DATA BRANCH_GOTO_STATEMENT                    ;C91A token >86 GOTO as a statement
+       DATA BRANCH_GOSUB_STATEMENT                   ;C91C token >87 GOSUB as a statement
+       DATA BRANCH_RETURN_STATEMENT                  ;C91E token >88 RETURN as a statement
+       DATA PARSE_SKIP_STATEMENT                     ;C920 token >89 DEF as a statement
+       DATA PARSE_SKIP_STATEMENT                     ;C922 token >8A DIM as a statement
+       DATA PARSE_END_PROGRAM                        ;C924 token >8B END as a statement
+       DATA FORNEXT_FOR_STATEMENT                    ;C926 token >8C FOR as a statement
+       DATA LET_LET_STATEMENT                        ;C928 token >8D LET as a statement
+       DATA TRACE_BREAK_STATEMENT                    ;C92A token >8E BREAK as a statement
+       DATA TRACE_UNBREAK_STATEMENT                  ;C92C token >8F UNBREAK as a statement
+       DATA TRACE_TRACE_STATEMENT                    ;C92E token >90 TRACE as a statement
+       DATA TRACE_UNTRACE_STATEMENT                  ;C930 token >91 UNTRACE as a statement
+       DATA INPUT_INPUT_STATEMENT                    ;C932 token >92 INPUT as a statement
+       DATA PARSE_SKIP_LINE                          ;C934 token >93 DATA as a statement
+       DATA READDATA_RESTORE_STATEMENT               ;C936 token >94 RESTORE as a statement
+       DATA RANDOM_RANDOMIZE_STATEMENT               ;C938 token >95 RANDOMIZE as a statement
+       DATA FORNEXT_NEXT_STATEMENT                   ;C93A token >96 NEXT as a statement
+       DATA READDATA_READ_STATEMENT                  ;C93C token >97 READ as a statement
+       DATA PARSE_END_PROGRAM                        ;C93E token >98 STOP as a statement
+       DATA FILEIO_DELETE_STATEMENT                  ;C940 token >99 DELETE as a statement
+       DATA PARSE_SKIP_LINE                          ;C942 token >9A REM as a statement
+       DATA BRANCH_ON_STATEMENT                      ;C944 token >9B ON as a statement
+       DATA PRINT_PRINT_STATEMENT                    ;C946 token >9C PRINT as a statement
+       DATA SUBPROGRAM_CALL_STATEMENT                ;C948 token >9D CALL as a statement
+       DATA PARSE_SKIP_STATEMENT                     ;C94A token >9E OPTION as a statement
+       DATA FILEIO_OPEN_STATEMENT                    ;C94C token >9F OPEN as a statement
+       DATA FILEIO_CLOSE_STATEMENT                   ;C94E token >A0 CLOSE as a statement
+       DATA PARSE_END_PROGRAM                        ;C950 token >A1 SUB as a statement
+       DATA PRINT_DISPLAY_STATEMENT                  ;C952 token >A2 DISPLAY as a statement
+       DATA PARSE_SKIP_LINE                          ;C954 token >A3 IMAGE as a statement
+       DATA ACCEPT_ACCEPT_STATEMENT                  ;C956 token >A4 ACCEPT as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C958 token >A5 ERROR as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C95A token >A6 WARNING as a statement
+       DATA SUBPROGRAM_SUBEXIT_STATEMENT             ;C95C token >A7 SUBEXIT as a statement
+       DATA SUBPROGRAM_SUBEXIT_STATEMENT             ;C95E token >A8 SUBEND as a statement
+       DATA RUN_RUN_STATEMENT                        ;C960 token >A9 RUN as a statement
+       DATA LINPUT_LINPUT_STATEMENT                  ;C962 token >AA LINPUT as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C964 token >AB unused as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C966 token >AC unused as a statement
+       DATA PARSE_SYNTAX_ERROR                       ;C968 token >AD unused as a statement
+       DATA PARSE_SKIP_LINE                          ;C96A token >AE DEFINT as a statement
+       DATA PARSE_SKIP_LINE                          ;C96C token >AF DEFREAL as a statement
+*
+* --- DISPATCH_FUNCTIONS
+DISPATCH_FUNCTIONS
+       DATA OPERATOR_OPEN_PAREN_FUNCTION             ;C96E token >B7 ( as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C970 token >B8 & as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C972 token >B9 unused as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C974 token >BA OR as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C976 token >BB AND as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C978 token >BC XOR as a function or prefix
+       DATA OPERATOR_NOT_FUNCTION                    ;C97A token >BD NOT as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C97C token >BE = as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C97E token >BF < as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C980 token >C0 > as a function or prefix
+       DATA OPERATOR_PLUS_FUNCTION                   ;C982 token >C1 + as a function or prefix
+       DATA OPERATOR_MINUS_FUNCTION                  ;C984 token >C2 - as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C986 token >C3 * as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C988 token >C4 / as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C98A token >C5 ^ as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C98C token >C6 unused as a function or prefix
+       DATA OPERATOR_QUOTED_STRING                   ;C98E token >C7 quoted string as a function or prefix
+       DATA OPERATOR_UNQUOTED_NUMBER                 ;C990 token >C8 unquoted text or number as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C992 token >C9 unused as a function or prefix
+       DATA FILEIO_EOF_FUNCTION                      ;C994 token >CA EOF as a function or prefix
+       DATA OPERATOR_ABS_FUNCTION                    ;C996 token >CB ABS as a function or prefix
+       DATA OPERATOR_ATN_FUNCTION                    ;C998 token >CC ATN as a function or prefix
+       DATA OPERATOR_COS_FUNCTION                    ;C99A token >CD COS as a function or prefix
+       DATA OPERATOR_EXP_FUNCTION                    ;C99C token >CE EXP as a function or prefix
+       DATA OPERATOR_INT_FUNCTION                    ;C99E token >CF INT as a function or prefix
+       DATA OPERATOR_LOG_FUNCTION                    ;C9A0 token >D0 LOG as a function or prefix
+       DATA OPERATOR_SGN_FUNCTION                    ;C9A2 token >D1 SGN as a function or prefix
+       DATA OPERATOR_SIN_FUNCTION                    ;C9A4 token >D2 SIN as a function or prefix
+       DATA OPERATOR_SQR_FUNCTION                    ;C9A6 token >D3 SQR as a function or prefix
+       DATA OPERATOR_TAN_FUNCTION                    ;C9A8 token >D4 TAN as a function or prefix
+       DATA STRINGFN_LEN_FUNCTION                    ;C9AA token >D5 LEN as a function or prefix
+       DATA STRINGFN_CHR_STR_FUNCTION                ;C9AC token >D6 CHR$ as a function or prefix
+       DATA RANDOM_RND_FUNCTION                      ;C9AE token >D7 RND as a function or prefix
+       DATA STRINGFN_SEG_STR_FUNCTION                ;C9B0 token >D8 SEG$ as a function or prefix
+       DATA STRINGFN_POS_FUNCTION                    ;C9B2 token >D9 POS as a function or prefix
+       DATA STRINGFN_VAL_FUNCTION                    ;C9B4 token >DA VAL as a function or prefix
+       DATA STRINGFN_STR_STR_FUNCTION                ;C9B6 token >DB STR$ as a function or prefix
+       DATA STRINGFN_ASC_FUNCTION                    ;C9B8 token >DC ASC as a function or prefix
+       DATA MISCFN_PI_FUNCTION                       ;C9BA token >DD PI as a function or prefix
+       DATA FILEIO_REC_FUNCTION                      ;C9BC token >DE REC as a function or prefix
+       DATA MISCFN_MAX_FUNCTION                      ;C9BE token >DF MAX as a function or prefix
+       DATA MISCFN_MIN_FUNCTION                      ;C9C0 token >E0 MIN as a function or prefix
+       DATA STRINGFN_RPT_STR_FUNCTION                ;C9C2 token >E1 RPT$ as a function or prefix
+       DATA STRINGFN_VALHEX_FUNCTION                 ;C9C4 token >E2 VALHEX as a function or prefix
+       DATA PARSE_SYNTAX_ERROR                       ;C9C6 token >E3 unused as a function or prefix
+       DATA MISCFN_TERMCHAR_FUNCTION                 ;C9C8 token >E4 TERMCHAR as a function or prefix
+*
+* --- DISPATCH_OPERATORS
+DISPATCH_OPERATORS
+       DATA STRINGFN_JOIN_OPERATOR                   ;C9CA token >B8 & as a operator
+       DATA PARSE_SYNTAX_ERROR                       ;C9CC token >B9 unused as a operator
+       DATA OPERATOR_OR_OPERATOR                     ;C9CE token >BA OR as a operator
+       DATA OPERATOR_AND_OPERATOR                    ;C9D0 token >BB AND as a operator
+       DATA OPERATOR_XOR_OPERATOR                    ;C9D2 token >BC XOR as a operator
+       DATA PARSE_SYNTAX_ERROR                       ;C9D4 token >BD NOT as a operator
+       DATA OPERATOR_EQUAL_OPERATOR                  ;C9D6 token >BE = as a operator
+       DATA OPERATOR_LESS_OPERATOR                   ;C9D8 token >BF < as a operator
+       DATA OPERATOR_GREATER_OPERATOR                ;C9DA token >C0 > as a operator
+       DATA OPERATOR_PLUS_OPERATOR                   ;C9DC token >C1 + as a operator
+       DATA OPERATOR_MINUS_OPERATOR                  ;C9DE token >C2 - as a operator
+       DATA OPERATOR_MULTIPLY_OPERATOR               ;C9E0 token >C3 * as a operator
+       DATA OPERATOR_DIVIDE_OPERATOR                 ;C9E2 token >C4 / as a operator
+       DATA OPERATOR_POWER_OPERATOR                  ;C9E4 token >C5 ^ as a operator

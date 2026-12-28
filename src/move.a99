@@ -1,0 +1,137 @@
+* ======================================================================
+* Module MOVE - Block moves
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6788
+*
+* Moves blocks of memory between banks, constants to FAC and ARG, and to
+* and from video memory.
+*
+* Routines:
+*   MOVE_WORDS_UPWARD
+*   MOVE_WORDS_DOWNWARD
+*   MOVE_CONSTANT_TO_ARG
+*   MOVE_CONSTANT_TO_FAC
+*   MOVE_EIGHT_BYTES_FROM_ARGUMENT
+*   MOVE_EIGHT_BYTES
+*   MOVE_COPY_LOOP
+*   MOVE_VDP_READ_BANKED
+*   MOVE_VDP_WRITE_BANKED
+*   MOVE_CALL_DEVICE_SUBPROGRAM
+*   MOVE_START_MACHINE_PROGRAM
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- MOVE_WORDS_UPWARD
+* Copy words in bank 0, lowest address first (call index >2A)
+* Used for: call index >2A
+* Called from 1 place
+MOVE_WORDS_UPWARD
+       DECT R10                                      ;6788 make room on the return stack
+       MOV  R11,*R10                                 ;678A save the return address
+       BL   @BANKCALL_SELECT_BANK                    ;678C call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;6790 inline: select bank 0
+       MOV  @PAD_FAC+2,R0                            ;6792 copy PAD_FAC+2 to R0
+       MOV  @PAD_FAC+4,R1                            ;6796 copy PAD_FAC+4 to R1
+       MOV  @PAD_FAC+6,R2                            ;679A copy PAD_FAC+6 to R2
+       SRL  R2,1                                     ;679E shift R2 right by 1 bit
+       JEQ  MOVE_WORDS_UPWARD_RETURN                 ;67A0 if equal (or zero), go to MOVE_WORDS_UPWARD_RETURN
+MOVE_WORDS_UPWARD_LOOP
+       MOV  *R0+,*R1+                                ;67A2 copy the value at R0 (then step R0) to the value at R1 (then step R1)
+       DEC  R2                                       ;67A4 subtract 1 from R2
+       JNE  MOVE_WORDS_UPWARD_LOOP                   ;67A6 if not equal (or not zero), go to MOVE_WORDS_UPWARD_LOOP
+MOVE_WORDS_UPWARD_RETURN
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;67A8 go to BANKRETURN_TO_PREVIOUS_BANK
+*
+* --- MOVE_WORDS_DOWNWARD
+* Copy words in bank 0, highest address first (call index >29)
+* Used for: call index >29
+* Called from 2 places
+MOVE_WORDS_DOWNWARD
+       DECT R10                                      ;67AC make room on the return stack
+       MOV  R11,*R10                                 ;67AE save the return address
+       BL   @BANKCALL_SELECT_BANK                    ;67B0 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;67B4 inline: select bank 0
+       MOV  @PAD_FAC+2,R0                            ;67B6 copy PAD_FAC+2 to R0
+       MOV  @PAD_FAC+4,R1                            ;67BA copy PAD_FAC+4 to R1
+       MOV  @PAD_FAC+6,R2                            ;67BE copy PAD_FAC+6 to R2
+       SRL  R2,1                                     ;67C2 shift R2 right by 1 bit
+       JEQ  MOVE_WORDS_UPWARD_RETURN                 ;67C4 if equal (or zero), go to MOVE_WORDS_UPWARD_RETURN
+MOVE_WORDS_DOWNWARD_LOOP
+       MOV  *R0,*R1                                  ;67C6 copy the value at R0 to the value at R1
+       DECT R0                                       ;67C8 subtract 2 from R0
+       DECT R1                                       ;67CA subtract 2 from R1
+       DEC  R2                                       ;67CC subtract 1 from R2
+       JNE  MOVE_WORDS_DOWNWARD_LOOP                 ;67CE if not equal (or not zero), go to MOVE_WORDS_DOWNWARD_LOOP
+       JMP  MOVE_WORDS_UPWARD_RETURN                 ;67D0 go to MOVE_WORDS_UPWARD_RETURN
+*
+* --- MOVE_CONSTANT_TO_ARG
+* Called from 13 places
+MOVE_CONSTANT_TO_ARG
+       LI   R0,PAD_ARG                               ;67D2 R0 = address of PAD_ARG
+       JMP  MOVE_EIGHT_BYTES_FROM_ARGUMENT           ;67D6 go to MOVE_EIGHT_BYTES_FROM_ARGUMENT
+*
+* --- MOVE_CONSTANT_TO_FAC
+* Called from 8 places
+MOVE_CONSTANT_TO_FAC
+       LI   R0,PAD_FAC                               ;67D8 R0 = address of PAD_FAC
+*
+* --- MOVE_EIGHT_BYTES_FROM_ARGUMENT
+* Copy 8 bytes from the address after the call to R0
+* Called from 2 places
+MOVE_EIGHT_BYTES_FROM_ARGUMENT
+       MOV  *R11+,R3                                 ;67DC copy the value at R11 (then step R11) to R3
+*
+* --- MOVE_EIGHT_BYTES
+* Copy 8 bytes from R3 to R0
+* Called from 6 places
+MOVE_EIGHT_BYTES
+       LI   R2,>0008                                 ;67DE R2 = >0008 (8)
+*
+* --- MOVE_COPY_LOOP
+* Called from 6 places
+MOVE_COPY_LOOP
+       MOVB *R3+,*R0+                                ;67E2 copy the byte at R3 (then step R3) to the value at R0 (then step R0)
+       DEC  R2                                       ;67E4 subtract 1 from R2
+       JNE  MOVE_COPY_LOOP                           ;67E6 if not equal (or not zero), go to MOVE_COPY_LOOP
+       B    *R11                                     ;67E8 return to the caller
+*
+* --- MOVE_VDP_READ_BANKED
+* Used for: call index >20
+* Called from 3 places
+MOVE_VDP_READ_BANKED
+       DECT R10                                      ;67EA make room on the return stack
+       MOV  R11,*R10                                 ;67EC save the return address
+       BL   @VDP_READ_BLOCK                          ;67EE call VDP_READ_BLOCK
+MOVE_VDP_READ_BANKED_RETURN
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;67F2 go to BANKRETURN_TO_PREVIOUS_BANK
+*
+* --- MOVE_VDP_WRITE_BANKED
+* Used for: call index >1D
+* Called from 3 places
+MOVE_VDP_WRITE_BANKED
+       DECT R10                                      ;67F6 make room on the return stack
+       MOV  R11,*R10                                 ;67F8 save the return address
+       BL   @VDP_WRITE_BLOCK                         ;67FA call VDP_WRITE_BLOCK
+       JMP  MOVE_VDP_READ_BANKED_RETURN              ;67FE go to MOVE_VDP_READ_BANKED_RETURN
+*
+* --- MOVE_CALL_DEVICE_SUBPROGRAM
+* Call a subprogram in the ROM of a card (call index >0F)
+* Used for: call index >0F
+* Called from 1 place
+MOVE_CALL_DEVICE_SUBPROGRAM
+       DECT R10                                      ;6800 make room on the return stack
+       MOV  R11,*R10                                 ;6802 save the return address
+       BLWP @FILEOP_DATA_6F72                        ;6804 call FILEOP_DATA_6F72 with its own workspace
+       DATA >000A                                    ;6808 inline: argument for the call above
+       JNE  MOVE_VDP_READ_BANKED_RETURN              ;680A if not equal (or not zero), go to MOVE_VDP_READ_BANKED_RETURN
+       SETO @PAD_CHAT                                ;680C PAD_CHAT = >FFFF (all bits on)
+       JMP  MOVE_VDP_READ_BANKED_RETURN              ;6810 go to MOVE_VDP_READ_BANKED_RETURN
+*
+* --- MOVE_START_MACHINE_PROGRAM
+* Start a machine language program (call index >0E)
+* Used for: call index >0E
+* Called from 1 place
+MOVE_START_MACHINE_PROGRAM
+       LWPI PAD_GPL_WORKSPACE                        ;6812 use workspace PAD_GPL_WORKSPACE
+       MOV  @CARTVARS_IMAGE_START,R11                ;6816 copy CARTVARS_IMAGE_START to R11
+       B    *R11                                     ;681A return to the caller

@@ -1,0 +1,223 @@
+* ======================================================================
+* Module DEVICE - Call the ROM of a card
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >7288
+*
+* Finds a device by name, or uses the one that was found before, and calls
+* its routine. Has DSRLNK, KSCAN and XMLLNK for assembly programs.
+*
+* Routines:
+*   DEVICE_GET_SETTINGS
+*   DEVICE_CALL_FOR_STATUS
+*   DEVICE_CALL_FOR_OPEN_FILE
+*   DEVICE_CALL_DEVICE
+*   DEVICE_DSRLNK
+*   DEVICE_KSCAN
+*   DEVICE_XMLLNK
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DEVICE_GET_SETTINGS
+* Get card, routine and name position from the file record
+* Called from 2 places
+DEVICE_GET_SETTINGS
+       CLR  R12                                      ;7288 R12 = 0
+       MOVB @>0008(R2),R12                           ;728A copy the byte at R2+8 to R12
+       MOVB @>0009(R2),R1                            ;728E copy the byte at R2+9 to R1
+       SRL  R1,8                                     ;7292 shift R1 right by 8 bits
+       MOV  @>000C(R2),@PAD_FAC_ERROR                ;7294 copy the field at R2+12 to PAD_FAC_ERROR
+       MOV  @>000A(R2),R9                            ;729A copy the field at R2+10 to R9
+       MOV  @>000C(R2),R2                            ;729E copy the field at R2+12 to R2
+       A    @CARTVARS_FREE_VIDEO_MEMORY,R2           ;72A2 add CARTVARS_FREE_VIDEO_MEMORY to R2
+       AI   R2,>000A                                 ;72A6 add >000A (10) to R2
+       MOV  R2,@PAD_FAC12                            ;72AA copy R2 to PAD_FAC12
+       B    *R11                                     ;72AE return to the caller
+*
+* --- DEVICE_CALL_FOR_STATUS
+* Call the device for a status request
+* Called from 1 place
+DEVICE_CALL_FOR_STATUS
+       MOV  R11,R14                                  ;72B0 copy R11 to R14
+       BL   @BANKCALL_SELECT_BANK                    ;72B2 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;72B6 inline: select bank 0
+       SBZ  -1                                       ;72B8 turn CRU bit -1 off
+       BLWP @FILEOP_DATA_6F7E                        ;72BA call FILEOP_DATA_6F7E with its own workspace
+       JMP  DEVICE_CALL_DEVICE_72F4                  ;72BE go to DEVICE_CALL_DEVICE_72F4
+*
+* --- DEVICE_CALL_FOR_OPEN_FILE
+* Call the device of a file that is open
+* Called from 4 places
+DEVICE_CALL_FOR_OPEN_FILE
+       MOV  R11,R14                                  ;72C0 copy R11 to R14
+       BL   @BANKCALL_SELECT_BANK                    ;72C2 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;72C6 inline: select bank 0
+       SBZ  -1                                       ;72C8 turn CRU bit -1 off
+       BLWP @FILEOP_DATA_6F7A                        ;72CA call FILEOP_DATA_6F7A with its own workspace
+       JMP  DEVICE_CALL_DEVICE_72F4                  ;72CE go to DEVICE_CALL_DEVICE_72F4
+DEVICE_CALL_FOR_OPEN_FILE_72D0
+       LWPI PAD_GPL_WORKSPACE                        ;72D0 use workspace PAD_GPL_WORKSPACE
+       JMP  DEVICE_CALL_FOR_OPEN_FILE_72E2           ;72D4 go to DEVICE_CALL_FOR_OPEN_FILE_72E2
+DEVICE_CALL_FOR_OPEN_FILE_72D6
+       LWPI PAD_GPL_WORKSPACE                        ;72D6 use workspace PAD_GPL_WORKSPACE
+       LI   R2,SYSDATA_FILE_RECORD                   ;72DA R2 = address of SYSDATA_FILE_RECORD
+       BL   @DEVICE_GET_SETTINGS                     ;72DE call DEVICE_GET_SETTINGS
+DEVICE_CALL_FOR_OPEN_FILE_72E2
+       SBO  0                                        ;72E2 turn CRU bit 0 on
+       JMP  DEVICE_DSRLNK_73BE                       ;72E4 go to DEVICE_DSRLNK_73BE
+*
+* --- DEVICE_CALL_DEVICE
+* Called from 4 places
+DEVICE_CALL_DEVICE
+       MOV  R11,R14                                  ;72E6 copy R11 to R14
+       BL   @BANKCALL_SELECT_BANK                    ;72E8 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;72EC inline: select bank 0
+       BLWP @FILEOP_DATA_6F72                        ;72EE call FILEOP_DATA_6F72 with its own workspace
+       DATA >0008                                    ;72F2 inline: argument for the call above
+DEVICE_CALL_DEVICE_72F4
+       JEQ  DEVICE_CALL_DEVICE_CALL_SELECT_BANK      ;72F4 if equal (or zero), go to DEVICE_CALL_DEVICE_CALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_BANK                    ;72F6 call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;72FA inline: select bank 2
+       B    *R14                                     ;72FC go to the address in R14
+DEVICE_CALL_DEVICE_CALL_SELECT_BANK
+       BL   @BANKCALL_SELECT_BANK                    ;72FE call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;7302 inline: select bank 2
+       C    R14,R14                                  ;7304 compare R14 with R14
+       B    *R14                                     ;7306 go to the address in R14
+*
+* --- DEVICE_DSRLNK
+* DSRLNK: find the device in the ROMs of the cards and call it
+DEVICE_DSRLNK
+       MOV  *R14+,R5                                 ;7308 copy the value at R14 (then step R14) to R5
+       MOV  @PAD_FAC12,R0                            ;730A copy PAD_FAC12 to R0
+       MOV  R0,R9                                    ;730E copy R0 to R9
+       AI   R9,>FFF8                                 ;7310 add >FFF8 (-8) to R9
+       BLWP @FILEOP_DATA_6F82                        ;7314 call FILEOP_DATA_6F82 with its own workspace
+       MOVB R1,R3                                    ;7318 copy byte R1 to R3
+       SRL  R3,8                                     ;731A shift R3 right by 8 bits
+       SETO R4                                       ;731C R4 = >FFFF (all bits on)
+       LI   R2,ASMRUN_TEXT_DSK1                      ;731E R2 = address of ASMRUN_TEXT_DSK1
+DEVICE_DSRLNK_LOOP
+       INC  R0                                       ;7322 add 1 to R0
+       INC  R4                                       ;7324 add 1 to R4
+       C    R4,R3                                    ;7326 compare R4 with R3
+       JEQ  DEVICE_DSRLNK_7336                       ;7328 if equal (or zero), go to DEVICE_DSRLNK_7336
+       BLWP @FILEOP_DATA_6F82                        ;732A call FILEOP_DATA_6F82 with its own workspace
+       MOVB R1,*R2+                                  ;732E copy byte R1 to the value at R2 (then step R2)
+       CB   R1,@FILEOP_DATA_6F6E+1                   ;7330 compare byte R1 with FILEOP_DATA_6F6E+1 [>2E '.']
+       JNE  DEVICE_DSRLNK_LOOP                       ;7334 if not equal (or not zero), go to DEVICE_DSRLNK_LOOP
+DEVICE_DSRLNK_7336
+       MOV  R4,R4                                    ;7336 test R4 against zero
+       JEQ  DEVICE_DSRLNK_73DC                       ;7338 if equal (or zero), go to DEVICE_DSRLNK_73DC
+       CLR  @PAD_DEVICE_CRU                          ;733A PAD_DEVICE_CRU = 0
+       MOV  R4,@PAD_FAC_ERROR                        ;733E copy R4 to PAD_FAC_ERROR
+       MOV  R4,@ASMRUN_DATA_74E6                     ;7342 copy R4 to ASMRUN_DATA_74E6
+       INC  R4                                       ;7346 add 1 to R4
+       A    R4,@PAD_FAC12                            ;7348 add R4 to PAD_FAC12
+       MOV  @PAD_FAC12,@ASMRUN_DATA_74E8             ;734C copy PAD_FAC12 to ASMRUN_DATA_74E8
+       LWPI PAD_GPL_WORKSPACE                        ;7352 use workspace PAD_GPL_WORKSPACE
+       CLR  R1                                       ;7356 R1 = 0
+       LI   R12,>0F00                                ;7358 R12 = >0F00
+DEVICE_DSRLNK_LOOP2
+       MOV  R12,R12                                  ;735C test R12 against zero
+       JEQ  DEVICE_DSRLNK_7362                       ;735E if equal (or zero), go to DEVICE_DSRLNK_7362
+       SBZ  0                                        ;7360 turn CRU bit 0 off
+DEVICE_DSRLNK_7362
+       AI   R12,>0100                                ;7362 add >0100 (256) to R12
+       CLR  @PAD_DEVICE_CRU                          ;7366 PAD_DEVICE_CRU = 0
+       CI   R12,>2000                                ;736A compare R12 with >2000
+       JEQ  DEVICE_DSRLNK_73D8                       ;736E if equal (or zero), go to DEVICE_DSRLNK_73D8
+       MOV  R12,@PAD_DEVICE_CRU                      ;7370 copy R12 to PAD_DEVICE_CRU
+       SBO  0                                        ;7374 turn CRU bit 0 on
+       LI   R2,>4000                                 ;7376 R2 = >4000
+       CB   *R2,@FILEOP_DATA_6F6E                    ;737A compare the byte at R2 with FILEOP_DATA_6F6E [>AA]
+       JNE  DEVICE_DSRLNK_LOOP2                      ;737E if not equal (or not zero), go to DEVICE_DSRLNK_LOOP2
+       A    @>2048,R2                                ;7380 add >2048 to R2
+       JMP  DEVICE_DSRLNK_738C                       ;7384 go to DEVICE_DSRLNK_738C
+DEVICE_DSRLNK_LOOP3
+       MOV  @PAD_DEVICE_LINK,R2                      ;7386 copy PAD_DEVICE_LINK to R2
+       SBO  0                                        ;738A turn CRU bit 0 on
+DEVICE_DSRLNK_738C
+       MOV  *R2,R2                                   ;738C copy the value at R2 to R2
+       JEQ  DEVICE_DSRLNK_LOOP2                      ;738E if equal (or zero), go to DEVICE_DSRLNK_LOOP2
+       MOV  R2,@PAD_DEVICE_LINK                      ;7390 copy R2 to PAD_DEVICE_LINK
+       INCT R2                                       ;7394 add 2 to R2
+       MOV  *R2+,R9                                  ;7396 copy the value at R2 (then step R2) to R9
+       MOVB @PAD_FAC_ERROR+1,R5                      ;7398 copy byte PAD_FAC_ERROR+1 to R5
+       JEQ  DEVICE_DSRLNK_73B0                       ;739C if equal (or zero), go to DEVICE_DSRLNK_73B0
+       CB   R5,*R2+                                  ;739E compare byte R5 with the value at R2 (then step R2)
+       JNE  DEVICE_DSRLNK_LOOP3                      ;73A0 if not equal (or not zero), go to DEVICE_DSRLNK_LOOP3
+       SRL  R5,8                                     ;73A2 shift R5 right by 8 bits
+       LI   R6,ASMRUN_TEXT_DSK1                      ;73A4 R6 = address of ASMRUN_TEXT_DSK1
+DEVICE_DSRLNK_LOOP4
+       CB   *R6+,*R2+                                ;73A8 compare the byte at R6 (then step R6) with the value at R2 (then step R2)
+       JNE  DEVICE_DSRLNK_LOOP3                      ;73AA if not equal (or not zero), go to DEVICE_DSRLNK_LOOP3
+       DEC  R5                                       ;73AC subtract 1 from R5
+       JNE  DEVICE_DSRLNK_LOOP4                      ;73AE if not equal (or not zero), go to DEVICE_DSRLNK_LOOP4
+DEVICE_DSRLNK_73B0
+       INC  R1                                       ;73B0 add 1 to R1
+       MOV  R1,@ASMRUN_DATA_74EA                     ;73B2 copy R1 to ASMRUN_DATA_74EA
+       MOV  R9,@ASMRUN_DATA_74E4                     ;73B6 copy R9 to ASMRUN_DATA_74E4
+       MOV  R12,@ASMRUN_DATA_74E2                    ;73BA copy R12 to ASMRUN_DATA_74E2
+DEVICE_DSRLNK_73BE
+       BL   *R9                                      ;73BE call the routine at R9
+       JMP  DEVICE_DSRLNK_LOOP3                      ;73C0 go to DEVICE_DSRLNK_LOOP3
+       SBZ  0                                        ;73C2 turn CRU bit 0 off
+       LWPI >203E                                    ;73C4 use workspace >203E
+       MOV  R9,R0                                    ;73C8 copy R9 to R0
+       BLWP @FILEOP_DATA_6F82                        ;73CA call FILEOP_DATA_6F82 with its own workspace
+       SRL  R1,13                                    ;73CE shift R1 right by 13 bits
+       JNE  DEVICE_DSRLNK_73DE                       ;73D0 if not equal (or not zero), go to DEVICE_DSRLNK_73DE
+       SZCB @SYSDATA_CONST_2000,R15                  ;73D2 turn off bits of byte SYSDATA_CONST_2000 in R15 [>20]
+       RTWP                                          ;73D6 return and restore the caller workspace
+DEVICE_DSRLNK_73D8
+       LWPI >203E                                    ;73D8 use workspace >203E
+DEVICE_DSRLNK_73DC
+       CLR  R1                                       ;73DC R1 = 0
+DEVICE_DSRLNK_73DE
+       SWPB R1                                       ;73DE swap the two bytes of R1
+       MOVB R1,*R13                                  ;73E0 copy byte R1 to the value at R13
+       SOCB @SYSDATA_CONST_2000,R15                  ;73E2 turn on bits of byte SYSDATA_CONST_2000 in R15 [>20]
+       RTWP                                          ;73E6 return and restore the caller workspace
+*
+* --- DEVICE_KSCAN
+* KSCAN for assembly programs: the console key scan
+DEVICE_KSCAN
+       LWPI PAD_GPL_WORKSPACE                        ;73E8 use workspace PAD_GPL_WORKSPACE
+       MOV  R11,@>204E                               ;73EC keep R11 of the console
+       BL   @>000E                                   ;73F0 console ROM: scan the keyboard
+       JMP  DEVICE_XMLLNK_744A                       ;73F4 go back to the assembly program
+*
+* --- DEVICE_XMLLNK
+* XMLLNK for assembly programs: call a console ROM routine
+DEVICE_XMLLNK
+       MOV  *R14+,@PAD_GPL_WORKSPACE+2               ;73F6 copy the value at R14 (then step R14) to PAD_GPL_WORKSPACE+2
+       LWPI PAD_GPL_WORKSPACE                        ;73FA use workspace PAD_GPL_WORKSPACE
+       MOV  R11,@>204E                               ;73FE copy R11 to >204E
+       MOV  R1,R2                                    ;7402 copy R1 to R2
+       CI   R1,>0070                                 ;7404 compare R1 with >0070 (112)
+       JHE  DEVICE_XMLLNK_7448                       ;7408 if higher or same, unsigned, go to DEVICE_XMLLNK_7448
+       MOV  R1,@PAD_XB_WORKSPACE+2                   ;740A copy R1 to PAD_XB_WORKSPACE+2
+       LWPI PAD_XB_WORKSPACE                         ;740E use workspace PAD_XB_WORKSPACE
+       LI   R2,VDP_SCROLL_SCREEN                     ;7412 R2 = address of VDP_SCROLL_SCREEN
+       CI   R1,>0026                                 ;7416 compare R1 with >0026 (38)
+       JEQ  DEVICE_XMLLNK_7448                       ;741A if equal (or zero), go to DEVICE_XMLLNK_7448
+       LI   R2,CONVERT_NUMBER_TO_TEXT                ;741C R2 = address of CONVERT_NUMBER_TO_TEXT
+       CI   R1,>0006                                 ;7420 compare R1 with >0006 (6)
+       JEQ  DEVICE_XMLLNK_CALL_SELECT_BANK2          ;7424 if equal (or zero), go to DEVICE_XMLLNK_CALL_SELECT_BANK2
+       LI   R2,CONVERT_FAC_TO_REAL                   ;7426 R2 = address of CONVERT_FAC_TO_REAL
+       CI   R1,>0020                                 ;742A compare R1 with >0020 (32)
+       JNE  DEVICE_XMLLNK_744A                       ;742E if not equal (or not zero), go to DEVICE_XMLLNK_744A
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;7430 copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+DEVICE_XMLLNK_CALL_SELECT_BANK2
+       BL   @BANKCALL_SELECT_BANK                    ;7436 call BANKCALL_SELECT_BANK
+       DATA >1004                                    ;743A inline: select bank 3
+       BL   @CONVERT_FAC_TO_REAL                     ;743C call CONVERT_FAC_TO_REAL
+       BL   @BANKCALL_SELECT_BANK                    ;7440 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;7444 inline: select bank 0
+       JMP  DEVICE_XMLLNK_744A                       ;7446 go to DEVICE_XMLLNK_744A
+DEVICE_XMLLNK_7448
+       BL   *R2                                      ;7448 call the routine at R2
+DEVICE_XMLLNK_744A
+       LWPI >2038                                    ;744A use workspace >2038
+       MOV  R11,@PAD_GPL_WORKSPACE+22                ;744E copy R11 to PAD_GPL_WORKSPACE+22
+       RTWP                                          ;7452 return and restore the caller workspace

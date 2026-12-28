@@ -1,0 +1,236 @@
+* ======================================================================
+* Module DISPLAYOPT - Options of DISPLAY and ACCEPT
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >2644
+*
+* Reads AT, SIZE, BEEP and ERASE ALL, and sets the place on the screen.
+*
+* Routines:
+*   DISPLAYOPT_SET_SCREEN_OUTPUT
+*   DISPLAYOPT_SAVE_ROW_AND_COLUMN
+*   DISPLAYOPT_SAVE_COLUMN
+*   DISPLAYOPT_READ_MORE
+*   DISPLAYOPT_READ_ALL
+*   DISPLAYOPT_MARK_OPTION
+*   DISPLAYOPT_WRAP_ROW
+*   DISPLAYOPT_WRAP_NUMBER
+*   DISPLAYOPT_READ_NUMBER_ARG
+*   DISPLAYOPT_READ_COLUMN_ARG
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DISPLAYOPT_SET_SCREEN_OUTPUT
+* Send output to the screen, last row, full window width
+* Called from 5 places
+DISPLAYOPT_SET_SCREEN_OUTPUT
+       CLR  @PAD_KEY_MODE                            ;2644 PAD_KEY_MODE = 0
+       MOVB @FILEIO_DATA_2000+1,@PAD_SCREEN_OUTPUT+1 ;2648 copy byte FILEIO_DATA_2000+1 to PAD_SCREEN_OUTPUT+1 [>FF]
+       MOVB @FILEIO_DATA_2000+1,@SYSDATA_VAR_60B0    ;264E copy byte FILEIO_DATA_2000+1 to SYSDATA_VAR_60B0 [>FF]
+       MOVB @FILEIO_DATA_2000,@CARTVARS_VAR_7A20+14  ;2654 copy byte FILEIO_DATA_2000 to CARTVARS_VAR_7A20+14 [>00]
+       MOV  @SYSDATA_SCREEN_WIDTH,R7                 ;265A copy SYSDATA_SCREEN_WIDTH to R7
+       SWPB R7                                       ;265E swap the two bytes of R7
+       SB   @SYSDATA_MARGINS,R7                      ;2660 subtract byte SYSDATA_MARGINS from R7
+       SB   @SYSDATA_MARGINS+1,R7                    ;2664 subtract byte SYSDATA_MARGINS+1 from R7
+       MOVB R7,@SYSDATA_PAB_RECORD_LENGTH            ;2668 copy byte R7 to SYSDATA_PAB_RECORD_LENGTH
+       MOVB @SYSDATA_LAST_ROW+1,@PAD_DISPLAY_POSITION+1 ;266C copy byte SYSDATA_LAST_ROW+1 to PAD_DISPLAY_POSITION+1
+*
+* --- DISPLAYOPT_SAVE_ROW_AND_COLUMN
+* Called from 1 place
+DISPLAYOPT_SAVE_ROW_AND_COLUMN
+       MOV  @PAD_PRINT_POS,R1                        ;2672 copy PAD_PRINT_POS to R1
+       CLR  R0                                       ;2676 R0 = 0
+       DIV  @SYSDATA_SCREEN_WIDTH,R0                 ;2678 divide by SYSDATA_SCREEN_WIDTH: value in R0
+       MOVB @SYSDATA_MARGINS,R0                      ;267C copy byte SYSDATA_MARGINS to R0
+       SRL  R0,8                                     ;2680 shift R0 right by 8 bits
+       S    R0,R1                                    ;2682 subtract R0 from R1
+*
+* --- DISPLAYOPT_SAVE_COLUMN
+* Called from 1 place
+DISPLAYOPT_SAVE_COLUMN
+       MOV  R1,R0                                    ;2684 copy R1 to R0
+       SWPB R1                                       ;2686 swap the two bytes of R1
+       MOVB R1,@PAD_DISPLAY_POSITION                 ;2688 copy byte R1 to PAD_DISPLAY_POSITION
+       INC  R0                                       ;268C add 1 to R0
+       MOV  R0,@PAD_COLUMN                           ;268E copy R0 to PAD_COLUMN
+       B    *R11                                     ;2692 return to the caller
+*
+* --- DISPLAYOPT_READ_MORE
+* Read further options and keep those that were read before
+* Called from 1 place
+DISPLAYOPT_READ_MORE
+       DECT R10                                      ;2694 make room on the return stack
+       MOV  R11,*R10                                 ;2696 save the return address
+       JMP  DISPLAYOPT_READ_ALL_26A8                 ;2698 go to DISPLAYOPT_READ_ALL_26A8
+*
+* --- DISPLAYOPT_READ_ALL
+* Read AT, SIZE, BEEP and ERASE ALL
+* Called from 2 places
+DISPLAYOPT_READ_ALL
+       DECT R10                                      ;269A make room on the return stack
+       MOV  R11,*R10                                 ;269C save the return address
+       BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;269E call DISPLAYOPT_SET_SCREEN_OUTPUT
+       MOV  @FILEIO_DATA_2000,@CARTVARS_VAR_7A20+20  ;26A2 copy FILEIO_DATA_2000 to CARTVARS_VAR_7A20+20 [>00FF]
+DISPLAYOPT_READ_ALL_26A8
+       CLR  R6                                       ;26A8 R6 = 0
+       MOVB R8,R6                                    ;26AA copy byte R8 to R6
+       AI   R6,>1500                                 ;26AC add >1500 to R6
+       JLT  DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN     ;26B0 if less, signed, go to DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN
+       CI   R6,>0500                                 ;26B2 compare R6 with >0500
+       JH   DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN     ;26B6 if higher, unsigned, go to DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN
+       SRL  R6,7                                     ;26B8 shift R6 right by 7 bits
+       MOV  @DISPLAYOPT_OPTION_TABLE(R6),R6          ;26BA copy entry R6 of DISPLAYOPT_OPTION_TABLE to R6
+       B    *R6                                      ;26BE go to the address in R6
+DISPLAYOPT_OPTION_ERASE
+       BL   @DISPLAYOPT_MARK_OPTION                  ;26C0 call DISPLAYOPT_MARK_OPTION
+       DATA >0100                                    ;26C4 inline: option bit for the call above
+       BL   @VALUE_EXPECT_TOKEN                      ;26C6 call VALUE_EXPECT_TOKEN
+       DATA >EC00                                    ;26CA inline: require token >EC (ALL)
+       MOV  @PAD_DISPLAY_POSITION+1,@PAD_FAC         ;26CC copy PAD_DISPLAY_POSITION+1 to PAD_FAC
+       BL   @BANKCALL_INDEXED                        ;26D2 call BANKCALL_INDEXED
+       DATA >1616                                    ;26D6 inline: call VDP_CLEAR_LINES (no bank change)
+       MOV  @PAD_FAC,@PAD_DISPLAY_POSITION+1         ;26D8 copy PAD_FAC to PAD_DISPLAY_POSITION+1
+       MOVB @CARTVARS_VAR_7A20+14,R7                 ;26DE copy byte CARTVARS_VAR_7A20+14 to R7
+       SRL  R7,11                                    ;26E2 shift R7 right by 11 bits
+       JOC  DISPLAYOPT_READ_ALL_26EA                 ;26E4 if carry is set, go to DISPLAYOPT_READ_ALL_26EA
+       MOVB R7,@PAD_DISPLAY_POSITION                 ;26E6 copy byte R7 to PAD_DISPLAY_POSITION
+DISPLAYOPT_READ_ALL_26EA
+       JMP  DISPLAYOPT_READ_ALL_26A8                 ;26EA go to DISPLAYOPT_READ_ALL_26A8
+DISPLAYOPT_OPTION_BEEP
+       BL   @DISPLAYOPT_MARK_OPTION                  ;26EC call DISPLAYOPT_MARK_OPTION
+DISPLAYOPT_DATA_26F0
+       DATA >0200                                    ;26F0 inline: option bit for the call above
+       BL   @BANKCALL_INDEXED                        ;26F2 call BANKCALL_INDEXED
+       DATA >1100                                    ;26F6 inline: call CARDROM_ENTER in bank 1
+DISPLAYOPT_READ_ALL_26F8
+       JMP  DISPLAYOPT_READ_ALL_26A8                 ;26F8 go to DISPLAYOPT_READ_ALL_26A8
+DISPLAYOPT_OPTION_AT
+       BL   @DISPLAYOPT_MARK_OPTION                  ;26FA call DISPLAYOPT_MARK_OPTION
+       DATA >0400                                    ;26FE inline: option bit for the call above
+       BL   @DISPLAYOPT_READ_NUMBER_ARG              ;2700 call DISPLAYOPT_READ_NUMBER_ARG
+DISPLAYOPT_READ_ALL_2704
+       BL   @DISPLAYOPT_WRAP_ROW                     ;2704 call DISPLAYOPT_WRAP_ROW
+       MOVB R2,@PAD_DISPLAY_POSITION+1               ;2708 copy byte R2 to PAD_DISPLAY_POSITION+1
+       BL   @DISPLAYOPT_READ_COLUMN_ARG              ;270C call DISPLAYOPT_READ_COLUMN_ARG
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,R6            ;2710 copy byte SYSDATA_PAB_RECORD_LENGTH to R6
+       BL   @DISPLAYOPT_WRAP_NUMBER                  ;2714 call DISPLAYOPT_WRAP_NUMBER
+       MOVB R2,@PAD_DISPLAY_POSITION                 ;2718 copy byte R2 to PAD_DISPLAY_POSITION
+DISPLAYOPT_READ_ALL_LOOP
+       MOVB @FILEIO_DATA_2000,@SYSDATA_VAR_60B0      ;271C copy byte FILEIO_DATA_2000 to SYSDATA_VAR_60B0 [>00]
+       BL   @VALUE_EXPECT_TOKEN                      ;2722 call VALUE_EXPECT_TOKEN
+       DATA >B600                                    ;2726 inline: require token >B6 ())
+       JMP  DISPLAYOPT_READ_ALL_26EA                 ;2728 go to DISPLAYOPT_READ_ALL_26EA
+DISPLAYOPT_OPTION_SIZE
+       BL   @DISPLAYOPT_MARK_OPTION                  ;272A call DISPLAYOPT_MARK_OPTION
+       DATA >0800                                    ;272E inline: option bit for the call above
+       BL   @DISPLAYOPT_READ_NUMBER_ARG              ;2730 call DISPLAYOPT_READ_NUMBER_ARG
+       ABS  @PAD_FAC                                 ;2734 make PAD_FAC positive
+       JEQ  DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT  ;2738 if equal (or zero), go to DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT
+       JGT  DISPLAYOPT_READ_ALL_GET_FAC              ;273A if greater, signed, go to DISPLAYOPT_READ_ALL_GET_FAC
+       SOCB @USING_DATA_29B2+1,@CARTVARS_VAR_7A20+14 ;273C turn on bits of byte USING_DATA_29B2+1 in CARTVARS_VAR_7A20+14 [>80]
+DISPLAYOPT_READ_ALL_GET_FAC
+       MOVB @PAD_FAC,R0                              ;2742 copy byte PAD_FAC to R0
+       JNE  DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT  ;2746 if not equal (or not zero), go to DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT
+       MOV  @PAD_FAC,@CARTVARS_VAR_7A20+20           ;2748 copy PAD_FAC to CARTVARS_VAR_7A20+20
+       JMP  DISPLAYOPT_READ_ALL_LOOP                 ;274E go to DISPLAYOPT_READ_ALL_LOOP
+DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN
+       MOVB @PAD_DISPLAY_POSITION,R1                 ;2750 copy byte PAD_DISPLAY_POSITION to R1
+       SRL  R1,8                                     ;2754 shift R1 right by 8 bits
+       BL   @DISPLAYOPT_SAVE_COLUMN                  ;2756 call DISPLAYOPT_SAVE_COLUMN
+       DEC  R0                                       ;275A subtract 1 from R0
+       MOV  R0,R2                                    ;275C copy R0 to R2
+       A    @CARTVARS_VAR_7A20+20,R0                 ;275E add CARTVARS_VAR_7A20+20 to R0
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,R1            ;2762 copy byte SYSDATA_PAB_RECORD_LENGTH to R1
+       SRL  R1,8                                     ;2766 shift R1 right by 8 bits
+       C    R0,R1                                    ;2768 compare R0 with R1
+       JLE  DISPLAYOPT_READ_ALL_276E                 ;276A if lower or same, unsigned, go to DISPLAYOPT_READ_ALL_276E
+       MOV  R1,R0                                    ;276C copy R1 to R0
+DISPLAYOPT_READ_ALL_276E
+       MOVB @CARTVARS_VAR_7A20+14,R1                 ;276E copy byte CARTVARS_VAR_7A20+14 to R1
+       SLA  R1,5                                     ;2772 shift R1 left by 5 bits
+       JNC  DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH ;2774 if carry is clear, go to DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH
+       MOV  @CARTVARS_VAR_7A20+20,R0                 ;2776 copy CARTVARS_VAR_7A20+20 to R0
+       S    R2,@PAD_COLUMN                           ;277A subtract R2 from PAD_COLUMN
+DISPLAYOPT_READ_ALL_SET_PAB_RECORD_LENGTH
+       SWPB R0                                       ;277E swap the two bytes of R0
+       MOVB R0,@SYSDATA_PAB_RECORD_LENGTH            ;2780 copy byte R0 to SYSDATA_PAB_RECORD_LENGTH
+       JMP  DISPLAYOPT_READ_NUMBER_ARG_RETURN        ;2784 go to DISPLAYOPT_READ_NUMBER_ARG_RETURN
+DISPLAYOPT_READ_ALL_LOOP2
+       B    @FILEIO_ERR_SYNTAX_EXIT                  ;2786 go to FILEIO_ERR_SYNTAX_EXIT
+DISPLAYOPT_READ_ALL_LOOP3
+       B    @FILEIO_ERR_STRING_NUMBER_EXIT           ;278A go to FILEIO_ERR_STRING_NUMBER_EXIT
+*
+* --- DISPLAYOPT_MARK_OPTION
+* Note that an option was used. Twice is a SYNTAX ERROR
+* Called from 4 places
+DISPLAYOPT_MARK_OPTION
+       MOV  *R11+,R7                                 ;278E copy the value at R11 (then step R11) to R7
+       MOV  R11,R5                                   ;2790 copy R11 to R5
+       MOVB @CARTVARS_VAR_7A20+14,R6                 ;2792 copy byte CARTVARS_VAR_7A20+14 to R6
+       COC  R7,R6                                    ;2796 test that all bits of R7 are on in R6
+       JEQ  DISPLAYOPT_READ_ALL_LOOP2                ;2798 if equal (or zero), go to DISPLAYOPT_READ_ALL_LOOP2
+       SOCB R7,@CARTVARS_VAR_7A20+14                 ;279A turn on bits of byte R7 in CARTVARS_VAR_7A20+14
+       BL   @TOKEN_FETCH_NEXT                        ;279E call TOKEN_FETCH_NEXT
+       B    *R5                                      ;27A2 go to the address in R5
+DISPLAYOPT_OPTION_TABLE
+       DATA DISPLAYOPT_OPTION_SIZE                   ;27A4 token >EB, SIZE
+       DATA DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN     ;27A6 token >EC, ALL: not an option
+       DATA DISPLAYOPT_READ_ALL_CALL_SAVE_COLUMN     ;27A8 token >ED, USING: not an option
+       DATA DISPLAYOPT_OPTION_BEEP                   ;27AA token >EE, BEEP
+       DATA DISPLAYOPT_OPTION_ERASE                  ;27AC token >EF, ERASE
+       DATA DISPLAYOPT_OPTION_AT                     ;27AE token >F0, AT
+*
+* --- DISPLAYOPT_WRAP_ROW
+* Bring a row number into the window
+* Called from 2 places
+DISPLAYOPT_WRAP_ROW
+       MOVB @SYSDATA_LAST_ROW+1,R6                   ;27B0 copy byte SYSDATA_LAST_ROW+1 to R6
+       SB   @SYSDATA_LAST_ROW,R6                     ;27B4 subtract byte SYSDATA_LAST_ROW from R6
+       AI   R6,>0100                                 ;27B8 add >0100 (256) to R6
+*
+* --- DISPLAYOPT_WRAP_NUMBER
+* Bring the number in FAC into the range 1 to R6
+* Called from 1 place
+DISPLAYOPT_WRAP_NUMBER
+       CLR  R1                                       ;27BC R1 = 0
+       MOV  @PAD_FAC,R2                              ;27BE copy PAD_FAC to R2
+       DEC  R2                                       ;27C2 subtract 1 from R2
+       JEQ  DISPLAYOPT_WRAP_NUMBER_RETURN            ;27C4 if equal (or zero), go to DISPLAYOPT_WRAP_NUMBER_RETURN
+       JLT  DISPLAYOPT_WRAP_NUMBER_27D0              ;27C6 if less, signed, go to DISPLAYOPT_WRAP_NUMBER_27D0
+       SRL  R6,8                                     ;27C8 shift R6 right by 8 bits
+       DIV  R6,R1                                    ;27CA divide by R6: value in R1
+       SWPB R2                                       ;27CC swap the two bytes of R2
+DISPLAYOPT_WRAP_NUMBER_RETURN
+       B    *R11                                     ;27CE return to the caller
+DISPLAYOPT_WRAP_NUMBER_27D0
+       CLR  R2                                       ;27D0 R2 = 0
+       JMP  DISPLAYOPT_WRAP_NUMBER_RETURN            ;27D2 go to DISPLAYOPT_WRAP_NUMBER_RETURN
+DISPLAYOPT_WRAP_NUMBER_ERR_BAD_ARGUMENT
+       LI   R0,>1C03                                 ;27D4 error number: BAD ARGUMENT
+       BL   @ERROR_REPORT                            ;27D8 call ERROR_REPORT
+*
+* --- DISPLAYOPT_READ_NUMBER_ARG
+* Called from 2 places
+DISPLAYOPT_READ_NUMBER_ARG
+       DECT R10                                      ;27DC make room on the return stack
+       MOV  R11,*R10                                 ;27DE save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;27E0 call VALUE_EXPECT_TOKEN
+       DATA >B700                                    ;27E4 inline: require token >B7 (()
+DISPLAYOPT_READ_NUMBER_ARG_LOOP
+       BL   @PARSE_EXPRESSION                        ;27E6 call PARSE_EXPRESSION
+       DATA >B600                                    ;27EA inline: stop at token >B6 ()) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;27EC compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  DISPLAYOPT_READ_ALL_LOOP3                ;27F2 if equal (or zero), go to DISPLAYOPT_READ_ALL_LOOP3
+       BL   @CONVERT_FAC_TO_INTEGER                  ;27F4 call CONVERT_FAC_TO_INTEGER
+DISPLAYOPT_READ_NUMBER_ARG_RETURN
+       MOV  *R10+,R11                                ;27F8 restore the return address
+       B    *R11                                     ;27FA return to the caller
+*
+* --- DISPLAYOPT_READ_COLUMN_ARG
+* Read the comma and the column of AT
+* Called from 1 place
+DISPLAYOPT_READ_COLUMN_ARG
+       DECT R10                                      ;27FC make room on the return stack
+       MOV  R11,*R10                                 ;27FE save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;2800 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;2804 inline: require token >B3 (,)
+       JMP  DISPLAYOPT_READ_NUMBER_ARG_LOOP          ;2806 go to DISPLAYOPT_READ_NUMBER_ARG_LOOP

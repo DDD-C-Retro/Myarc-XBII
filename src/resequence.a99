@@ -1,0 +1,143 @@
+* ======================================================================
+* Module RESEQUENCE - RES command
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A6FA
+*
+* Renumbers program lines and the line references inside them.
+*
+* Routines:
+*   RESEQUENCE_RES_COMMAND
+*   RESEQUENCE_ERR_NO_PROGRAM_PRESENT
+*   RESEQUENCE_RENUMBER
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- RESEQUENCE_RES_COMMAND
+* Used for: command RES
+RESEQUENCE_RES_COMMAND
+       DECT R10                                      ;A6FA make room on the return stack
+       MOV  R11,*R10                                 ;A6FC save the return address
+       MOV  @PAD_LINE_COUNT,R0                       ;A6FE copy PAD_LINE_COUNT to R0
+       JNE  RESEQUENCE_RENUMBER                      ;A702 if not equal (or not zero), go to RESEQUENCE_RENUMBER
+*
+* --- RESEQUENCE_ERR_NO_PROGRAM_PRESENT
+* Report NO PROGRAM PRESENT
+* Called from 1 place
+RESEQUENCE_ERR_NO_PROGRAM_PRESENT
+       LI   R0,>1D03                                 ;A704 error number: NO PROGRAM PRESENT
+RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;A708 call ERROR_REPORT
+*
+* --- RESEQUENCE_RENUMBER
+* Give all lines new numbers and change the references to them
+RESEQUENCE_RENUMBER
+       BL   @FLAGTEST_PROTECTED                      ;A70C call FLAGTEST_PROTECTED
+       JNE  RESEQUENCE_RENUMBER_A71E                 ;A710 if not equal (or not zero), go to RESEQUENCE_RENUMBER_A71E
+       LI   R0,>2700                                 ;A712 error number: PROTECTION VIOLATION
+       JMP  RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR ;A716 go to RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR
+RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+       LI   R0,>1703                                 ;A718 error number: BAD LINE NUMBER
+       JMP  RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR ;A71C go to RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR
+RESEQUENCE_RENUMBER_A71E
+       BL   @COMMAND_READ_START_AND_STEP             ;A71E call COMMAND_READ_START_AND_STEP
+       MOV  @PAD_LINE_COUNT,R0                       ;A722 copy PAD_LINE_COUNT to R0
+       DEC  R0                                       ;A726 subtract 1 from R0
+       MPY  @PAD_LINE_STEP,R0                        ;A728 multiply PAD_LINE_STEP by R0
+       A    @PAD_LINE_NUMBER,R1                      ;A72C add PAD_LINE_NUMBER to R1
+       JLT  RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER  ;A730 if less, signed, go to RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+       JOC  RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER  ;A732 if carry is set, go to RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+       MOV  R0,R0                                    ;A734 test R0 against zero
+       JNE  RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER  ;A736 if not equal (or not zero), go to RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+       MOV  @PAD_LINE_TABLE_START,@PAD_LINE_PTR      ;A738 copy PAD_LINE_TABLE_START to PAD_LINE_PTR
+       MOV  @PAD_LINE_PTR,R0                         ;A73E copy PAD_LINE_PTR to R0
+RESEQUENCE_RENUMBER_LOOP
+       INCT R0                                       ;A742 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;A744 call BANKCALL_INDEXED
+       DATA >1024                                    ;A748 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_PROGRAM_PTR                      ;A74A copy R1 to PAD_PROGRAM_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;A74E call TOKEN_FETCH_NEXT
+       CB   R8,@COMMAND_DATA_A6EE+1                  ;A752 compare byte R8 with COMMAND_DATA_A6EE+1 [>8A DIM]
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A756 if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       CB   R8,@COMMAND_DATA_A6F2                    ;A758 compare byte R8 with COMMAND_DATA_A6F2 [>A3 IMAGE]
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A75C if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       CB   R8,@COMMAND_DATA_A6F0+1                  ;A75E compare byte R8 with COMMAND_DATA_A6F0+1 [>9A REM]
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A762 if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       CB   R8,@COMMAND_DATA_A6F0                    ;A764 compare byte R8 with COMMAND_DATA_A6F0 [>93 DATA]
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A768 if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       JMP  RESEQUENCE_RENUMBER_A774                 ;A76A go to RESEQUENCE_RENUMBER_A774
+RESEQUENCE_RENUMBER_LOOP2
+       BL   @TOKEN_FETCH_NEXT                        ;A76C call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;A770 test byte R8 against zero
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A772 if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+RESEQUENCE_RENUMBER_A774
+       CB   R8,@COMMAND_DATA_A6F2+1                  ;A774 compare byte R8 with COMMAND_DATA_A6F2+1 [>C7]
+       JEQ  RESEQUENCE_RENUMBER_CALL_FETCH_NEXT      ;A778 if equal (or zero), go to RESEQUENCE_RENUMBER_CALL_FETCH_NEXT
+       CB   R8,@COMMAND_DATA_A6F4                    ;A77A compare byte R8 with COMMAND_DATA_A6F4 [>C8]
+       JNE  RESEQUENCE_RENUMBER_A78E                 ;A77E if not equal (or not zero), go to RESEQUENCE_RENUMBER_A78E
+RESEQUENCE_RENUMBER_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;A780 call TOKEN_FETCH_NEXT
+       SRL  R8,8                                     ;A784 shift R8 right by 8 bits
+       A    R8,@PAD_PROGRAM_PTR                      ;A786 add R8 to PAD_PROGRAM_PTR
+       CLR  R8                                       ;A78A R8 = 0
+       JMP  RESEQUENCE_RENUMBER_LOOP2                ;A78C go to RESEQUENCE_RENUMBER_LOOP2
+RESEQUENCE_RENUMBER_A78E
+       CB   R8,@COMMAND_DATA_A6F4+1                  ;A78E compare byte R8 with COMMAND_DATA_A6F4+1 [>C9]
+       JEQ  RESEQUENCE_RENUMBER_CALL_FETCH_NEXT2     ;A792 if equal (or zero), go to RESEQUENCE_RENUMBER_CALL_FETCH_NEXT2
+       CB   R8,@COMMAND_DATA_A6EE                    ;A794 compare byte R8 with COMMAND_DATA_A6EE [>83 !]
+       JEQ  RESEQUENCE_RENUMBER_SET_SCREEN_TIMER     ;A798 if equal (or zero), go to RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       JMP  RESEQUENCE_RENUMBER_LOOP2                ;A79A go to RESEQUENCE_RENUMBER_LOOP2
+RESEQUENCE_RENUMBER_CALL_FETCH_NEXT2
+       BL   @TOKEN_FETCH_NEXT                        ;A79C call TOKEN_FETCH_NEXT
+       SWPB R8                                       ;A7A0 swap the two bytes of R8
+       BL   @TOKEN_FETCH_NEXT                        ;A7A2 call TOKEN_FETCH_NEXT
+       SWPB R8                                       ;A7A6 swap the two bytes of R8
+       MOV  R8,@PAD_FAC                              ;A7A8 copy R8 to PAD_FAC
+       MOV  @PAD_LINE_PTR,@PAD_ARG                   ;A7AC copy PAD_LINE_PTR to PAD_ARG
+       BL   @BANKCALL_INDEXED                        ;A7B2 call BANKCALL_INDEXED
+       DATA >1705                                    ;A7B6 inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;A7B8 copy PAD_LINE_PTR to R0
+       JEQ  RESEQUENCE_RENUMBER_A7D8                 ;A7BC if equal (or zero), go to RESEQUENCE_RENUMBER_A7D8
+       MOV  @PAD_LINE_TABLE_START,R1                 ;A7BE copy PAD_LINE_TABLE_START to R1
+       S    R0,R1                                    ;A7C2 subtract R0 from R1
+       SRA  R1,2                                     ;A7C4 shift R1 right, keeping the sign by 2 bits
+       MPY  @PAD_LINE_STEP,R1                        ;A7C6 multiply PAD_LINE_STEP by R1
+       MOV  R1,R1                                    ;A7CA test R1 against zero
+       JNE  RESEQUENCE_RENUMBER_A7D8                 ;A7CC if not equal (or not zero), go to RESEQUENCE_RENUMBER_A7D8
+       MOV  R2,R1                                    ;A7CE copy R2 to R1
+       A    @PAD_LINE_NUMBER,R1                      ;A7D0 add PAD_LINE_NUMBER to R1
+       JOC  RESEQUENCE_RENUMBER_A7D8                 ;A7D4 if carry is set, go to RESEQUENCE_RENUMBER_A7D8
+       JGT  RESEQUENCE_RENUMBER_GET_PROGRAM_PTR      ;A7D6 if greater, signed, go to RESEQUENCE_RENUMBER_GET_PROGRAM_PTR
+RESEQUENCE_RENUMBER_A7D8
+       MOV  @COMMAND_DATA_A6F8,R1                    ;A7D8 copy COMMAND_DATA_A6F8 to R1 [>7FFF]
+RESEQUENCE_RENUMBER_GET_PROGRAM_PTR
+       MOV  @PAD_PROGRAM_PTR,R0                      ;A7DC copy PAD_PROGRAM_PTR to R0
+       DECT R0                                       ;A7E0 subtract 2 from R0
+       BL   @BANKCALL_INDEXED                        ;A7E2 call BANKCALL_INDEXED
+       DATA >1026                                    ;A7E6 inline: call BANKCOPY_WRITE_BYTE in bank 0
+       SWPB R1                                       ;A7E8 swap the two bytes of R1
+       INC  R0                                       ;A7EA add 1 to R0
+       BL   @BANKCALL_INDEXED                        ;A7EC call BANKCALL_INDEXED
+       DATA >1026                                    ;A7F0 inline: call BANKCOPY_WRITE_BYTE in bank 0
+       MOV  @PAD_ARG,@PAD_LINE_PTR                   ;A7F2 copy PAD_ARG to PAD_LINE_PTR
+       JMP  RESEQUENCE_RENUMBER_LOOP2                ;A7F8 go to RESEQUENCE_RENUMBER_LOOP2
+RESEQUENCE_RENUMBER_SET_SCREEN_TIMER
+       CLR  R0                                       ;A7FA R0 = 0
+       MOVB R0,@PAD_SCREEN_TIMER                     ;A7FC copy byte R0 to PAD_SCREEN_TIMER
+       S    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;A800 subtract SYSDATA_CONST_0004 from PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_END        ;A806 compare PAD_LINE_PTR with PAD_LINE_TABLE_END
+       JL   RESEQUENCE_RENUMBER_GET_LINE_TABLE_START ;A80C if lower, unsigned, go to RESEQUENCE_RENUMBER_GET_LINE_TABLE_START
+       MOV  @PAD_LINE_PTR,R0                         ;A80E copy PAD_LINE_PTR to R0
+       JMP  RESEQUENCE_RENUMBER_LOOP                 ;A812 go to RESEQUENCE_RENUMBER_LOOP
+RESEQUENCE_RENUMBER_GET_LINE_TABLE_START
+       MOV  @PAD_LINE_TABLE_START,R0                 ;A814 copy PAD_LINE_TABLE_START to R0
+       MOV  @PAD_LINE_NUMBER,R1                      ;A818 copy PAD_LINE_NUMBER to R1
+RESEQUENCE_RENUMBER_LOOP3
+       BL   @BANKCALL_INDEXED                        ;A81C call BANKCALL_INDEXED
+       DATA >1027                                    ;A820 inline: call BANKCOPY_WRITE_WORD in bank 0
+       A    @PAD_LINE_STEP,R1                        ;A822 add PAD_LINE_STEP to R1
+       S    @SYSDATA_CONST_0004,R0                   ;A826 subtract SYSDATA_CONST_0004 from R0 [>0004]
+       C    R0,@PAD_LINE_TABLE_END                   ;A82A compare R0 with PAD_LINE_TABLE_END
+       JHE  RESEQUENCE_RENUMBER_LOOP3                ;A82E if higher or same, unsigned, go to RESEQUENCE_RENUMBER_LOOP3
+       CLR  @CARTVARS_IO_ERROR                       ;A830 CARTVARS_IO_ERROR = 0
+       MOV  *R10+,R11                                ;A834 restore the return address
+       B    *R11                                     ;A836 return to the caller

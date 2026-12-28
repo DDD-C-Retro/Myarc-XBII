@@ -1,0 +1,181 @@
+* ======================================================================
+* Module MATHTOOL - Helper routines of the math functions
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >FB62
+*
+* Whole part, copies between FAC, ARG and the value stack, constants to FAC
+* and ARG.
+*
+* Routines:
+*   MATHTOOL_INTEGER_PART
+*   MATHTOOL_PUSH_FAC
+*   MATHTOOL_POP_TO_FAC
+*   MATHTOOL_COPY_8_BYTES
+*   MATHTOOL_SWAP_FAC_WITH_STACK
+*   MATHTOOL_POP_TO_ARG
+*   MATHTOOL_CONSTANT_TO_ARG
+*   MATHTOOL_CONSTANT_TO_FAC
+*   MATHTOOL_GET_EXPONENT
+*   MATHTOOL_SET_ARG_TO_ONE
+*   MATHTOOL_SET_FAC_TO_ONE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- MATHTOOL_INTEGER_PART
+* Called from 6 places
+MATHTOOL_INTEGER_PART
+       DECT R10                                      ;FB62 make room on the return stack
+       MOV  R11,*R10                                 ;FB64 save the return address
+       MOVB @PAD_FAC,@PAD_KEY_VALUE                  ;FB66 copy byte PAD_FAC to PAD_KEY_VALUE
+       ABS  @PAD_FAC                                 ;FB6C make PAD_FAC positive
+       MOVB @PAD_FAC,R5                              ;FB70 copy byte PAD_FAC to R5
+       SRL  R5,8                                     ;FB74 shift R5 right by 8 bits
+       MOV  R5,@PAD_EXPONENT                         ;FB76 copy R5 to PAD_EXPONENT
+       CI   R5,>0040                                 ;FB7A compare R5 with >0040 (64)
+       JLT  MATHTOOL_INTEGER_PART_GET_KEY_VALUE2     ;FB7E if less, signed, go to MATHTOOL_INTEGER_PART_GET_KEY_VALUE2
+       CI   R5,>0045                                 ;FB80 compare R5 with >0045 (69)
+       JGT  MATHTOOL_INTEGER_PART_GET_KEY_VALUE      ;FB84 if greater, signed, go to MATHTOOL_INTEGER_PART_GET_KEY_VALUE
+       AI   R5,>FFBA                                 ;FB86 add >FFBA (-70) to R5
+       SWPB R5                                       ;FB8A swap the two bytes of R5
+       MOVB R5,@PAD_FAC_ERROR                        ;FB8C copy byte R5 to PAD_FAC_ERROR
+       SWPB R5                                       ;FB90 swap the two bytes of R5
+       CLR  R2                                       ;FB92 R2 = 0
+       LI   R3,PAD_FAC+8                             ;FB94 R3 = address of PAD_FAC+8
+       A    R5,R3                                    ;FB98 add R5 to R3
+MATHTOOL_INTEGER_PART_LOOP
+       SOCB *R3,R2                                   ;FB9A turn on bits of the byte at R3 in R2
+       SWPB R2                                       ;FB9C swap the two bytes of R2
+       MOVB R2,*R3+                                  ;FB9E copy byte R2 to the value at R3 (then step R3)
+       SWPB R2                                       ;FBA0 swap the two bytes of R2
+       INC  R5                                       ;FBA2 add 1 to R5
+       JNE  MATHTOOL_INTEGER_PART_LOOP               ;FBA4 if not equal (or not zero), go to MATHTOOL_INTEGER_PART_LOOP
+       MOVB @PAD_KEY_VALUE,R0                        ;FBA6 copy byte PAD_KEY_VALUE to R0
+       JGT  MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR    ;FBAA if greater, signed, go to MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR
+       MOVB R2,R2                                    ;FBAC test byte R2 against zero
+       JEQ  MATHTOOL_INTEGER_PART_GET_KEY_VALUE      ;FBAE if equal (or zero), go to MATHTOOL_INTEGER_PART_GET_KEY_VALUE
+       AB   @MATHDATA_DATA_FCB6+1,@PAD_FAC_ERROR     ;FBB0 add byte MATHDATA_DATA_FCB6+1 to PAD_FAC_ERROR [>07]
+       LWPI PAD_GPL_WORKSPACE                        ;FBB6 use workspace PAD_GPL_WORKSPACE
+       BL   @>0FB2                                   ;FBBA call >0FB2
+       LWPI PAD_XB_WORKSPACE                         ;FBBE use workspace PAD_XB_WORKSPACE
+       JMP  MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR    ;FBC2 go to MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR
+MATHTOOL_INTEGER_PART_GET_KEY_VALUE
+       MOVB @PAD_KEY_VALUE,R0                        ;FBC4 copy byte PAD_KEY_VALUE to R0
+       JGT  MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR    ;FBC8 if greater, signed, go to MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR
+       NEG  @PAD_FAC                                 ;FBCA negate PAD_FAC
+MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR
+       CLR  @PAD_FAC_ERROR                           ;FBCE PAD_FAC_ERROR = 0
+       MOV  *R10+,R11                                ;FBD2 restore the return address
+       B    *R11                                     ;FBD4 return to the caller
+MATHTOOL_INTEGER_PART_GET_KEY_VALUE2
+       LI   R0,PAD_FAC                               ;FBD6 R0 = address of PAD_FAC
+       LI   R1,>BFFF                                 ;FBDA R1 = >BFFF
+       MOVB @PAD_KEY_VALUE,R2                        ;FBDE copy byte PAD_KEY_VALUE to R2
+       JLT  MATHTOOL_INTEGER_PART_FBE6               ;FBE2 if less, signed, go to MATHTOOL_INTEGER_PART_FBE6
+       CLR  R1                                       ;FBE4 R1 = 0
+MATHTOOL_INTEGER_PART_FBE6
+       MOV  R1,*R0+                                  ;FBE6 copy R1 to the value at R0 (then step R0)
+       CLR  *R0+                                     ;FBE8 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;FBEA the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;FBEC the value at R0 = 0
+       JMP  MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR    ;FBEE go to MATHTOOL_INTEGER_PART_CLEAR_FAC_ERROR
+MATHTOOL_INTEGER_PART_CLEAR_FAC
+       CLR  @PAD_FAC+8                               ;FBF0 PAD_FAC+8 = 0
+MATHTOOL_INTEGER_PART_GET_CHAT
+       CLR  R8                                       ;FBF4 R8 = 0
+       MOVB @PAD_CHAT,R8                             ;FBF6 copy byte PAD_CHAT to R8
+       MOV  *R10+,R11                                ;FBFA restore the return address
+       B    *R11                                     ;FBFC return to the caller
+*
+* --- MATHTOOL_PUSH_FAC
+* Called from 18 places
+MATHTOOL_PUSH_FAC
+       LI   R1,PAD_FAC                               ;FBFE R1 = address of PAD_FAC
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;FC02 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       MOV  @PAD_VALUE_STACK,R2                      ;FC08 copy PAD_VALUE_STACK to R2
+       JMP  MATHTOOL_COPY_8_BYTES                    ;FC0C go to MATHTOOL_COPY_8_BYTES
+*
+* --- MATHTOOL_POP_TO_FAC
+* Called from 3 places
+MATHTOOL_POP_TO_FAC
+       LI   R2,PAD_FAC                               ;FC0E R2 = address of PAD_FAC
+MATHTOOL_POP_TO_FAC_LOOP
+       MOV  @PAD_VALUE_STACK,R1                      ;FC12 copy PAD_VALUE_STACK to R1
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;FC16 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+*
+* --- MATHTOOL_COPY_8_BYTES
+* Called from 6 places
+MATHTOOL_COPY_8_BYTES
+       MOV  *R1+,*R2+                                ;FC1C copy the value at R1 (then step R1) to the value at R2 (then step R2)
+       MOV  *R1+,*R2+                                ;FC1E copy the value at R1 (then step R1) to the value at R2 (then step R2)
+       MOV  *R1+,*R2+                                ;FC20 copy the value at R1 (then step R1) to the value at R2 (then step R2)
+       MOV  *R1,*R2                                  ;FC22 copy the value at R1 to the value at R2
+       B    *R11                                     ;FC24 return to the caller
+*
+* --- MATHTOOL_SWAP_FAC_WITH_STACK
+* Called from 11 places
+MATHTOOL_SWAP_FAC_WITH_STACK
+       LI   R0,PAD_FAC                               ;FC26 R0 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R1                      ;FC2A copy PAD_VALUE_STACK to R1
+       LI   R2,>0004                                 ;FC2E R2 = >0004 (4)
+MATHTOOL_SWAP_FAC_WITH_STACK_LOOP
+       MOV  *R0,R3                                   ;FC32 copy the value at R0 to R3
+       MOV  *R1,*R0+                                 ;FC34 copy the value at R1 to the value at R0 (then step R0)
+       MOV  R3,*R1+                                  ;FC36 copy R3 to the value at R1 (then step R1)
+       DEC  R2                                       ;FC38 subtract 1 from R2
+       JNE  MATHTOOL_SWAP_FAC_WITH_STACK_LOOP        ;FC3A if not equal (or not zero), go to MATHTOOL_SWAP_FAC_WITH_STACK_LOOP
+       B    *R11                                     ;FC3C return to the caller
+*
+* --- MATHTOOL_POP_TO_ARG
+* Called from 5 places
+MATHTOOL_POP_TO_ARG
+       LI   R2,PAD_ARG                               ;FC3E R2 = address of PAD_ARG
+       JMP  MATHTOOL_POP_TO_FAC_LOOP                 ;FC42 go to MATHTOOL_POP_TO_FAC_LOOP
+*
+* --- MATHTOOL_CONSTANT_TO_ARG
+* Called from 12 places
+MATHTOOL_CONSTANT_TO_ARG
+       LI   R2,PAD_ARG                               ;FC44 R2 = address of PAD_ARG
+MATHTOOL_CONSTANT_TO_ARG_LOOP
+       MOV  *R11+,R1                                 ;FC48 copy the value at R11 (then step R11) to R1
+       JMP  MATHTOOL_COPY_8_BYTES                    ;FC4A go to MATHTOOL_COPY_8_BYTES
+*
+* --- MATHTOOL_CONSTANT_TO_FAC
+* Called from 1 place
+MATHTOOL_CONSTANT_TO_FAC
+       LI   R2,PAD_FAC                               ;FC4C R2 = address of PAD_FAC
+       JMP  MATHTOOL_CONSTANT_TO_ARG_LOOP            ;FC50 go to MATHTOOL_CONSTANT_TO_ARG_LOOP
+*
+* --- MATHTOOL_GET_EXPONENT
+* Called from 2 places
+MATHTOOL_GET_EXPONENT
+       CLR  R0                                       ;FC52 R0 = 0
+       MOVB @PAD_FAC,R0                              ;FC54 copy byte PAD_FAC to R0
+       AI   R0,>C000                                 ;FC58 add >C000 to R0
+       SLA  R0,1                                     ;FC5C shift R0 left by 1 bit
+       SRA  R0,8                                     ;FC5E shift R0 right, keeping the sign by 8 bits
+       CLR  R3                                       ;FC60 R3 = 0
+       CB   @PAD_FAC+1,@CONVERT_DATA_F5B8            ;FC62 compare byte PAD_FAC+1 with CONVERT_DATA_F5B8 [>0A]
+       JLT  MATHTOOL_GET_EXPONENT_FC6E               ;FC68 if less, signed, go to MATHTOOL_GET_EXPONENT_FC6E
+       INC  R0                                       ;FC6A add 1 to R0
+       INC  R3                                       ;FC6C add 1 to R3
+MATHTOOL_GET_EXPONENT_FC6E
+       MOV  R0,@PAD_EXPONENT                         ;FC6E copy R0 to PAD_EXPONENT
+       MOV  R3,R3                                    ;FC72 test R3 against zero
+       B    *R11                                     ;FC74 return to the caller
+*
+* --- MATHTOOL_SET_ARG_TO_ONE
+* Called from 7 places
+MATHTOOL_SET_ARG_TO_ONE
+       LI   R0,PAD_ARG                               ;FC76 R0 = address of PAD_ARG
+       JMP  MATHTOOL_SET_FAC_TO_ONE_FC80             ;FC7A go to MATHTOOL_SET_FAC_TO_ONE_FC80
+*
+* --- MATHTOOL_SET_FAC_TO_ONE
+* Called from 1 place
+MATHTOOL_SET_FAC_TO_ONE
+       LI   R0,PAD_FAC                               ;FC7C R0 = address of PAD_FAC
+MATHTOOL_SET_FAC_TO_ONE_FC80
+       MOV  @MATHDATA_DATA_FE2A,*R0+                 ;FC80 copy MATHDATA_DATA_FE2A to the value at R0 (then step R0) [>4001]
+       CLR  *R0+                                     ;FC84 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;FC86 the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;FC88 the value at R0 = 0
+       B    *R11                                     ;FC8A return to the caller

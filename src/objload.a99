@@ -1,0 +1,351 @@
+* ======================================================================
+* Module OBJLOAD - Load assembly object files
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6F86
+*
+* Reads tagged object code for CALL LOAD.
+*
+* Routines:
+*   OBJLOAD_LOAD_FILE
+*   OBJLOAD_LOADER
+*   OBJLOAD_READ_RECORD
+*   OBJLOAD_READ_NUMBER
+*   OBJLOAD_HEX_DIGIT_TO_VALUE
+*   OBJLOAD_CALL_DEVICE_AGAIN
+*   OBJLOAD_READ_BYTE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- OBJLOAD_LOAD_FILE
+* Load an assembly object file (call index >18)
+* Used for: call index >18
+* Called from 1 place
+OBJLOAD_LOAD_FILE
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F86 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       A    @SYSDATA_VAR_60E6,R0                     ;6F8A add SYSDATA_VAR_60E6 to R0
+       MOV  R0,@SYSDATA_PAB_BUFFER                   ;6F8E copy R0 to SYSDATA_PAB_BUFFER
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6F92 call FILEOP_WRITE_CURRENT_PAB
+       CLR  @CARTVARS_IO_ERROR                       ;6F96 CARTVARS_IO_ERROR = 0
+       LI   R0,OBJLOAD_LOAD_FILE_GET_IO_ERROR        ;6F9A R0 = address of OBJLOAD_LOAD_FILE_GET_IO_ERROR
+       MOV  R0,@ASMRUN_DATA_74E0                     ;6F9E copy R0 to ASMRUN_DATA_74E0
+       LWPI >2062                                    ;6FA2 use workspace >2062
+       BLWP @FILEOP_DATA_6F76                        ;6FA6 call FILEOP_DATA_6F76 with its own workspace
+OBJLOAD_LOAD_FILE_GET_IO_ERROR
+       LWPI PAD_XB_WORKSPACE                         ;6FAA use workspace PAD_XB_WORKSPACE
+       MOV  @CARTVARS_IO_ERROR,R0                    ;6FAE copy CARTVARS_IO_ERROR to R0
+       B    @BANKRETURN_TO_BANK_3                    ;6FB2 go to BANKRETURN_TO_BANK_3
+*
+* --- OBJLOAD_LOADER
+* The LOADER routine that assembly programs can call with BLWP
+OBJLOAD_LOADER
+       CLR  @ASMRUN_DATA_74EC                        ;6FB6 ASMRUN_DATA_74EC = 0
+       SZCB @SYSDATA_CONST_2000,R15                  ;6FBA turn off bits of byte SYSDATA_CONST_2000 in R15 [>20]
+       MOV  @PAD_FAC12,R0                            ;6FBE copy PAD_FAC12 to R0
+       BLWP @FILEOP_DATA_6F72                        ;6FC2 call FILEOP_DATA_6F72 with its own workspace
+       DATA >0008                                    ;6FC6 inline: argument for the call above
+       JEQ  OBJLOAD_READ_RECORD_7048                 ;6FC8 if equal (or zero), go to OBJLOAD_READ_RECORD_7048
+       AI   R0,>FFF7                                 ;6FCA add >FFF7 (-9) to R0
+       LI   R1,>0200                                 ;6FCE R1 = >0200 (512)
+       BLWP @>2020                                   ;6FD2 call >2020 with its own workspace
+       INC  R0                                       ;6FD6 add 1 to R0
+       MOV  R0,@ASMRUN_DATA_74EE                     ;6FD8 copy R0 to ASMRUN_DATA_74EE
+       MOV  @>2002,R7                                ;6FDC copy >2002 to R7
+       MOV  R7,R5                                    ;6FE0 copy R7 to R5
+       CLR  R12                                      ;6FE2 R12 = 0
+       BL   @OBJLOAD_CALL_DEVICE_AGAIN               ;6FE4 call OBJLOAD_CALL_DEVICE_AGAIN
+       CI   R3,>0001                                 ;6FE8 compare R3 with >0001 (1)
+       JNE  OBJLOAD_READ_RECORD_CALL_HEX_DIGIT_TO_VALUE ;6FEC if not equal (or not zero), go to OBJLOAD_READ_RECORD_CALL_HEX_DIGIT_TO_VALUE
+       INC  R12                                      ;6FEE add 1 to R12
+       CLR  R3                                       ;6FF0 R3 = 0
+       JMP  OBJLOAD_READ_RECORD_705A                 ;6FF2 go to OBJLOAD_READ_RECORD_705A
+OBJLOAD_LOADER_6FF4
+       CI   R3,>0046                                 ;6FF4 compare R3 with >0046 (70)
+       JNE  OBJLOAD_READ_RECORD_CALL_HEX_DIGIT_TO_VALUE ;6FF8 if not equal (or not zero), go to OBJLOAD_READ_RECORD_CALL_HEX_DIGIT_TO_VALUE
+       CLR  R2                                       ;6FFA R2 = 0
+OBJLOAD_LOADER_LOOP
+       BL   @OBJLOAD_READ_BYTE                       ;6FFC call OBJLOAD_READ_BYTE
+       CI   R3,>003A                                 ;7000 compare R3 with >003A (58)
+       JNE  OBJLOAD_LOADER_6FF4                      ;7004 if not equal (or not zero), go to OBJLOAD_LOADER_6FF4
+       BL   @OBJLOAD_READ_RECORD                     ;7006 call OBJLOAD_READ_RECORD
+OBJLOAD_LOADER_700A
+       MOV  @ASMRUN_DATA_74EC,R0                     ;700A copy ASMRUN_DATA_74EC to R0
+       JEQ  OBJLOAD_LOADER_RETURN                    ;700E if equal (or zero), go to OBJLOAD_LOADER_RETURN
+       MOV  R14,@>0016(R13)                          ;7010 copy R14 to the field at R13+22
+       MOV  @ASMRUN_DATA_74EC,R14                    ;7014 copy ASMRUN_DATA_74EC to R14
+OBJLOAD_LOADER_RETURN
+       RTWP                                          ;7018 return and restore the caller workspace
+*
+* --- OBJLOAD_READ_RECORD
+* Read the next record of the object file
+* Called from 2 places
+OBJLOAD_READ_RECORD
+       MOV  R11,R10                                  ;701A copy R11 to R10
+       MOV  @ASMRUN_DATA_74EE,R0                     ;701C copy ASMRUN_DATA_74EE to R0
+       DEC  R0                                       ;7020 subtract 1 from R0
+       LI   R1,>0100                                 ;7022 R1 = >0100 (256)
+       BLWP @>2020                                   ;7026 call >2020 with its own workspace
+       BL   @OBJLOAD_CALL_DEVICE_AGAIN               ;702A call OBJLOAD_CALL_DEVICE_AGAIN
+OBJLOAD_READ_RECORD_702E
+       B    *R10                                     ;702E go to the address in R10
+OBJLOAD_READ_RECORD_LOOP
+       MOV  R0,@CARTVARS_IO_ERROR                    ;7030 copy R0 to CARTVARS_IO_ERROR
+       BL   @OBJLOAD_READ_RECORD                     ;7034 call OBJLOAD_READ_RECORD
+       MOV  @CARTVARS_IO_ERROR,R0                    ;7038 copy CARTVARS_IO_ERROR to R0
+OBJLOAD_READ_RECORD_SET_IO_ERROR
+       MOV  R0,*R13                                  ;703C copy R0 to the value at R13
+       MOV  R0,@CARTVARS_IO_ERROR                    ;703E copy R0 to CARTVARS_IO_ERROR
+       SOCB @SYSDATA_CONST_2000,R15                  ;7042 turn on bits of byte SYSDATA_CONST_2000 in R15 [>20]
+       RTWP                                          ;7046 return and restore the caller workspace
+OBJLOAD_READ_RECORD_7048
+       SWPB R0                                       ;7048 swap the two bytes of R0
+       SB   R0,R0                                    ;704A subtract byte R0 from R0
+       MOV  R0,@CARTVARS_FILE_ERROR_CODE             ;704C copy R0 to CARTVARS_FILE_ERROR_CODE
+       LI   R0,>2403                                 ;7050 error number: I/O ERROR
+       JMP  OBJLOAD_READ_RECORD_SET_IO_ERROR         ;7054 go to OBJLOAD_READ_RECORD_SET_IO_ERROR
+OBJLOAD_READ_RECORD_CALL_HEX_DIGIT_TO_VALUE
+       BL   @OBJLOAD_HEX_DIGIT_TO_VALUE              ;7056 call OBJLOAD_HEX_DIGIT_TO_VALUE
+OBJLOAD_READ_RECORD_705A
+       CLR  R4                                       ;705A R4 = 0
+       MOVB @OBJLOAD_TEXT_ZYKL(R3),R4                ;705C copy byte entry R3 of OBJLOAD_TEXT_ZYKL to R4
+       SRL  R4,7                                     ;7060 shift R4 right by 7 bits
+       MOV  R8,@ASMRUN_DATA_74F0                     ;7062 copy R8 to ASMRUN_DATA_74F0
+       BL   @OBJLOAD_READ_NUMBER                     ;7066 call OBJLOAD_READ_NUMBER
+       B    @OBJLOAD_LOADER_6FF4(R4)                 ;706A go to entry R4 of OBJLOAD_LOADER_6FF4
+       LI   R9,>000A                                 ;706E R9 = >000A (10)
+       JMP  OBJLOAD_READ_RECORD_CALL_READ_BYTE       ;7072 go to OBJLOAD_READ_RECORD_CALL_READ_BYTE
+       INC  R0                                       ;7074 add 1 to R0
+       ANDI R0,>FFFE                                 ;7076 keep only bits >FFFE of R0
+       MOV  @>2002,R4                                ;707A copy >2002 to R4
+       A    R0,R4                                    ;707E add R0 to R4
+       JOC  OBJLOAD_READ_RECORD_70A0                 ;7080 if carry is set, go to OBJLOAD_READ_RECORD_70A0
+       C    R4,@>2004                                ;7082 compare R4 with >2004
+       JH   OBJLOAD_READ_RECORD_70A0                 ;7086 if higher, unsigned, go to OBJLOAD_READ_RECORD_70A0
+       MOV  @>2002,R5                                ;7088 copy >2002 to R5
+       MOV  R4,@>2002                                ;708C copy R4 to >2002
+       MOV  R5,R7                                    ;7090 copy R5 to R7
+       LI   R9,>0008                                 ;7092 R9 = >0008 (8)
+OBJLOAD_READ_RECORD_CALL_READ_BYTE
+       BL   @OBJLOAD_READ_BYTE                       ;7096 call OBJLOAD_READ_BYTE
+       DEC  R9                                       ;709A subtract 1 from R9
+       JNE  OBJLOAD_READ_RECORD_CALL_READ_BYTE       ;709C if not equal (or not zero), go to OBJLOAD_READ_RECORD_CALL_READ_BYTE
+       JMP  OBJLOAD_LOADER_LOOP                      ;709E go to OBJLOAD_LOADER_LOOP
+OBJLOAD_READ_RECORD_70A0
+       LI   R0,>3B00                                 ;70A0 error number: MEMORY OVERFLOW
+OBJLOAD_READ_RECORD_LOOP2
+       JMP  OBJLOAD_READ_RECORD_LOOP                 ;70A4 go to OBJLOAD_READ_RECORD_LOOP
+       A    R5,R0                                    ;70A6 add R5 to R0
+       MOV  R0,@ASMRUN_DATA_74EC                     ;70A8 copy R0 to ASMRUN_DATA_74EC
+       JMP  OBJLOAD_LOADER_LOOP                      ;70AC go to OBJLOAD_LOADER_LOOP
+       A    R0,@ASMRUN_DATA_74F0                     ;70AE add R0 to ASMRUN_DATA_74F0
+       JEQ  OBJLOAD_LOADER_LOOP                      ;70B2 if equal (or zero), go to OBJLOAD_LOADER_LOOP
+       LI   R0,>3C00                                 ;70B4 error number: CHECKSUM ERROR
+OBJLOAD_READ_RECORD_LOOP3
+       JMP  OBJLOAD_READ_RECORD_LOOP2                ;70B8 go to OBJLOAD_READ_RECORD_LOOP2
+       A    R5,R0                                    ;70BA add R5 to R0
+       MOV  R0,R7                                    ;70BC copy R0 to R7
+       JMP  OBJLOAD_LOADER_LOOP                      ;70BE go to OBJLOAD_LOADER_LOOP
+       A    R5,R0                                    ;70C0 add R5 to R0
+       MOVB R0,*R7+                                  ;70C2 copy byte R0 to the value at R7 (then step R7)
+       MOVB @ASMRUN_DATA_74FA+1,*R7+                 ;70C4 copy byte ASMRUN_DATA_74FA+1 to the value at R7 (then step R7)
+       JMP  OBJLOAD_LOADER_LOOP                      ;70C8 go to OBJLOAD_LOADER_LOOP
+       A    R5,R0                                    ;70CA add R5 to R0
+       BL   @OBJLOAD_READ_RECORD_7180                ;70CC call OBJLOAD_READ_RECORD_7180
+       MOV  R0,R0                                    ;70D0 test R0 against zero
+       JEQ  OBJLOAD_READ_RECORD_7110                 ;70D2 if equal (or zero), go to OBJLOAD_READ_RECORD_7110
+       MOV  R4,R6                                    ;70D4 copy R4 to R6
+OBJLOAD_READ_RECORD_LOOP4
+       AI   R6,>0008                                 ;70D6 add >0008 (8) to R6
+       CI   R6,>4000                                 ;70DA compare R6 with >4000
+       JL   OBJLOAD_READ_RECORD_70F0                 ;70DE if lower, unsigned, go to OBJLOAD_READ_RECORD_70F0
+       JNE  OBJLOAD_READ_RECORD_70E6                 ;70E0 if not equal (or not zero), go to OBJLOAD_READ_RECORD_70E6
+       LI   R6,LOWMEM_TEXT_PAD                       ;70E2 R6 = address of LOWMEM_TEXT_PAD
+OBJLOAD_READ_RECORD_70E6
+       CI   R6,FILEOP_LOW_MEMORY_DATA_6CC0           ;70E6 compare R6 with the address FILEOP_LOW_MEMORY_DATA_6CC0
+       JL   OBJLOAD_READ_RECORD_70F0                 ;70EA if lower, unsigned, go to OBJLOAD_READ_RECORD_70F0
+       NEG  *R4                                      ;70EC negate the value at R4
+OBJLOAD_READ_RECORD_LOOP5
+       JMP  OBJLOAD_LOADER_LOOP                      ;70EE go to OBJLOAD_LOADER_LOOP
+OBJLOAD_READ_RECORD_70F0
+       C    *R4,*R6                                  ;70F0 compare the value at R4 with the value at R6
+       JNE  OBJLOAD_READ_RECORD_LOOP4                ;70F2 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP4
+       C    @>0002(R4),@>0002(R6)                    ;70F4 compare the field at R4+2 with the field at R6+2
+       JNE  OBJLOAD_READ_RECORD_LOOP4                ;70FA if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP4
+       C    @>0004(R4),@>0004(R6)                    ;70FC compare the field at R4+4 with the field at R6+4
+       JNE  OBJLOAD_READ_RECORD_LOOP4                ;7102 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP4
+       MOV  @>0006(R6),R3                            ;7104 copy the field at R6+6 to R3
+OBJLOAD_READ_RECORD_LOOP6
+       MOV  *R0,R9                                   ;7108 copy the value at R0 to R9
+       MOV  R3,*R0                                   ;710A copy R3 to the value at R0
+       MOV  R9,R0                                    ;710C copy R9 to R0
+       JNE  OBJLOAD_READ_RECORD_LOOP6                ;710E if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP6
+OBJLOAD_READ_RECORD_7110
+       AI   R4,>0008                                 ;7110 add >0008 (8) to R4
+       MOV  R4,@>2004                                ;7114 copy R4 to >2004
+       JMP  OBJLOAD_READ_RECORD_LOOP5                ;7118 go to OBJLOAD_READ_RECORD_LOOP5
+       A    R5,R0                                    ;711A add R5 to R0
+       BL   @OBJLOAD_READ_RECORD_7180                ;711C call OBJLOAD_READ_RECORD_7180
+       LI   R6,>4000                                 ;7120 R6 = >4000
+OBJLOAD_READ_RECORD_LOOP7
+       AI   R6,>FFF8                                 ;7124 add >FFF8 (-8) to R6
+OBJLOAD_READ_RECORD_LOOP8
+       C    R6,R4                                    ;7128 compare R6 with R4
+       JEQ  OBJLOAD_READ_RECORD_LOOP5                ;712A if equal (or zero), go to OBJLOAD_READ_RECORD_LOOP5
+       MOV  *R6,R10                                  ;712C copy the value at R6 to R10
+       JGT  OBJLOAD_READ_RECORD_7132                 ;712E if greater, signed, go to OBJLOAD_READ_RECORD_7132
+       NEG  R10                                      ;7130 negate R10
+OBJLOAD_READ_RECORD_7132
+       C    *R4,R10                                  ;7132 compare the value at R4 with R10
+       JNE  OBJLOAD_READ_RECORD_LOOP7                ;7134 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP7
+       C    @>0002(R4),@>0002(R6)                    ;7136 compare the field at R4+2 with the field at R6+2
+       JNE  OBJLOAD_READ_RECORD_LOOP7                ;713C if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP7
+       C    @>0004(R4),@>0004(R6)                    ;713E compare the field at R4+4 with the field at R6+4
+       JNE  OBJLOAD_READ_RECORD_LOOP7                ;7144 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP7
+       MOV  *R6,R10                                  ;7146 copy the value at R6 to R10
+       JGT  OBJLOAD_READ_RECORD_7176                 ;7148 if greater, signed, go to OBJLOAD_READ_RECORD_7176
+       MOV  @>0006(R6),R3                            ;714A copy the field at R6+6 to R3
+OBJLOAD_READ_RECORD_LOOP9
+       MOV  *R3,R9                                   ;714E copy the value at R3 to R9
+       MOV  R0,*R3                                   ;7150 copy R0 to the value at R3
+       MOV  R9,R3                                    ;7152 copy R9 to R3
+       JNE  OBJLOAD_READ_RECORD_LOOP9                ;7154 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP9
+       MOV  R6,R9                                    ;7156 copy R6 to R9
+       S    R4,R9                                    ;7158 subtract R4 from R9
+       MOV  R6,R10                                   ;715A copy R6 to R10
+       AI   R10,>0008                                ;715C add >0008 (8) to R10
+       MOV  R6,R3                                    ;7160 copy R6 to R3
+OBJLOAD_READ_RECORD_LOOP10
+       DECT R3                                       ;7162 subtract 2 from R3
+       DECT R10                                      ;7164 make room on the return stack
+       MOV  *R3,*R10                                 ;7166 push the value at R3 on the return stack
+       DECT R9                                       ;7168 subtract 2 from R9
+       JNE  OBJLOAD_READ_RECORD_LOOP10               ;716A if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP10
+       AI   R4,>0008                                 ;716C add >0008 (8) to R4
+       MOV  R4,@>2004                                ;7170 copy R4 to >2004
+       JMP  OBJLOAD_READ_RECORD_LOOP8                ;7174 go to OBJLOAD_READ_RECORD_LOOP8
+OBJLOAD_READ_RECORD_7176
+       MOV  R4,@>0002(R13)                           ;7176 copy R4 to the field at R13+2
+       LI   R0,>3D00                                 ;717A error number: DUPLICATE DEF
+OBJLOAD_READ_RECORD_LOOP11
+       JMP  OBJLOAD_READ_RECORD_LOOP3                ;717E go to OBJLOAD_READ_RECORD_LOOP3
+OBJLOAD_READ_RECORD_7180
+       MOV  R11,R10                                  ;7180 copy R11 to R10
+       LI   R9,>0006                                 ;7182 R9 = >0006 (6)
+       MOV  @>2004,R6                                ;7186 copy >2004 to R6
+       AI   R6,>FFF8                                 ;718A add >FFF8 (-8) to R6
+       MOV  R6,R4                                    ;718E copy R6 to R4
+       C    R6,@>2002                                ;7190 compare R6 with >2002
+       JL   OBJLOAD_READ_RECORD_70A0                 ;7194 if lower, unsigned, go to OBJLOAD_READ_RECORD_70A0
+       MOV  R6,@>2004                                ;7196 copy R6 to >2004
+OBJLOAD_READ_RECORD_LOOP12
+       BL   @OBJLOAD_READ_BYTE                       ;719A call OBJLOAD_READ_BYTE
+       MOVB @ASMRUN_DATA_7500+1,*R6+                 ;719E copy byte ASMRUN_DATA_7500+1 to the value at R6 (then step R6) [>3A ':']
+       DEC  R9                                       ;71A2 subtract 1 from R9
+       JNE  OBJLOAD_READ_RECORD_LOOP12               ;71A4 if not equal (or not zero), go to OBJLOAD_READ_RECORD_LOOP12
+       MOV  R0,*R6                                   ;71A6 copy R0 to the value at R6
+       LI   R6,>4000                                 ;71A8 R6 = >4000
+       B    *R10                                     ;71AC go to the address in R10
+*
+* --- OBJLOAD_READ_NUMBER
+* Read the number after a tag: two bytes, or four hex digits
+* Called from 1 place
+OBJLOAD_READ_NUMBER
+       MOV  R11,R10                                  ;71AE copy R11 to R10
+       CLR  R0                                       ;71B0 R0 = 0
+       MOV  R12,R12                                  ;71B2 test R12 against zero
+       JEQ  OBJLOAD_READ_NUMBER_71C6                 ;71B4 if equal (or zero), go to OBJLOAD_READ_NUMBER_71C6
+       BL   @OBJLOAD_READ_BYTE                       ;71B6 call OBJLOAD_READ_BYTE
+       MOVB @ASMRUN_DATA_7500+1,R0                   ;71BA copy byte ASMRUN_DATA_7500+1 to R0 [>3A ':']
+       BL   @OBJLOAD_READ_BYTE                       ;71BE call OBJLOAD_READ_BYTE
+       A    R3,R0                                    ;71C2 add R3 to R0
+       B    *R10                                     ;71C4 go to the address in R10
+OBJLOAD_READ_NUMBER_71C6
+       LI   R9,>0004                                 ;71C6 R9 = >0004 (4)
+OBJLOAD_READ_NUMBER_LOOP
+       BL   @OBJLOAD_READ_BYTE                       ;71CA call OBJLOAD_READ_BYTE
+       BL   @OBJLOAD_HEX_DIGIT_TO_VALUE              ;71CE call OBJLOAD_HEX_DIGIT_TO_VALUE
+       SLA  R0,4                                     ;71D2 shift R0 left by 4 bits
+       A    R3,R0                                    ;71D4 add R3 to R0
+       DEC  R9                                       ;71D6 subtract 1 from R9
+       JNE  OBJLOAD_READ_NUMBER_LOOP                 ;71D8 if not equal (or not zero), go to OBJLOAD_READ_NUMBER_LOOP
+       B    *R10                                     ;71DA go to the address in R10
+*
+* --- OBJLOAD_HEX_DIGIT_TO_VALUE
+* Called from 2 places
+OBJLOAD_HEX_DIGIT_TO_VALUE
+       AI   R3,>FFD0                                 ;71DC add >FFD0 (-48) to R3
+       CI   R3,>000A                                 ;71E0 compare R3 with >000A (10)
+       JL   OBJLOAD_HEX_DIGIT_TO_VALUE_RETURN        ;71E4 if lower, unsigned, go to OBJLOAD_HEX_DIGIT_TO_VALUE_RETURN
+       AI   R3,>FFF9                                 ;71E6 add >FFF9 (-7) to R3
+       CI   R3,>001D                                 ;71EA compare R3 with >001D (29)
+       JH   OBJLOAD_HEX_DIGIT_TO_VALUE_71F2          ;71EE if higher, unsigned, go to OBJLOAD_HEX_DIGIT_TO_VALUE_71F2
+OBJLOAD_HEX_DIGIT_TO_VALUE_RETURN
+       B    *R11                                     ;71F0 return to the caller
+OBJLOAD_HEX_DIGIT_TO_VALUE_71F2
+       LI   R0,>3E00                                 ;71F2 error number: ILLEGAL TAG
+       JMP  OBJLOAD_READ_RECORD_LOOP11               ;71F6 go to OBJLOAD_READ_RECORD_LOOP11
+*
+* --- OBJLOAD_CALL_DEVICE_AGAIN
+* Call the device that was found before
+* Called from 2 places
+OBJLOAD_CALL_DEVICE_AGAIN
+       LWPI PAD_GPL_WORKSPACE                        ;71F8 use workspace PAD_GPL_WORKSPACE
+       LI   R0,ASMRUN_DATA_74E2                      ;71FC R0 = address of ASMRUN_DATA_74E2
+       MOV  *R0+,R12                                 ;7200 copy the value at R0 (then step R0) to R12
+       MOV  *R0+,R9                                  ;7202 copy the value at R0 (then step R0) to R9
+       MOV  *R0+,@PAD_FAC_ERROR                      ;7204 copy the value at R0 (then step R0) to PAD_FAC_ERROR
+       MOV  *R0+,@PAD_FAC12                          ;7208 copy the value at R0 (then step R0) to PAD_FAC12
+       MOV  *R0,R1                                   ;720C copy the value at R0 to R1
+       SBO  0                                        ;720E turn CRU bit 0 on
+       CB   @>4000,@FILEOP_DATA_6F6E                 ;7210 compare byte >4000 with FILEOP_DATA_6F6E [>AA]
+       JNE  OBJLOAD_READ_BYTE_7268                   ;7216 if not equal (or not zero), go to OBJLOAD_READ_BYTE_7268
+       BL   *R9                                      ;7218 call the routine at R9
+       JMP  OBJLOAD_READ_BYTE_7268                   ;721A go to OBJLOAD_READ_BYTE_7268
+       SBZ  0                                        ;721C turn CRU bit 0 off
+       LWPI ASMRUN_DATA_74FA                         ;721E use workspace ASMRUN_DATA_74FA
+       MOV  @ASMRUN_DATA_74EE,R0                     ;7222 copy ASMRUN_DATA_74EE to R0
+       DEC  R0                                       ;7226 subtract 1 from R0
+       STWP R1                                       ;7228 R1 = workspace address
+       LI   R2,>0005                                 ;722A R2 = >0005 (5)
+       BLWP @>202C                                   ;722E call >202C with its own workspace
+       MOV  R0,@CARTVARS_FILE_ERROR_CODE             ;7232 copy R0 to CARTVARS_FILE_ERROR_CODE
+       SB   R0,R0                                    ;7236 subtract byte R0 from R0
+       SRL  R0,5                                     ;7238 shift R0 right by 5 bits
+       JNE  OBJLOAD_READ_BYTE_7256                   ;723A if not equal (or not zero), go to OBJLOAD_READ_BYTE_7256
+       SRL  R2,8                                     ;723C shift R2 right by 8 bits
+       MOV  R1,R0                                    ;723E copy R1 to R0
+       LI   R1,>7D9C                                 ;7240 R1 = >7D9C
+       BLWP @>202C                                   ;7244 call >202C with its own workspace
+       CLR  R8                                       ;7248 R8 = 0
+*
+* --- OBJLOAD_READ_BYTE
+* Called from 6 places
+OBJLOAD_READ_BYTE
+       DEC  R2                                       ;724A subtract 1 from R2
+       JLT  OBJLOAD_CALL_DEVICE_AGAIN                ;724C if less, signed, go to OBJLOAD_CALL_DEVICE_AGAIN
+       MOVB *R1+,R3                                  ;724E copy the byte at R1 (then step R1) to R3
+       SRL  R3,8                                     ;7250 shift R3 right by 8 bits
+       A    R3,R8                                    ;7252 add R3 to R8
+       B    *R11                                     ;7254 return to the caller
+OBJLOAD_READ_BYTE_7256
+       MOV  @CARTVARS_FILE_ERROR_CODE,R1             ;7256 copy CARTVARS_FILE_ERROR_CODE to R1
+       SWPB R1                                       ;725A swap the two bytes of R1
+OBJLOAD_READ_BYTE_LOOP
+       MOV  R1,@CARTVARS_FILE_ERROR_CODE             ;725C copy R1 to CARTVARS_FILE_ERROR_CODE
+       LI   R0,>2403                                 ;7260 error number: I/O ERROR
+       B    @OBJLOAD_READ_RECORD_SET_IO_ERROR        ;7264 go to OBJLOAD_READ_RECORD_SET_IO_ERROR
+OBJLOAD_READ_BYTE_7268
+       LWPI ASMRUN_DATA_74FA                         ;7268 use workspace ASMRUN_DATA_74FA
+       CLR  R1                                       ;726C R1 = 0
+       JMP  OBJLOAD_READ_BYTE_LOOP                   ;726E go to OBJLOAD_READ_BYTE_LOOP
+OBJLOAD_TEXT_ZYKL
+       TEXT '@ZYkl'                                  ;7270 text
+       BYTE >93                                      ;7275 byte value 147
+       DATA >945D                                    ;7276 constant, bytes 148 and 93
+       DATA >0464                                    ;7278 constant, bytes 4 and 100
+       DATA >6367                                    ;727A constant, bytes 99 and 103
+       DATA >66FF                                    ;727C constant, bytes 102 and 255
+       DATA >FF03                                    ;727E constant, bytes 255 and 3
+       DATA >FFFF                                    ;7280 constant, bytes 255 and 255
+       DATA >4FFF                                    ;7282 constant, bytes 79 and 255
+       DATA >FFFF                                    ;7284 constant, bytes 255 and 255
+       DATA >3D00                                    ;7286 constant, bytes 61 and 0

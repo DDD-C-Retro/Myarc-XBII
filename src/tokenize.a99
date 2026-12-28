@@ -1,0 +1,599 @@
+* ======================================================================
+* Module TOKENIZE - Turn a typed line into tokens
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >3484
+*
+* Converts the text of a typed line into the tokenized form stored in
+* memory.
+*
+* Routines:
+*   TOKENIZE_LINE
+*   TOKENIZE_READ_CHAR_AT_INDEX
+*   TOKENIZE_STEP_BACK_CHAR
+*   TOKENIZE_STORE_BYTE
+*   TOKENIZE_STORE_TOKEN_LENGTH
+*   TOKENIZE_READ_WHOLE_NUMBER
+*   TOKENIZE_SKIP_SPACES
+*   TOKENIZE_READ_NEXT_CHAR
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- TOKENIZE_LINE
+* Used for: call index >0B
+* Called from 2 places
+TOKENIZE_LINE
+       MOV  R9,@CARTVARS_VAR_7A0A+2                  ;3484 copy R9 to CARTVARS_VAR_7A0A+2
+       MOV  R10,@CARTVARS_VAR_7A0A                   ;3488 copy R10 to CARTVARS_VAR_7A0A
+       MOV  R11,R12                                  ;348C copy R11 to R12
+       CLR  @PAD_FAC                                 ;348E PAD_FAC = 0
+       LI   R4,PAD_XB_WORKSPACE+17                   ;3492 R4 = address of PAD_XB_WORKSPACE+17
+       CLR  R8                                       ;3496 R8 = 0
+       BL   @TOKENIZE_SKIP_SPACES                    ;3498 call TOKENIZE_SKIP_SPACES
+       MOVB R1,*R4                                   ;349C copy byte R1 to the value at R4
+       JEQ  TOKENIZE_LINE_CALL_STORE_BYTE4           ;349E if equal (or zero), go to TOKENIZE_LINE_CALL_STORE_BYTE4
+       MOV  R3,R3                                    ;34A0 test R3 against zero
+       JEQ  TOKENIZE_LINE_CLEAR_ARG                  ;34A2 if equal (or zero), go to TOKENIZE_LINE_CLEAR_ARG
+       LI   R2,TOKENIZE_LINE_377C                    ;34A4 R2 = address of TOKENIZE_LINE_377C
+       LI   R10,TOKENIZE_LINE_3740                   ;34A8 R10 = address of TOKENIZE_LINE_3740
+       LI   R7,TOKENIZE_LINE_379C                    ;34AC R7 = address of TOKENIZE_LINE_379C
+       JMP  TOKENIZE_LINE_34F6                       ;34B0 go to TOKENIZE_LINE_34F6
+TOKENIZE_LINE_CLEAR_ARG
+       INC  @PAD_COMMAND_COUNT                       ;34B2 add 1 to PAD_COMMAND_COUNT
+       CLR  @PAD_ARG+4                               ;34B6 PAD_ARG+4 = 0
+       LI   R1,>0010                                 ;34BA R1 = >0010 (16)
+       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;34BE turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       BL   @TOKENIZE_READ_WHOLE_NUMBER              ;34C4 call TOKENIZE_READ_WHOLE_NUMBER
+       MOV  R0,@PAD_FAC                              ;34C8 copy R0 to PAD_FAC
+       JEQ  TOKENIZE_LINE_34D6                       ;34CC if equal (or zero), go to TOKENIZE_LINE_34D6
+       BL   @TOKENIZE_SKIP_SPACES                    ;34CE call TOKENIZE_SKIP_SPACES
+       MOVB R1,*R4                                   ;34D2 copy byte R1 to the value at R4
+       JEQ  TOKENIZE_LINE_CALL_STORE_BYTE4           ;34D4 if equal (or zero), go to TOKENIZE_LINE_CALL_STORE_BYTE4
+TOKENIZE_LINE_34D6
+       LI   R7,TOKENIZE_LINE_3516                    ;34D6 R7 = address of TOKENIZE_LINE_3516
+       LI   R6,TOKENIZE_LINE_CLEAR_ARG3              ;34DA R6 = address of TOKENIZE_LINE_CLEAR_ARG3
+       JMP  TOKENIZE_LINE_34F6                       ;34DE go to TOKENIZE_LINE_34F6
+TOKENIZE_LINE_34E0
+       LI   R6,TOKENIZE_LINE_CLEAR_ARG3              ;34E0 R6 = address of TOKENIZE_LINE_CLEAR_ARG3
+TOKENIZE_LINE_34E4
+       LI   R7,TOKENIZE_LINE_3516                    ;34E4 R7 = address of TOKENIZE_LINE_3516
+TOKENIZE_LINE_CALL_STORE_BYTE
+       BL   @TOKENIZE_STORE_BYTE                     ;34E8 call TOKENIZE_STORE_BYTE
+TOKENIZE_LINE_CALL_READ_NEXT_CHAR
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;34EC call TOKENIZE_READ_NEXT_CHAR
+       CLR  R0                                       ;34F0 R0 = 0
+       MOVB R1,*R4                                   ;34F2 copy byte R1 to the value at R4
+       JEQ  TOKENIZE_LINE_34FA                       ;34F4 if equal (or zero), go to TOKENIZE_LINE_34FA
+TOKENIZE_LINE_34F6
+       MOVB @KEYWORD_AREA_31F0(R8),R0                ;34F6 copy byte entry R8 of KEYWORD_AREA_31F0 to R0
+TOKENIZE_LINE_34FA
+       B    *R7                                      ;34FA go to the address in R7
+TOKENIZE_LINE_34FC
+       MOV  R8,R8                                    ;34FC test R8 against zero
+       JNE  TOKENIZE_LINE_CALL_STORE_BYTE            ;34FE if not equal (or not zero), go to TOKENIZE_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_LOOP
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R3            ;3500 copy CARTVARS_TOKEN_OUTPUT_PTR to R3
+       DEC  R3                                       ;3504 subtract 1 from R3
+       BL   @TOKENIZE_READ_CHAR_AT_INDEX             ;3506 call TOKENIZE_READ_CHAR_AT_INDEX
+       CB   R1,@TOKENIZE_DATA_368C                   ;350A compare byte R1 with TOKENIZE_DATA_368C [>20]
+       JNE  TOKENIZE_LINE_CALL_STORE_BYTE4           ;350E if not equal (or not zero), go to TOKENIZE_LINE_CALL_STORE_BYTE4
+       DEC  @CARTVARS_TOKEN_OUTPUT_PTR               ;3510 subtract 1 from CARTVARS_TOKEN_OUTPUT_PTR
+       JMP  TOKENIZE_LINE_LOOP                       ;3514 go to TOKENIZE_LINE_LOOP
+TOKENIZE_LINE_3516
+       MOVB *R4,*R4                                  ;3516 test the byte at R4 against zero
+       JEQ  TOKENIZE_LINE_CALL_STORE_BYTE4           ;3518 if equal (or zero), go to TOKENIZE_LINE_CALL_STORE_BYTE4
+       MOVB R0,R0                                    ;351A test byte R0 against zero
+       JLT  TOKENIZE_LINE_CALL_READ_NEXT_CHAR        ;351C if less, signed, go to TOKENIZE_LINE_CALL_READ_NEXT_CHAR
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R9            ;351E copy CARTVARS_TOKEN_OUTPUT_PTR to R9
+       SLA  R0,2                                     ;3522 shift R0 left by 2 bits
+       JOC  TOKENIZE_LINE_CALL_STEP_BACK_CHAR        ;3524 if carry is set, go to TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+       JLT  TOKENIZE_LINE_3546                       ;3526 if less, signed, go to TOKENIZE_LINE_3546
+       SLA  R0,2                                     ;3528 shift R0 left by 2 bits
+       JNC  TOKENIZE_LINE_354C                       ;352A if carry is clear, go to TOKENIZE_LINE_354C
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;352C call TOKENIZE_READ_NEXT_CHAR
+       SRL  R1,8                                     ;3530 shift R1 right by 8 bits
+       JEQ  TOKENIZE_LINE_CALL_STEP_BACK_CHAR        ;3532 if equal (or zero), go to TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;3534 call TOKENIZE_STEP_BACK_CHAR
+       CB   @KEYWORD_AREA_31F0(R1),@KEYWORD_DATA_322A ;3538 compare byte entry R1 of KEYWORD_AREA_31F0 with KEYWORD_DATA_322A [>10]
+       JNE  TOKENIZE_LINE_CALL_STEP_BACK_CHAR        ;353E if not equal (or not zero), go to TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+       BL   @TOKENIZE_STORE_BYTE                     ;3540 call TOKENIZE_STORE_BYTE
+       JMP  TOKENIZE_LINE_CALL_READ_NEXT_CHAR2       ;3544 go to TOKENIZE_LINE_CALL_READ_NEXT_CHAR2
+TOKENIZE_LINE_3546
+       LI   R7,TOKENIZE_LINE_3724                    ;3546 R7 = address of TOKENIZE_LINE_3724
+       JMP  TOKENIZE_LINE_CALL_STORE_BYTE            ;354A go to TOKENIZE_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_354C
+       JLT  TOKENIZE_LINE_CALL_STEP_BACK_CHAR        ;354C if less, signed, go to TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+       SLA  R0,2                                     ;354E shift R0 left by 2 bits
+       JOC  TOKENIZE_LINE_356E                       ;3550 if carry is set, go to TOKENIZE_LINE_356E
+       JLT  TOKENIZE_LINE_3578                       ;3552 if less, signed, go to TOKENIZE_LINE_3578
+       CI   R8,>0022                                 ;3554 compare R8 with >0022 (34)
+       JNE  TOKENIZE_LINE_357A                       ;3558 if not equal (or not zero), go to TOKENIZE_LINE_357A
+       MOV  R7,R10                                   ;355A copy R7 to R10
+TOKENIZE_LINE_CALL_STORE_BYTE2
+       LI   R8,>00C7                                 ;355C R8 = >00C7 (199)
+       BL   @TOKENIZE_STORE_BYTE                     ;3560 call TOKENIZE_STORE_BYTE
+       LI   R7,TOKENIZE_LINE_3700                    ;3564 R7 = address of TOKENIZE_LINE_3700
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R5            ;3568 copy CARTVARS_TOKEN_OUTPUT_PTR to R5
+       JMP  TOKENIZE_LINE_CALL_STORE_BYTE            ;356C go to TOKENIZE_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_356E
+       CI   R8,>002E                                 ;356E compare R8 with >002E (46)
+       JNE  TOKENIZE_LINE_3578                       ;3572 if not equal (or not zero), go to TOKENIZE_LINE_3578
+       LI   R6,TOKENIZE_LINE_CLEAR_ARG3              ;3574 R6 = address of TOKENIZE_LINE_CLEAR_ARG3
+TOKENIZE_LINE_3578
+       B    *R6                                      ;3578 go to the address in R6
+TOKENIZE_LINE_357A
+       B    @TOKENIZE_LINE_STEP_IO_ERROR             ;357A go to TOKENIZE_LINE_STEP_IO_ERROR
+TOKENIZE_LINE_LOOP2
+       B    @TOKENIZE_LINE_STEP_IO_ERROR4            ;357E go to TOKENIZE_LINE_STEP_IO_ERROR4
+TOKENIZE_LINE_CALL_STORE_BYTE3
+       BL   @TOKENIZE_STORE_BYTE                     ;3582 call TOKENIZE_STORE_BYTE
+       INC  @CARTVARS_INPUT_INDEX                    ;3586 add 1 to CARTVARS_INPUT_INDEX
+TOKENIZE_LINE_CALL_STORE_BYTE4
+       CLR  R8                                       ;358A R8 = 0
+       BL   @TOKENIZE_STORE_BYTE                     ;358C call TOKENIZE_STORE_BYTE
+TOKENIZE_LINE_SET_CHAT
+       LI   R0,>7CF8                                 ;3590 R0 = address of the line buffer
+       NEG  R0                                       ;3594 negate R0
+       A    @CARTVARS_TOKEN_OUTPUT_PTR,R0            ;3596 add CARTVARS_TOKEN_OUTPUT_PTR to R0
+       MOV  R0,@PAD_CHAT                             ;359A copy R0 to PAD_CHAT
+       MOV  @CARTVARS_VAR_7A0A,R10                   ;359E copy CARTVARS_VAR_7A0A to R10
+       MOV  @CARTVARS_VAR_7A0A+2,R9                  ;35A2 copy CARTVARS_VAR_7A0A+2 to R9
+       DECT R10                                      ;35A6 make room on the return stack
+       MOV  R12,*R10                                 ;35A8 push R12 on the return stack
+       B    @BANKRETURN_TO_BANK_3                    ;35AA go to BANKRETURN_TO_BANK_3
+TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;35AE call TOKENIZE_STEP_BACK_CHAR
+TOKENIZE_LINE_CALL_READ_NEXT_CHAR2
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;35B2 call TOKENIZE_READ_NEXT_CHAR
+       MOVB R1,*R4                                   ;35B6 copy byte R1 to the value at R4
+       BL   @TOKENIZE_STORE_BYTE                     ;35B8 call TOKENIZE_STORE_BYTE
+TOKENIZE_LINE_35BC
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R3            ;35BC copy CARTVARS_TOKEN_OUTPUT_PTR to R3
+       S    R9,R3                                    ;35C0 subtract R9 from R3
+       CI   R3,>000A                                 ;35C2 compare R3 with >000A (10)
+       JH   TOKENIZE_LINE_35E0                       ;35C6 if higher, unsigned, go to TOKENIZE_LINE_35E0
+       LI   R14,SUBNAME_TEXT_PGET_ALL+4              ;35C8 R14 = address of SUBNAME_TEXT_PGET_ALL+4
+       MOV  R3,R2                                    ;35CC copy R3 to R2
+       MOV  R9,R0                                    ;35CE copy R9 to R0
+TOKENIZE_LINE_LOOP3
+       CB   *R0,@TOKENIZE_DATA_368C+1                ;35D0 compare the byte at R0 with TOKENIZE_DATA_368C+1 [>60 '`']
+       JH   TOKENIZE_LINE_35E4                       ;35D4 if higher, unsigned, go to TOKENIZE_LINE_35E4
+       MOVB *R0,*R14+                                ;35D6 copy the byte at R0 to the value at R14 (then step R14)
+TOKENIZE_LINE_LOOP4
+       INC  R0                                       ;35D8 add 1 to R0
+       DEC  R2                                       ;35DA subtract 1 from R2
+       JNE  TOKENIZE_LINE_LOOP3                      ;35DC if not equal (or not zero), go to TOKENIZE_LINE_LOOP3
+       JMP  TOKENIZE_LINE_35EC                       ;35DE go to TOKENIZE_LINE_35EC
+TOKENIZE_LINE_35E0
+       B    @TOKENIZE_LINE_36CE                      ;35E0 go to TOKENIZE_LINE_36CE
+TOKENIZE_LINE_35E4
+       MOVB @TOKENIZE_DATA_368E,*R14                 ;35E4 copy byte TOKENIZE_DATA_368E to the value at R14 [>E0]
+       AB   *R0,*R14+                                ;35E8 add the byte at R0 to the value at R14 (then step R14)
+       JMP  TOKENIZE_LINE_LOOP4                      ;35EA go to TOKENIZE_LINE_LOOP4
+TOKENIZE_LINE_35EC
+       MOV  R3,R2                                    ;35EC copy R3 to R2
+       DEC  R2                                       ;35EE subtract 1 from R2
+       SLA  R2,1                                     ;35F0 shift R2 left by 1 bit
+       AI   R2,KEYWORD_INDEX_BY_LENGTH               ;35F2 add KEYWORD_INDEX_BY_LENGTH to R2
+       LI   R0,SUBNAME_TEXT_PGET_ALL+4               ;35F6 R0 = address of SUBNAME_TEXT_PGET_ALL+4
+       MOV  *R2,R2                                   ;35FA copy the value at R2 to R2
+       MOV  *R2+,R15                                 ;35FC copy the value at R2 (then step R2) to R15
+TOKENIZE_LINE_LOOP5
+       MOV  *R2,R14                                  ;35FE copy the value at R2 to R14
+       INC  R14                                      ;3600 add 1 to R14
+       MOVB *R14+,R13                                ;3602 copy the byte at R14 (then step R14) to R13
+       SRL  R13,8                                    ;3604 shift R13 right by 8 bits
+TOKENIZE_LINE_LOOP6
+       CB   *R0+,*R14+                               ;3606 compare the byte at R0 (then step R0) with the value at R14 (then step R14)
+       JNE  TOKENIZE_LINE_3610                       ;3608 if not equal (or not zero), go to TOKENIZE_LINE_3610
+       DEC  R13                                      ;360A subtract 1 from R13
+       JEQ  TOKENIZE_LINE_CLEAR_ARG2                 ;360C if equal (or zero), go to TOKENIZE_LINE_CLEAR_ARG2
+       JMP  TOKENIZE_LINE_LOOP6                      ;360E go to TOKENIZE_LINE_LOOP6
+TOKENIZE_LINE_3610
+       DEC  R15                                      ;3610 subtract 1 from R15
+       JEQ  TOKENIZE_LINE_GET_ARG                    ;3612 if equal (or zero), go to TOKENIZE_LINE_GET_ARG
+       INCT R2                                       ;3614 add 2 to R2
+       LI   R0,SUBNAME_TEXT_PGET_ALL+4               ;3616 R0 = address of SUBNAME_TEXT_PGET_ALL+4
+       JMP  TOKENIZE_LINE_LOOP5                      ;361A go to TOKENIZE_LINE_LOOP5
+TOKENIZE_LINE_CLEAR_ARG2
+       MOV  R9,@CARTVARS_TOKEN_OUTPUT_PTR            ;361C copy R9 to CARTVARS_TOKEN_OUTPUT_PTR
+       MOV  *R2,R14                                  ;3620 copy the value at R2 to R14
+       MOVB *R14,*R4                                 ;3622 copy the byte at R14 to the value at R4
+       CLR  @PAD_ARG+4                               ;3624 PAD_ARG+4 = 0
+       LI   R7,TOKENIZE_LINE_34FC                    ;3628 R7 = address of TOKENIZE_LINE_34FC
+       LI   R0,TOKENIZE_DATA_3902                    ;362C R0 = address of TOKENIZE_DATA_3902
+       CI   R8,>0008                                 ;3630 compare R8 with >0008 (8)
+       JH   TOKENIZE_LINE_3642                       ;3634 if higher, unsigned, go to TOKENIZE_LINE_3642
+       MOV  @PAD_FAC,R3                              ;3636 copy PAD_FAC to R3
+       JNE  TOKENIZE_LINE_STEP_IO_ERROR2             ;363A if not equal (or not zero), go to TOKENIZE_LINE_STEP_IO_ERROR2
+       CI   R9,>7CF8                                 ;363C compare R9 with >7CF8
+       JNE  TOKENIZE_LINE_LOOP2                      ;3640 if not equal (or not zero), go to TOKENIZE_LINE_LOOP2
+TOKENIZE_LINE_3642
+       INCT R0                                       ;3642 add 2 to R0
+       INCT R0                                       ;3644 add 2 to R0
+       CB   *R4,*R0                                  ;3646 compare the byte at R4 with the value at R0
+       JEQ  TOKENIZE_LINE_3690                       ;3648 if equal (or zero), go to TOKENIZE_LINE_3690
+       JH   TOKENIZE_LINE_3642                       ;364A if higher, unsigned, go to TOKENIZE_LINE_3642
+       CI   R8,>0008                                 ;364C compare R8 with >0008 (8)
+       JL   TOKENIZE_LINE_CALL_STORE_BYTE3           ;3650 if lower, unsigned, go to TOKENIZE_LINE_CALL_STORE_BYTE3
+       LI   R0,TOKENIZE_DATA_38F8                    ;3652 R0 = address of TOKENIZE_DATA_38F8
+TOKENIZE_LINE_LOOP7
+       CB   *R4,*R0+                                 ;3656 compare the byte at R4 with the value at R0 (then step R0)
+       JEQ  TOKENIZE_LINE_366C                       ;3658 if equal (or zero), go to TOKENIZE_LINE_366C
+       JH   TOKENIZE_LINE_LOOP7                      ;365A if higher, unsigned, go to TOKENIZE_LINE_LOOP7
+       CI   R8,>00B3                                 ;365C compare R8 with >00B3 (179)
+       JEQ  TOKENIZE_LINE_3668                       ;3660 if equal (or zero), go to TOKENIZE_LINE_3668
+       CI   R8,>00B1                                 ;3662 compare R8 with >00B1 (177)
+       JNE  TOKENIZE_LINE_3688                       ;3666 if not equal (or not zero), go to TOKENIZE_LINE_3688
+TOKENIZE_LINE_3668
+       B    @TOKENIZE_LINE_34E4                      ;3668 go to TOKENIZE_LINE_34E4
+TOKENIZE_LINE_366C
+       LI   R6,TOKENIZE_LINE_382C                    ;366C R6 = address of TOKENIZE_LINE_382C
+       JMP  TOKENIZE_LINE_3668                       ;3670 go to TOKENIZE_LINE_3668
+TOKENIZE_LINE_STEP_IO_ERROR
+       INC  @CARTVARS_IO_ERROR                       ;3672 add 1 to CARTVARS_IO_ERROR
+TOKENIZE_LINE_STEP_IO_ERROR2
+       INC  @CARTVARS_IO_ERROR                       ;3676 add 1 to CARTVARS_IO_ERROR
+TOKENIZE_LINE_STEP_IO_ERROR3
+       INC  @CARTVARS_IO_ERROR                       ;367A add 1 to CARTVARS_IO_ERROR
+TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE4
+       A    @PRESCAN_DATA_2746,@CARTVARS_IO_ERROR    ;367E add PRESCAN_DATA_2746 to CARTVARS_IO_ERROR [>0004]
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE4          ;3684 go to TOKENIZE_LINE_CALL_STORE_BYTE4
+TOKENIZE_LINE_3688
+       B    @TOKENIZE_LINE_34E0                      ;3688 go to TOKENIZE_LINE_34E0
+TOKENIZE_DATA_368C
+       DATA >2060                                    ;368C constant, bytes 32 and 96
+TOKENIZE_DATA_368E
+       DATA >E000                                    ;368E constant, bytes 224 and 0
+TOKENIZE_LINE_3690
+       INCT R0                                       ;3690 add 2 to R0
+       MOV  *R0,R1                                   ;3692 copy the value at R0 to R1
+       B    *R1                                      ;3694 go to the address in R1
+TOKENIZE_LINE_CALL_STORE_BYTE5
+       BL   @TOKENIZE_STORE_BYTE                     ;3696 call TOKENIZE_STORE_BYTE
+       BL   @TOKENIZE_SKIP_SPACES                    ;369A call TOKENIZE_SKIP_SPACES
+       CI   R1,>2200                                 ;369E compare R1 with >2200
+       JNE  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE42 ;36A2 if not equal (or not zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE42
+       LI   R10,TOKENIZE_LINE_3850                   ;36A4 R10 = address of TOKENIZE_LINE_3850
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE2          ;36A8 go to TOKENIZE_LINE_CALL_STORE_BYTE2
+TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE42
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE4          ;36AC go to TOKENIZE_LINE_CALL_STORE_BYTE4
+TOKENIZE_LINE_36B0
+       LI   R10,TOKENIZE_LINE_3746                   ;36B0 R10 = address of TOKENIZE_LINE_3746
+       JMP  TOKENIZE_LINE_CHECK_LINE_SET_CHAT        ;36B4 go to TOKENIZE_LINE_CHECK_LINE_SET_CHAT
+TOKENIZE_LINE_36B6
+       LI   R10,TOKENIZE_LINE_3740                   ;36B6 R10 = address of TOKENIZE_LINE_3740
+TOKENIZE_LINE_CHECK_LINE_SET_CHAT
+       C    @CARTVARS_TOKEN_OUTPUT_PTR,@TOKENIZE_LINE_SET_CHAT+2 ;36BA compare CARTVARS_TOKEN_OUTPUT_PTR with TOKENIZE_LINE_SET_CHAT+2
+       JNE  TOKENIZE_LINE_374E                       ;36C0 if not equal (or not zero), go to TOKENIZE_LINE_374E
+       LI   R2,TOKENIZE_LINE_377C                    ;36C2 R2 = address of TOKENIZE_LINE_377C
+TOKENIZE_LINE_LOOP8
+       LI   R7,TOKENIZE_LINE_379C                    ;36C6 R7 = address of TOKENIZE_LINE_379C
+TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE           ;36CA go to TOKENIZE_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_36CE
+       CI   R3,>000F                                 ;36CE compare R3 with >000F (15)
+       JH   TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_STORE_BYTE4 ;36D2 if higher, unsigned, go to TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_STORE_BYTE4
+TOKENIZE_LINE_GET_ARG
+       MOV  @PAD_ARG+4,R0                            ;36D4 copy PAD_ARG+4 to R0
+       JNE  TOKENIZE_LINE_374E                       ;36D8 if not equal (or not zero), go to TOKENIZE_LINE_374E
+       DEC  @PAD_ARG+4                               ;36DA subtract 1 from PAD_ARG+4
+TOKENIZE_LINE_LOOP9
+       LI   R7,TOKENIZE_LINE_3516                    ;36DE R7 = address of TOKENIZE_LINE_3516
+       LI   R6,TOKENIZE_LINE_CLEAR_ARG3              ;36E2 R6 = address of TOKENIZE_LINE_CLEAR_ARG3
+TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+       B    @TOKENIZE_LINE_CALL_READ_NEXT_CHAR       ;36E6 go to TOKENIZE_LINE_CALL_READ_NEXT_CHAR
+TOKENIZE_LINE_36EA
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R3            ;36EA copy CARTVARS_TOKEN_OUTPUT_PTR to R3
+       DEC  R3                                       ;36EE subtract 1 from R3
+       CB   *R3,@TOKENIZE_DATA_38F8+1                ;36F0 compare the byte at R3 with TOKENIZE_DATA_38F8+1 [>85]
+       JEQ  TOKENIZE_LINE_366C                       ;36F4 if equal (or zero), go to TOKENIZE_LINE_366C
+TOKENIZE_LINE_36F6
+       LI   R7,TOKENIZE_LINE_37E2                    ;36F6 R7 = address of TOKENIZE_LINE_37E2
+       JMP  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;36FA go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_LOOP10
+       B    @TOKENIZE_LINE_CALL_STEP_BACK_CHAR       ;36FC go to TOKENIZE_LINE_CALL_STEP_BACK_CHAR
+TOKENIZE_LINE_3700
+       MOV  R8,R8                                    ;3700 test R8 against zero
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_STEP_IO_ERROR3  ;3702 if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_STEP_IO_ERROR3
+       CI   R8,>0022                                 ;3704 compare R8 with >0022 (34)
+       JNE  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;3708 if not equal (or not zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;370A call TOKENIZE_READ_NEXT_CHAR
+       MOVB R1,R1                                    ;370E test byte R1 against zero
+       JEQ  TOKENIZE_LINE_371C                       ;3710 if equal (or zero), go to TOKENIZE_LINE_371C
+       CI   R1,>2200                                 ;3712 compare R1 with >2200
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;3716 if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;3718 call TOKENIZE_STEP_BACK_CHAR
+TOKENIZE_LINE_371C
+       MOV  R10,R7                                   ;371C copy R10 to R7
+TOKENIZE_LINE_LOOP11
+       BL   @TOKENIZE_STORE_TOKEN_LENGTH             ;371E call TOKENIZE_STORE_TOKEN_LENGTH
+       JMP  TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR ;3722 go to TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+TOKENIZE_LINE_3724
+       ANDI R0,>2200                                 ;3724 keep only bits >2200 of R0
+       JNE  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;3728 if not equal (or not zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       CI   R8,>0024                                 ;372A compare R8 with >0024 (36)
+       JEQ  TOKENIZE_LINE_LOOP10                     ;372E if equal (or zero), go to TOKENIZE_LINE_LOOP10
+       MOVB *R4,*R4                                  ;3730 test the byte at R4 against zero
+       JEQ  TOKENIZE_LINE_3738                       ;3732 if equal (or zero), go to TOKENIZE_LINE_3738
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;3734 call TOKENIZE_STEP_BACK_CHAR
+TOKENIZE_LINE_3738
+       B    @TOKENIZE_LINE_35BC                      ;3738 go to TOKENIZE_LINE_35BC
+TOKENIZE_LINE_LOOP12
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE2          ;373C go to TOKENIZE_LINE_CALL_STORE_BYTE2
+TOKENIZE_LINE_3740
+       CI   R8,>002C                                 ;3740 compare R8 with >002C (44)
+       JEQ  TOKENIZE_LINE_3792                       ;3744 if equal (or zero), go to TOKENIZE_LINE_3792
+TOKENIZE_LINE_3746
+       MOVB R0,R0                                    ;3746 test byte R0 against zero
+       JLT  TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR ;3748 if less, signed, go to TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+       MOV  R8,R8                                    ;374A test R8 against zero
+       JEQ  TOKENIZE_LINE_LOOP9                      ;374C if equal (or zero), go to TOKENIZE_LINE_LOOP9
+TOKENIZE_LINE_374E
+       B    @TOKENIZE_LINE_STEP_IO_ERROR4            ;374E go to TOKENIZE_LINE_STEP_IO_ERROR4
+TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_STORE_BYTE4
+       B    @TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE4 ;3752 go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE4
+TOKENIZE_LINE_GO_TO_LINE_STEP_IO_ERROR3
+       B    @TOKENIZE_LINE_STEP_IO_ERROR3            ;3756 go to TOKENIZE_LINE_STEP_IO_ERROR3
+TOKENIZE_LINE_LOOP13
+       MOV  @CARTVARS_INPUT_INDEX,@PAD_ARG+2         ;375A copy CARTVARS_INPUT_INDEX to PAD_ARG+2
+       BL   @TOKENIZE_SKIP_SPACES                    ;3760 call TOKENIZE_SKIP_SPACES
+       MOVB R1,R1                                    ;3764 test byte R1 against zero
+       JEQ  TOKENIZE_LINE_37D8                       ;3766 if equal (or zero), go to TOKENIZE_LINE_37D8
+       CI   R10,TOKENIZE_LINE_3746                   ;3768 compare R10 with the address TOKENIZE_LINE_3746
+       JEQ  TOKENIZE_LINE_SET_INPUT_INDEX            ;376C if equal (or zero), go to TOKENIZE_LINE_SET_INPUT_INDEX
+       CI   R1,>2C00                                 ;376E compare R1 with >2C00
+       JEQ  TOKENIZE_LINE_CALL_STORE_TOKEN_LENGTH    ;3772 if equal (or zero), go to TOKENIZE_LINE_CALL_STORE_TOKEN_LENGTH
+TOKENIZE_LINE_SET_INPUT_INDEX
+       MOV  @PAD_ARG+2,@CARTVARS_INPUT_INDEX         ;3774 copy PAD_ARG+2 to CARTVARS_INPUT_INDEX
+       JMP  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;377A go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_377C
+       JLT  TOKENIZE_LINE_LOOP13                     ;377C if less, signed, go to TOKENIZE_LINE_LOOP13
+       MOV  R8,R8                                    ;377E test R8 against zero
+       JEQ  TOKENIZE_LINE_37D8                       ;3780 if equal (or zero), go to TOKENIZE_LINE_37D8
+       CI   R8,>002C                                 ;3782 compare R8 with >002C (44)
+       JNE  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;3786 if not equal (or not zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       CI   R10,TOKENIZE_LINE_3746                   ;3788 compare R10 with the address TOKENIZE_LINE_3746
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;378C if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_CALL_STORE_TOKEN_LENGTH
+       BL   @TOKENIZE_STORE_TOKEN_LENGTH             ;378E call TOKENIZE_STORE_TOKEN_LENGTH
+TOKENIZE_LINE_3792
+       LI   R8,>00B3                                 ;3792 R8 = >00B3 (179)
+       INC  @PAD_ITEM_COUNT                          ;3796 add 1 to PAD_ITEM_COUNT
+       JMP  TOKENIZE_LINE_LOOP8                      ;379A go to TOKENIZE_LINE_LOOP8
+TOKENIZE_LINE_379C
+       JLT  TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR ;379C if less, signed, go to TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+       CI   R8,>0022                                 ;379E compare R8 with >0022 (34)
+       JEQ  TOKENIZE_LINE_LOOP12                     ;37A2 if equal (or zero), go to TOKENIZE_LINE_LOOP12
+       MOV  R8,R8                                    ;37A4 test R8 against zero
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43 ;37A6 if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43
+       CI   R10,TOKENIZE_LINE_3746                   ;37A8 compare R10 with the address TOKENIZE_LINE_3746
+       JEQ  TOKENIZE_LINE_37B4                       ;37AC if equal (or zero), go to TOKENIZE_LINE_37B4
+       CI   R8,>002C                                 ;37AE compare R8 with >002C (44)
+       JEQ  TOKENIZE_LINE_3792                       ;37B2 if equal (or zero), go to TOKENIZE_LINE_3792
+TOKENIZE_LINE_37B4
+       MOV  R2,R7                                    ;37B4 copy R2 to R7
+TOKENIZE_LINE_LOOP14
+       LI   R8,>00C8                                 ;37B6 R8 = >00C8 (200)
+       BL   @TOKENIZE_STORE_BYTE                     ;37BA call TOKENIZE_STORE_BYTE
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R5            ;37BE copy CARTVARS_TOKEN_OUTPUT_PTR to R5
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;37C2 call TOKENIZE_STEP_BACK_CHAR
+TOKENIZE_LINE_LOOP15
+       B    @TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;37C6 go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+TOKENIZE_LINE_37CA
+       ANDI R0,>2200                                 ;37CA keep only bits >2200 of R0
+       JNE  TOKENIZE_LINE_LOOP15                     ;37CE if not equal (or not zero), go to TOKENIZE_LINE_LOOP15
+       MOV  R8,R8                                    ;37D0 test R8 against zero
+       JEQ  TOKENIZE_LINE_37D8                       ;37D2 if equal (or zero), go to TOKENIZE_LINE_37D8
+TOKENIZE_LINE_LOOP16
+       BL   @TOKENIZE_STEP_BACK_CHAR                 ;37D4 call TOKENIZE_STEP_BACK_CHAR
+TOKENIZE_LINE_37D8
+       LI   R7,TOKENIZE_LINE_3516                    ;37D8 R7 = address of TOKENIZE_LINE_3516
+       JMP  TOKENIZE_LINE_LOOP11                     ;37DC go to TOKENIZE_LINE_LOOP11
+TOKENIZE_LINE_LOOP17
+       B    @TOKENIZE_LINE_STEP_IO_ERROR4            ;37DE go to TOKENIZE_LINE_STEP_IO_ERROR4
+TOKENIZE_LINE_37E2
+       JLT  TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR ;37E2 if less, signed, go to TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+       MOV  R0,R0                                    ;37E4 test R0 against zero
+       JEQ  TOKENIZE_LINE_LOOP17                     ;37E6 if equal (or zero), go to TOKENIZE_LINE_LOOP17
+       ANDI R0,>2000                                 ;37E8 keep only bits >2000 of R0
+       JEQ  TOKENIZE_LINE_LOOP17                     ;37EC if equal (or zero), go to TOKENIZE_LINE_LOOP17
+       LI   R7,TOKENIZE_LINE_37CA                    ;37EE R7 = address of TOKENIZE_LINE_37CA
+       JMP  TOKENIZE_LINE_LOOP14                     ;37F2 go to TOKENIZE_LINE_LOOP14
+TOKENIZE_LINE_GO_TO_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+       B    @TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR ;37F4 go to TOKENIZE_LINE_GO_TO_LINE_CALL_READ_NEXT_CHAR
+TOKENIZE_LINE_CLEAR_ARG3
+       LI   R7,TOKENIZE_LINE_3802                    ;37F8 R7 = address of TOKENIZE_LINE_3802
+       CLR  @PAD_ARG                                 ;37FC PAD_ARG = 0
+       JMP  TOKENIZE_LINE_LOOP14                     ;3800 go to TOKENIZE_LINE_LOOP14
+TOKENIZE_LINE_3802
+       MOV  R8,R8                                    ;3802 test R8 against zero
+       JEQ  TOKENIZE_LINE_37D8                       ;3804 if equal (or zero), go to TOKENIZE_LINE_37D8
+       SLA  R0,2                                     ;3806 shift R0 left by 2 bits
+       JLT  TOKENIZE_LINE_381A                       ;3808 if less, signed, go to TOKENIZE_LINE_381A
+       SLA  R0,3                                     ;380A shift R0 left by 3 bits
+       JNC  TOKENIZE_LINE_CLEAR_ARG4                 ;380C if carry is clear, go to TOKENIZE_LINE_CLEAR_ARG4
+       MOV  @PAD_ARG,R0                              ;380E copy PAD_ARG to R0
+TOKENIZE_LINE_CLEAR_ARG4
+       CLR  @PAD_ARG                                 ;3812 PAD_ARG = 0
+       JLT  TOKENIZE_LINE_LOOP15                     ;3816 if less, signed, go to TOKENIZE_LINE_LOOP15
+       JMP  TOKENIZE_LINE_LOOP16                     ;3818 go to TOKENIZE_LINE_LOOP16
+TOKENIZE_LINE_381A
+       CI   R8,>0045                                 ;381A compare R8 with >0045 (69)
+       JNE  TOKENIZE_LINE_LOOP16                     ;381E if not equal (or not zero), go to TOKENIZE_LINE_LOOP16
+       MOV  @PAD_ARG,R0                              ;3820 copy PAD_ARG to R0
+       JNE  TOKENIZE_LINE_LOOP17                     ;3824 if not equal (or not zero), go to TOKENIZE_LINE_LOOP17
+       SETO @PAD_ARG                                 ;3826 PAD_ARG = >FFFF (all bits on)
+       JMP  TOKENIZE_LINE_LOOP15                     ;382A go to TOKENIZE_LINE_LOOP15
+TOKENIZE_LINE_382C
+       MOV  R8,R8                                    ;382C test R8 against zero
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43 ;382E if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43
+       BL   @TOKENIZE_READ_WHOLE_NUMBER              ;3830 call TOKENIZE_READ_WHOLE_NUMBER
+       MOV  R0,R0                                    ;3834 test R0 against zero
+       JEQ  TOKENIZE_LINE_384C                       ;3836 if equal (or zero), go to TOKENIZE_LINE_384C
+       LI   R8,>00C9                                 ;3838 R8 = >00C9 (201)
+       BL   @TOKENIZE_STORE_BYTE                     ;383C call TOKENIZE_STORE_BYTE
+       MOV  R0,R8                                    ;3840 copy R0 to R8
+       SWPB R8                                       ;3842 swap the two bytes of R8
+       BL   @TOKENIZE_STORE_BYTE                     ;3844 call TOKENIZE_STORE_BYTE
+       SRL  R8,8                                     ;3848 shift R8 right by 8 bits
+       JMP  TOKENIZE_LINE_LOOP15                     ;384A go to TOKENIZE_LINE_LOOP15
+TOKENIZE_LINE_384C
+       B    @TOKENIZE_LINE_34E0                      ;384C go to TOKENIZE_LINE_34E0
+TOKENIZE_LINE_3850
+       JLT  TOKENIZE_LINE_37E2                       ;3850 if less, signed, go to TOKENIZE_LINE_37E2
+       MOV  R8,R8                                    ;3852 test R8 against zero
+       JEQ  TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43 ;3854 if equal (or zero), go to TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43
+       CI   R8,>003A                                 ;3856 compare R8 with >003A (58)
+       JNE  TOKENIZE_LINE_STEP_IO_ERROR4             ;385A if not equal (or not zero), go to TOKENIZE_LINE_STEP_IO_ERROR4
+       LI   R8,>00B5                                 ;385C R8 = >00B5 (181)
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE3          ;3860 go to TOKENIZE_LINE_CALL_STORE_BYTE3
+TOKENIZE_LINE_LOOP18
+       INC  @CARTVARS_IO_ERROR                       ;3864 add 1 to CARTVARS_IO_ERROR
+       DECT @CARTVARS_TOKEN_OUTPUT_PTR               ;3868 subtract 2 from CARTVARS_TOKEN_OUTPUT_PTR
+TOKENIZE_LINE_LOOP19
+       INC  @CARTVARS_IO_ERROR                       ;386C add 1 to CARTVARS_IO_ERROR
+TOKENIZE_LINE_STEP_IO_ERROR4
+       INC  @CARTVARS_IO_ERROR                       ;3870 add 1 to CARTVARS_IO_ERROR
+TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE43
+       B    @TOKENIZE_LINE_CALL_STORE_BYTE4          ;3874 go to TOKENIZE_LINE_CALL_STORE_BYTE4
+*
+* --- TOKENIZE_READ_CHAR_AT_INDEX
+* Called from 1 place
+TOKENIZE_READ_CHAR_AT_INDEX
+       CLR  R1                                       ;3878 R1 = 0
+       MOVB @CARTVARS_INPUT_BUFFER(R3),R1            ;387A copy byte entry R3 of CARTVARS_INPUT_BUFFER to R1
+       B    *R11                                     ;387E return to the caller
+*
+* --- TOKENIZE_STEP_BACK_CHAR
+* Called from 6 places
+TOKENIZE_STEP_BACK_CHAR
+       DEC  @CARTVARS_INPUT_INDEX                    ;3880 subtract 1 from CARTVARS_INPUT_INDEX
+       MOV  @CARTVARS_INPUT_INDEX,R0                 ;3884 copy CARTVARS_INPUT_INDEX to R0
+       AI   R0,>7AF8                                 ;3888 add >7AF8 to R0
+       MOVB *R0,R0                                   ;388C copy the byte at R0 to R0
+       B    *R11                                     ;388E return to the caller
+*
+* --- TOKENIZE_STORE_BYTE
+* Called from 11 places
+TOKENIZE_STORE_BYTE
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R1            ;3890 copy CARTVARS_TOKEN_OUTPUT_PTR to R1
+       CI   R1,>7D9C                                 ;3894 compare R1 with >7D9C
+       JH   TOKENIZE_LINE_LOOP18                     ;3898 if higher, unsigned, go to TOKENIZE_LINE_LOOP18
+       MOVB *R4,*R1                                  ;389A copy the byte at R4 to the value at R1
+       INC  @CARTVARS_TOKEN_OUTPUT_PTR               ;389C add 1 to CARTVARS_TOKEN_OUTPUT_PTR
+       B    *R11                                     ;38A0 return to the caller
+*
+* --- TOKENIZE_STORE_TOKEN_LENGTH
+* Called from 2 places
+TOKENIZE_STORE_TOKEN_LENGTH
+       MOV  R11,R3                                   ;38A2 copy R11 to R3
+       MOV  @CARTVARS_TOKEN_OUTPUT_PTR,R0            ;38A4 copy CARTVARS_TOKEN_OUTPUT_PTR to R0
+       MOV  R0,R8                                    ;38A8 copy R0 to R8
+       S    R5,R8                                    ;38AA subtract R5 from R8
+       DEC  R8                                       ;38AC subtract 1 from R8
+       MOV  R5,@CARTVARS_TOKEN_OUTPUT_PTR            ;38AE copy R5 to CARTVARS_TOKEN_OUTPUT_PTR
+       BL   @TOKENIZE_STORE_BYTE                     ;38B2 call TOKENIZE_STORE_BYTE
+       MOV  R0,@CARTVARS_TOKEN_OUTPUT_PTR            ;38B6 copy R0 to CARTVARS_TOKEN_OUTPUT_PTR
+       B    *R3                                      ;38BA go to the address in R3
+*
+* --- TOKENIZE_READ_WHOLE_NUMBER
+* Called from 2 places
+TOKENIZE_READ_WHOLE_NUMBER
+       MOV  R11,R3                                   ;38BC copy R11 to R3
+       MOV  R8,R0                                    ;38BE copy R8 to R0
+       LI   R2,>000A                                 ;38C0 R2 = >000A (10)
+       AI   R0,>FFD0                                 ;38C4 add >FFD0 (-48) to R0
+       C    R0,R2                                    ;38C8 compare R0 with R2
+       JL   TOKENIZE_READ_WHOLE_NUMBER_CALL_READ_NEXT_CHAR ;38CA if lower, unsigned, go to TOKENIZE_READ_WHOLE_NUMBER_CALL_READ_NEXT_CHAR
+       CLR  R0                                       ;38CC R0 = 0
+       B    *R3                                      ;38CE go to the address in R3
+TOKENIZE_READ_WHOLE_NUMBER_LOOP
+       MPY  R2,R0                                    ;38D0 multiply R2 by R0
+       MOV  R0,R0                                    ;38D2 test R0 against zero
+       JNE  TOKENIZE_LINE_LOOP19                     ;38D4 if not equal (or not zero), go to TOKENIZE_LINE_LOOP19
+       MOV  R1,R0                                    ;38D6 copy R1 to R0
+       A    R8,R0                                    ;38D8 add R8 to R0
+       JLT  TOKENIZE_LINE_LOOP19                     ;38DA if less, signed, go to TOKENIZE_LINE_LOOP19
+TOKENIZE_READ_WHOLE_NUMBER_CALL_READ_NEXT_CHAR
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;38DC call TOKENIZE_READ_NEXT_CHAR
+       MOVB R1,*R4                                   ;38E0 copy byte R1 to the value at R4
+       JEQ  TOKENIZE_READ_WHOLE_NUMBER_38F0          ;38E2 if equal (or zero), go to TOKENIZE_READ_WHOLE_NUMBER_38F0
+       AI   R8,>FFD0                                 ;38E4 add >FFD0 (-48) to R8
+       C    R8,R2                                    ;38E8 compare R8 with R2
+       JL   TOKENIZE_READ_WHOLE_NUMBER_LOOP          ;38EA if lower, unsigned, go to TOKENIZE_READ_WHOLE_NUMBER_LOOP
+       DEC  @CARTVARS_INPUT_INDEX                    ;38EC subtract 1 from CARTVARS_INPUT_INDEX
+TOKENIZE_READ_WHOLE_NUMBER_38F0
+       CLR  R8                                       ;38F0 R8 = 0
+       MOV  R0,R0                                    ;38F2 test R0 against zero
+       JEQ  TOKENIZE_LINE_LOOP19                     ;38F4 if equal (or zero), go to TOKENIZE_LINE_LOOP19
+       B    *R3                                      ;38F6 go to the address in R3
+TOKENIZE_DATA_38F8
+       DATA >8185                                    ;38F8 constant, bytes 129 and 133
+       DATA >8687                                    ;38FA constant, bytes 134 and 135
+       DATA >888E                                    ;38FC constant, bytes 136 and 142
+       DATA >8F94                                    ;38FE constant, bytes 143 and 148
+       DATA >A5A9                                    ;3900 constant, bytes 165 and 169
+TOKENIZE_DATA_3902
+       DATA >B0ED                                    ;3902 constant, bytes 176 and 237
+       DATA >FF00                                    ;3904 constant, bytes 255 and 0
+       DATA >0200                                    ;3906 constant 512
+       DATA TOKENIZE_LINE_CALL_STORE_BYTE5           ;3908 address of TOKENIZE_LINE_CALL_STORE_BYTE5
+       DATA >0500                                    ;390A constant, bytes 5 and 0
+       DATA TOKENIZE_LINE_36B6                       ;390C address of TOKENIZE_LINE_36B6
+       DATA >0700                                    ;390E constant, bytes 7 and 0
+       DATA TOKENIZE_LINE_36B6                       ;3910 address of TOKENIZE_LINE_36B6
+       DATA >0800                                    ;3912 constant, bytes 8 and 0
+       DATA TOKENIZE_LINE_36B6                       ;3914 address of TOKENIZE_LINE_36B6
+       DATA >8200                                    ;3916 constant, bytes 130 and 0
+       DATA TOKENIZE_LINE_3688                       ;3918 address of TOKENIZE_LINE_3688
+       DATA >8300                                    ;391A constant, bytes 131 and 0
+       DATA TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;391C address of TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       DATA >9300                                    ;391E constant, bytes 147 and 0
+       DATA TOKENIZE_LINE_36B6                       ;3920 address of TOKENIZE_LINE_36B6
+       DATA >9A00                                    ;3922 constant, bytes 154 and 0
+       DATA TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE ;3924 address of TOKENIZE_LINE_GO_TO_LINE_CALL_STORE_BYTE
+       DATA >9D00                                    ;3926 constant, bytes 157 and 0
+       DATA TOKENIZE_LINE_36F6                       ;3928 address of TOKENIZE_LINE_36F6
+       DATA >A100                                    ;392A constant, bytes 161 and 0
+       DATA TOKENIZE_LINE_36EA                       ;392C address of TOKENIZE_LINE_36EA
+       DATA >A300                                    ;392E constant, bytes 163 and 0
+       DATA TOKENIZE_LINE_36B0                       ;3930 address of TOKENIZE_LINE_36B0
+       DATA >FF00                                    ;3932 constant, bytes 255 and 0
+       DATA >0000                                    ;3934 constant 0
+*
+* --- TOKENIZE_SKIP_SPACES
+* Called from 4 places
+TOKENIZE_SKIP_SPACES
+       MOV  R11,R14                                  ;3936 copy R11 to R14
+TOKENIZE_SKIP_SPACES_LOOP
+       BL   @TOKENIZE_READ_NEXT_CHAR                 ;3938 call TOKENIZE_READ_NEXT_CHAR
+       CI   R1,>2000                                 ;393C compare R1 with >2000
+       JEQ  TOKENIZE_SKIP_SPACES_LOOP                ;3940 if equal (or zero), go to TOKENIZE_SKIP_SPACES_LOOP
+       B    *R14                                     ;3942 go to the address in R14
+*
+* --- TOKENIZE_READ_NEXT_CHAR
+* Called from 6 places
+TOKENIZE_READ_NEXT_CHAR
+       C    @CARTVARS_INPUT_INDEX,@CARTVARS_INPUT_LENGTH ;3944 compare CARTVARS_INPUT_INDEX with CARTVARS_INPUT_LENGTH
+       JH   TOKENIZE_READ_NEXT_CHAR_395E             ;394A if higher, unsigned, go to TOKENIZE_READ_NEXT_CHAR_395E
+       MOV  @CARTVARS_INPUT_INDEX,R1                 ;394C copy CARTVARS_INPUT_INDEX to R1
+       MOVB @CARTVARS_INPUT_BUFFER(R1),R1            ;3950 copy byte entry R1 of CARTVARS_INPUT_BUFFER to R1
+       INC  @CARTVARS_INPUT_INDEX                    ;3954 add 1 to CARTVARS_INPUT_INDEX
+       SWPB R1                                       ;3958 swap the two bytes of R1
+       SLA  R1,8                                     ;395A shift R1 left by 8 bits
+       B    *R11                                     ;395C return to the caller
+TOKENIZE_READ_NEXT_CHAR_395E
+       CLR  R1                                       ;395E R1 = 0
+       B    *R11                                     ;3960 return to the caller
+TOKENIZE_DATA_3962
+       DATA >2200                                    ;3962 constant, bytes 34 and 0
+TOKENIZE_DATA_3964
+       DATA >C5B5                                    ;3964 constant, bytes 197 and 181
+TOKENIZE_DATA_3966
+       DATA >BABD                                    ;3966 constant, bytes 186 and 189
+TOKENIZE_DATA_3968
+       DATA >BEED                                    ;3968 constant, bytes 190 and 237
+TOKENIZE_DATA_396A
+       DATA >FDF0                                    ;396A constant, bytes 253 and 240
+TOKENIZE_DATA_396C
+       DATA >DE00                                    ;396C constant, bytes 222 and 0

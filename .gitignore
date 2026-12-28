@@ -1,0 +1,8 @@
+build/
+xdt99/
+__pycache__/
+mame/run/
+mame/roms/
+mame/supersp2myxbii.rpk
+bench/run/
+bench/kroaktime.bin

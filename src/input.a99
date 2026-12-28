@@ -1,0 +1,262 @@
+* ======================================================================
+* Module INPUT - INPUT statement
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >32EE
+*
+* Reads values from the keyboard or a file, item by item.
+*
+* Routines:
+*   INPUT_INPUT_STATEMENT
+*   INPUT_GET_RECORD_ADDRESS
+*   INPUT_READ_DISPLAY_RECORD
+*   INPUT_READ_NEXT_ITEM
+*   INPUT_CLEAR_FIELD
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- INPUT_INPUT_STATEMENT
+* Used for: statement INPUT
+INPUT_INPUT_STATEMENT
+       MOV  @PAD_VALUE_STACK,@SYSDATA_VAR_608E       ;32EE copy PAD_VALUE_STACK to SYSDATA_VAR_608E
+       BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;32F4 call DISPLAYOPT_SET_SCREEN_OUTPUT
+       MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_6086       ;32F8 copy PAD_PROGRAM_PTR to SYSDATA_VAR_6086
+       DEC  @SYSDATA_VAR_6086                        ;32FE subtract 1 from SYSDATA_VAR_6086
+       MOV  @PAD_VALUE_STACK,@FILEIO_DATA_200C       ;3302 copy PAD_VALUE_STACK to FILEIO_DATA_200C
+INPUT_INPUT_STATEMENT_LOOP
+       CB   R8,@FILEIO_DATA_2164                     ;3308 compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       JNE  INPUT_INPUT_STATEMENT_CALL_PRINT_PROMPT  ;330C if not equal (or not zero), go to INPUT_INPUT_STATEMENT_CALL_PRINT_PROMPT
+       BL   @FILEIO_READ_FILE_NUMBER                 ;330E call FILEIO_READ_FILE_NUMBER
+       ABS  @PAD_FAC                                 ;3312 make PAD_FAC positive
+       JNE  INPUT_INPUT_STATEMENT_338A               ;3316 if not equal (or not zero), go to INPUT_INPUT_STATEMENT_338A
+       BL   @LINPUT_PRINT_QUESTION_MARK              ;3318 call LINPUT_PRINT_QUESTION_MARK
+       JMP  INPUT_INPUT_STATEMENT_3322               ;331C go to INPUT_INPUT_STATEMENT_3322
+INPUT_INPUT_STATEMENT_CALL_PRINT_PROMPT
+       BL   @LINPUT_PRINT_PROMPT                     ;331E call LINPUT_PRINT_PROMPT
+INPUT_INPUT_STATEMENT_3322
+       BL   @BANKTAIL_COUNT_INPUT_VARIABLES          ;3322 call BANKTAIL_COUNT_INPUT_VARIABLES
+       BL   @LINPUT_READ_KEYBOARD_LINE               ;3326 call LINPUT_READ_KEYBOARD_LINE
+       BL   @SCREENTEXT_READ_WHOLE_LINE              ;332A call SCREENTEXT_READ_WHOLE_LINE
+       BL   @BANKCALL_INDEXED                        ;332E call BANKCALL_INDEXED
+       DATA >1611                                    ;3332 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @INPUTITEM_COUNT_ITEMS                   ;3334 call INPUTITEM_COUNT_ITEMS
+       INC  R2                                       ;3338 add 1 to R2
+       C    R2,@PAD_ITEM_COUNT                       ;333A compare R2 with PAD_ITEM_COUNT
+       JNE  INPUT_INPUT_STATEMENT_CALL_WARNING       ;333E if not equal (or not zero), go to INPUT_INPUT_STATEMENT_CALL_WARNING
+       CLR  @CARTVARS_INPUT_INDEX                    ;3340 CARTVARS_INPUT_INDEX = 0
+       MOV  @SYSDATA_VAR_608A,@PAD_PROGRAM_PTR       ;3344 copy SYSDATA_VAR_608A to PAD_PROGRAM_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;334A call TOKEN_FETCH_NEXT
+INPUT_INPUT_STATEMENT_LOOP2
+       BL   @INPUT_READ_NEXT_ITEM                    ;334E call INPUT_READ_NEXT_ITEM
+       MOV  R0,R0                                    ;3352 test R0 against zero
+       JNE  INPUT_INPUT_STATEMENT_CALL_WARNING       ;3354 if not equal (or not zero), go to INPUT_INPUT_STATEMENT_CALL_WARNING
+       BL   @VARIABLE_ASSIGN                         ;3356 call VARIABLE_ASSIGN
+       DEC  @PAD_ITEM_COUNT                          ;335A subtract 1 from PAD_ITEM_COUNT
+       JEQ  INPUT_INPUT_STATEMENT_3368               ;335E if equal (or zero), go to INPUT_INPUT_STATEMENT_3368
+       BL   @VALUE_EXPECT_TOKEN                      ;3360 call VALUE_EXPECT_TOKEN
+INPUT_DATA_3364
+       DATA >B3C9                                    ;3364 inline: require token >B3 (,)
+       JMP  INPUT_INPUT_STATEMENT_LOOP2              ;3366 go to INPUT_INPUT_STATEMENT_LOOP2
+INPUT_INPUT_STATEMENT_3368
+       B    @PARSE_EXPRESSION_GET_CHAT               ;3368 go to PARSE_EXPRESSION_GET_CHAT
+INPUT_INPUT_STATEMENT_CALL_WARNING
+       BL   @ERROR_WARNING                           ;336C call ERROR_WARNING
+       DATA >2C00                                    ;3370 inline: argument for the call above
+       BL   @BANKCALL_INDEXED                        ;3372 call BANKCALL_INDEXED
+       DATA >1611                                    ;3376 inline: call VDP_SCROLL_SCREEN (no bank change)
+       MOV  @SYSDATA_VAR_6086,@PAD_PROGRAM_PTR       ;3378 copy SYSDATA_VAR_6086 to PAD_PROGRAM_PTR
+       MOV  @FILEIO_DATA_200C,@PAD_VALUE_STACK       ;337E copy FILEIO_DATA_200C to PAD_VALUE_STACK
+       BL   @TOKEN_FETCH_NEXT                        ;3384 call TOKEN_FETCH_NEXT
+       JMP  INPUT_INPUT_STATEMENT_LOOP               ;3388 go to INPUT_INPUT_STATEMENT_LOOP
+INPUT_INPUT_STATEMENT_338A
+       BL   @LINPUT_READ_FILE_NUMBER                 ;338A call LINPUT_READ_FILE_NUMBER
+       BL   @PRINT_TEST_INTERNAL_FILE                ;338E call PRINT_TEST_INTERNAL_FILE
+       JEQ  INPUT_INPUT_STATEMENT_GET_FILE_NUMBER    ;3392 if equal (or zero), go to INPUT_INPUT_STATEMENT_GET_FILE_NUMBER
+       BL   @BANKTAIL_COUNT_INPUT_VARIABLES          ;3394 call BANKTAIL_COUNT_INPUT_VARIABLES
+       MOV  @SYSDATA_VAR_608A,@PAD_PROGRAM_PTR       ;3398 copy SYSDATA_VAR_608A to PAD_PROGRAM_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;339E call TOKEN_FETCH_NEXT
+INPUT_INPUT_STATEMENT_GET_FILE_NUMBER
+       MOVB @SYSDATA_FILE_NUMBER+1,R2                ;33A2 copy byte SYSDATA_FILE_NUMBER+1 to R2
+       JNE  INPUT_INPUT_STATEMENT_GET_FILE_NUMBER2   ;33A6 if not equal (or not zero), go to INPUT_INPUT_STATEMENT_GET_FILE_NUMBER2
+INPUT_INPUT_STATEMENT_33A8
+       LI   R0,>0005                                 ;33A8 R0 = >0005 (5)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;33AC call LINPUT_CALL_FILE_ROUTINE
+INPUT_INPUT_STATEMENT_GET_FILE_NUMBER2
+       MOVB @SYSDATA_FILE_NUMBER+1,R4                ;33B0 copy byte SYSDATA_FILE_NUMBER+1 to R4
+       SRL  R4,8                                     ;33B4 shift R4 right by 8 bits
+       MOV  R4,@PAD_RECORD_POSITION                  ;33B6 copy R4 to PAD_RECORD_POSITION
+       BL   @PRINT_TEST_INTERNAL_FILE                ;33BA call PRINT_TEST_INTERNAL_FILE
+       JNE  INPUT_READ_DISPLAY_RECORD                ;33BE if not equal (or not zero), go to INPUT_READ_DISPLAY_RECORD
+INPUT_INPUT_STATEMENT_LOOP3
+       BL   @VARIABLE_FIND                           ;33C0 call VARIABLE_FIND
+       BL   @VALUE_PUSH_FAC                          ;33C4 call VALUE_PUSH_FAC
+       CLR  @PAD_LENGTH                              ;33C8 PAD_LENGTH = 0
+       CB   @PAD_RECORD_POSITION+1,@SYSDATA_PAB_RECORD_LENGTH+1 ;33CC compare byte PAD_RECORD_POSITION+1 with SYSDATA_PAB_RECORD_LENGTH+1
+       JHE  INPUT_INPUT_STATEMENT_33A8               ;33D2 if higher or same, unsigned, go to INPUT_INPUT_STATEMENT_33A8
+       BL   @INPUT_GET_RECORD_ADDRESS                ;33D4 call INPUT_GET_RECORD_ADDRESS
+       LI   R1,PAD_LENGTH+1                          ;33D8 R1 = address of PAD_LENGTH+1
+       LI   R2,>0001                                 ;33DC R2 = >0001 (1)
+       BL   @BANKCALL_INDEXED                        ;33E0 call BANKCALL_INDEXED
+       DATA >1223                                    ;33E4 inline: call BANKCOPY_COPY_BYTES in bank 2
+       INC  @PAD_RECORD_POSITION                     ;33E6 add 1 to PAD_RECORD_POSITION
+       BL   @INPUT_GET_RECORD_ADDRESS                ;33EA call INPUT_GET_RECORD_ADDRESS
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;33EE compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  INPUT_INPUT_STATEMENT_GET_LENGTH         ;33F4 if not equal (or not zero), go to INPUT_INPUT_STATEMENT_GET_LENGTH
+       MOV  @PAD_LENGTH,@PAD_FAC+6                   ;33F6 copy PAD_LENGTH to PAD_FAC+6
+       BL   @LINPUT_MAKE_STRING_VALUE                ;33FC call LINPUT_MAKE_STRING_VALUE
+       JMP  INPUT_GET_RECORD_ADDRESS_SET_FILE_NUMBER ;3400 go to INPUT_GET_RECORD_ADDRESS_SET_FILE_NUMBER
+INPUT_INPUT_STATEMENT_GET_LENGTH
+       LI   R1,PAD_FAC                               ;3402 R1 = address of PAD_FAC
+       MOV  @PAD_LENGTH,R2                           ;3406 copy PAD_LENGTH to R2
+       C    R2,@SYSDATA_CONST_0002                   ;340A compare R2 with SYSDATA_CONST_0002 [>0002]
+       JNE  INPUT_INPUT_STATEMENT_341E               ;340E if not equal (or not zero), go to INPUT_INPUT_STATEMENT_341E
+       BL   @BANKCALL_INDEXED                        ;3410 call BANKCALL_INDEXED
+       DATA >1223                                    ;3414 inline: call BANKCOPY_COPY_BYTES in bank 2
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;3416 copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+       JMP  INPUT_GET_RECORD_ADDRESS_CALL_ASSIGN     ;341C go to INPUT_GET_RECORD_ADDRESS_CALL_ASSIGN
+INPUT_INPUT_STATEMENT_341E
+       C    R2,@SYSDATA_CONST_0008                   ;341E compare R2 with SYSDATA_CONST_0008 [>0008]
+       JNE  INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT ;3422 if not equal (or not zero), go to INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT
+       BL   @BANKCALL_INDEXED                        ;3424 call BANKCALL_INDEXED
+       DATA >1223                                    ;3428 inline: call BANKCOPY_COPY_BYTES in bank 2
+       MOV  @PAD_FAC,R0                              ;342A copy PAD_FAC to R0
+       JEQ  INPUT_GET_RECORD_ADDRESS_SET_FAC_TYPE    ;342E if equal (or zero), go to INPUT_GET_RECORD_ADDRESS_SET_FAC_TYPE
+       LI   R7,PAD_FAC+2                             ;3430 R7 = address of PAD_FAC+2
+INPUT_INPUT_STATEMENT_LOOP4
+       CB   *R7+,@FILEIO_DATA_2054+1                 ;3434 compare the byte at R7 (then step R7) with FILEIO_DATA_2054+1 [>63 'c']
+       JH   INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT ;3438 if higher, unsigned, go to INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT
+       CI   R7,>8352                                 ;343A compare R7 with >8352
+       JNE  INPUT_INPUT_STATEMENT_LOOP4              ;343E if not equal (or not zero), go to INPUT_INPUT_STATEMENT_LOOP4
+       MOV  @PAD_FAC,R0                              ;3440 copy PAD_FAC to R0
+       ABS  R0                                       ;3444 make R0 positive
+       SWPB R0                                       ;3446 swap the two bytes of R0
+       CB   R0,@FILEIO_DATA_2054+1                   ;3448 compare byte R0 with FILEIO_DATA_2054+1 [>63 'c']
+       JH   INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT ;344C if higher, unsigned, go to INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT
+       MOVB R0,R0                                    ;344E test byte R0 against zero
+       JNE  INPUT_GET_RECORD_ADDRESS_CALL_ASSIGN     ;3450 if not equal (or not zero), go to INPUT_GET_RECORD_ADDRESS_CALL_ASSIGN
+INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT
+       BL   @FILEIO_ERR_BAD_ARGUMENT_EXIT            ;3452 call FILEIO_ERR_BAD_ARGUMENT_EXIT
+*
+* --- INPUT_GET_RECORD_ADDRESS
+* R0 = place of the next item in the record
+* Called from 3 places
+INPUT_GET_RECORD_ADDRESS
+       MOV  @SYSDATA_FILE_BUFFER,R0                  ;3456 copy SYSDATA_FILE_BUFFER to R0
+       INC  R0                                       ;345A add 1 to R0
+       A    @PAD_RECORD_POSITION,R0                  ;345C add PAD_RECORD_POSITION to R0
+       B    *R11                                     ;3460 return to the caller
+INPUT_GET_RECORD_ADDRESS_SET_FAC_TYPE
+       MOVB @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;3462 copy byte SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>64]
+INPUT_GET_RECORD_ADDRESS_CALL_ASSIGN
+       BL   @VARIABLE_ASSIGN                         ;3468 call VARIABLE_ASSIGN
+INPUT_GET_RECORD_ADDRESS_SET_FILE_NUMBER
+       A    @PAD_LENGTH,@PAD_RECORD_POSITION         ;346C add PAD_LENGTH to PAD_RECORD_POSITION
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_FILE_NUMBER+1 ;3472 copy byte SYSDATA_CONST_0001 to SYSDATA_FILE_NUMBER+1 [>00]
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;3478 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JNE  INPUT_GET_RECORD_ADDRESS_34A0            ;347C if not equal (or not zero), go to INPUT_GET_RECORD_ADDRESS_34A0
+       BL   @TOKEN_FETCH_NEXT                        ;347E call TOKEN_FETCH_NEXT
+       BL   @VALUE_TEST_STATEMENT_END                ;3482 call VALUE_TEST_STATEMENT_END
+       JEQ  INPUT_GET_RECORD_ADDRESS_CHECK_PAB_RECORD_LENGTH ;3486 if equal (or zero), go to INPUT_GET_RECORD_ADDRESS_CHECK_PAB_RECORD_LENGTH
+       CB   @PAD_RECORD_POSITION+1,@SYSDATA_PAB_RECORD_LENGTH+1 ;3488 compare byte PAD_RECORD_POSITION+1 with SYSDATA_PAB_RECORD_LENGTH+1
+       JHE  INPUT_INPUT_STATEMENT_33A8               ;348E if higher or same, unsigned, go to INPUT_INPUT_STATEMENT_33A8
+       JMP  INPUT_INPUT_STATEMENT_LOOP3              ;3490 go to INPUT_INPUT_STATEMENT_LOOP3
+INPUT_GET_RECORD_ADDRESS_CHECK_PAB_RECORD_LENGTH
+       CB   @PAD_RECORD_POSITION+1,@SYSDATA_PAB_RECORD_LENGTH+1 ;3492 compare byte PAD_RECORD_POSITION+1 with SYSDATA_PAB_RECORD_LENGTH+1
+       JHE  INPUT_GET_RECORD_ADDRESS_34A0            ;3498 if higher or same, unsigned, go to INPUT_GET_RECORD_ADDRESS_34A0
+       MOVB @PAD_RECORD_POSITION+1,@SYSDATA_FILE_NUMBER+1 ;349A copy byte PAD_RECORD_POSITION+1 to SYSDATA_FILE_NUMBER+1
+INPUT_GET_RECORD_ADDRESS_34A0
+       LI   R0,>000B                                 ;34A0 R0 = >000B (11)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;34A4 call LINPUT_CALL_FILE_ROUTINE
+INPUT_GET_RECORD_ADDRESS_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;34A8 go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- INPUT_READ_DISPLAY_RECORD
+* INPUT from a file of type DISPLAY
+INPUT_READ_DISPLAY_RECORD
+       BL   @INPUT_GET_RECORD_ADDRESS                ;34AC call INPUT_GET_RECORD_ADDRESS
+       LI   R1,>7DFA                                 ;34B0 R1 = address of the text buffer
+       MOVB @SYSDATA_PAB_RECORD_LENGTH+1,R2          ;34B4 copy byte SYSDATA_PAB_RECORD_LENGTH+1 to R2
+       SB   @SYSDATA_FILE_NUMBER+1,R2                ;34B8 subtract byte SYSDATA_FILE_NUMBER+1 from R2
+       SRL  R2,8                                     ;34BC shift R2 right by 8 bits
+       MOV  R2,@SCREENTEXT_DATA_C280                 ;34BE copy R2 to SCREENTEXT_DATA_C280
+       JEQ  INPUT_READ_DISPLAY_RECORD_GET_SCREEN_BLANK ;34C2 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_GET_SCREEN_BLANK
+       BL   @BANKCALL_INDEXED                        ;34C4 call BANKCALL_INDEXED
+       DATA >1223                                    ;34C8 inline: call BANKCOPY_COPY_BYTES in bank 2
+INPUT_READ_DISPLAY_RECORD_GET_SCREEN_BLANK
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R1              ;34CA copy byte SYSDATA_SCREEN_BLANK+1 to the value at R1
+       BL   @INPUTITEM_COUNT_ITEMS                   ;34CE call INPUTITEM_COUNT_ITEMS
+       INC  R2                                       ;34D2 add 1 to R2
+       MOV  R2,@PAD_VAR_8300                         ;34D4 copy R2 to PAD_VAR_8300
+       CLR  @CARTVARS_INPUT_INDEX                    ;34D8 CARTVARS_INPUT_INDEX = 0
+INPUT_READ_DISPLAY_RECORD_LOOP2
+       BL   @INPUT_READ_NEXT_ITEM                    ;34DC call INPUT_READ_NEXT_ITEM
+       MOV  R0,R0                                    ;34E0 test R0 against zero
+       JEQ  INPUT_READ_DISPLAY_RECORD_CALL_ASSIGN2   ;34E2 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_CALL_ASSIGN2
+       JMP  INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT ;34E4 go to INPUT_INPUT_STATEMENT_CALL_ERR_BAD_ARGUMENT_EXIT
+INPUT_READ_DISPLAY_RECORD_LOOP3
+       INCT R10                                      ;34E6 add 2 to R10
+       JMP  INPUT_GET_RECORD_ADDRESS_LOOP            ;34E8 go to INPUT_GET_RECORD_ADDRESS_LOOP
+INPUT_READ_DISPLAY_RECORD_CALL_ASSIGN2
+       BL   @VARIABLE_ASSIGN                         ;34EA call VARIABLE_ASSIGN
+       INC  @CARTVARS_INPUT_INDEX                    ;34EE add 1 to CARTVARS_INPUT_INDEX
+       DEC  @PAD_ITEM_COUNT                          ;34F2 subtract 1 from PAD_ITEM_COUNT
+       JEQ  INPUT_READ_DISPLAY_RECORD_3508           ;34F6 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_3508
+       BL   @VALUE_EXPECT_TOKEN                      ;34F8 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;34FC inline: require token >B3 (,)
+       DEC  @PAD_VAR_8300                            ;34FE subtract 1 from PAD_VAR_8300
+       JNE  INPUT_READ_DISPLAY_RECORD_LOOP2          ;3502 if not equal (or not zero), go to INPUT_READ_DISPLAY_RECORD_LOOP2
+       B    @INPUT_INPUT_STATEMENT_33A8              ;3504 go to INPUT_INPUT_STATEMENT_33A8
+INPUT_READ_DISPLAY_RECORD_3508
+       DEC  @PAD_VAR_8300                            ;3508 subtract 1 from PAD_VAR_8300
+       JNE  INPUT_READ_DISPLAY_RECORD_GET_FILE_NUMBER ;350C if not equal (or not zero), go to INPUT_READ_DISPLAY_RECORD_GET_FILE_NUMBER
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_FILE_NUMBER+1 ;350E copy byte SYSDATA_CONST_0001 to SYSDATA_FILE_NUMBER+1 [>00]
+       JMP  INPUT_READ_DISPLAY_RECORD_3534           ;3514 go to INPUT_READ_DISPLAY_RECORD_3534
+INPUT_READ_DISPLAY_RECORD_GET_FILE_NUMBER
+       MOVB @SYSDATA_FILE_NUMBER+1,R2                ;3516 copy byte SYSDATA_FILE_NUMBER+1 to R2
+       SRL  R2,8                                     ;351A shift R2 right by 8 bits
+       A    @CARTVARS_INPUT_INDEX,R2                 ;351C add CARTVARS_INPUT_INDEX to R2
+       MOVB @SYSDATA_PAB_RECORD_LENGTH+1,R3          ;3520 copy byte SYSDATA_PAB_RECORD_LENGTH+1 to R3
+       MOVB R3,@SYSDATA_FILE_NUMBER+1                ;3524 copy byte R3 to SYSDATA_FILE_NUMBER+1
+       SRL  R3,8                                     ;3528 shift R3 right by 8 bits
+       C    R2,R3                                    ;352A compare R2 with R3
+       JHE  INPUT_READ_DISPLAY_RECORD_3534           ;352C if higher or same, unsigned, go to INPUT_READ_DISPLAY_RECORD_3534
+       SLA  R2,8                                     ;352E shift R2 left by 8 bits
+       MOVB R2,@SYSDATA_FILE_NUMBER+1                ;3530 copy byte R2 to SYSDATA_FILE_NUMBER+1
+INPUT_READ_DISPLAY_RECORD_3534
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;3534 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JEQ  INPUT_READ_DISPLAY_RECORD_CALL_FETCH_NEXT ;3538 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_CALL_FETCH_NEXT
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_FILE_NUMBER+1 ;353A copy byte SYSDATA_CONST_0001 to SYSDATA_FILE_NUMBER+1 [>00]
+       JMP  INPUT_GET_RECORD_ADDRESS_34A0            ;3540 go to INPUT_GET_RECORD_ADDRESS_34A0
+INPUT_READ_DISPLAY_RECORD_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;3542 call TOKEN_FETCH_NEXT
+       JMP  INPUT_GET_RECORD_ADDRESS_34A0            ;3546 go to INPUT_GET_RECORD_ADDRESS_34A0
+*
+* --- INPUT_READ_NEXT_ITEM
+* Find the next variable and read a value for it
+* Called from 2 places
+INPUT_READ_NEXT_ITEM
+       DECT R10                                      ;3548 make room on the return stack
+       MOV  R11,*R10                                 ;354A save the return address
+       BL   @VARIABLE_FIND                           ;354C call VARIABLE_FIND
+       BL   @VALUE_PUSH_FAC                          ;3550 call VALUE_PUSH_FAC
+       LI   R1,CARTVARS_ARGUMENTS                    ;3554 R1 = address of CARTVARS_ARGUMENTS
+       CLR  R2                                       ;3558 R2 = 0
+       BL   @INPUTITEM_READ_ITEM                     ;355A call INPUTITEM_READ_ITEM
+INPUT_READ_NEXT_ITEM_RETURN
+       MOV  *R10+,R11                                ;355E restore the return address
+       B    *R11                                     ;3560 return to the caller
+*
+* --- INPUT_CLEAR_FIELD
+* Blank the rest of the input field and go back to its start
+* Called from 2 places
+INPUT_CLEAR_FIELD
+       DECT R10                                      ;3562 make room on the return stack
+       MOV  R11,*R10                                 ;3564 save the return address
+       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ;3566 copy SYSDATA_CONST_0001 to PAD_LINE_ROOM [>0001]
+       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ;356C add byte SYSDATA_PAB_RECORD_LENGTH to PAD_LINE_ROOM+1
+       MOV  @PAD_COLUMN,@PAD_LENGTH                  ;3572 copy PAD_COLUMN to PAD_LENGTH
+       BL   @OUTPUT_BLANKS                           ;3578 call OUTPUT_BLANKS
+       MOV  @PAD_LENGTH,@PAD_COLUMN                  ;357C copy PAD_LENGTH to PAD_COLUMN
+       MOV  @CARTVARS_INPUT_START,@PAD_PRINT_POS     ;3582 copy CARTVARS_INPUT_START to PAD_PRINT_POS
+       MOVB @CARTVARS_ACCEPT_POSITION,@PAD_DISPLAY_POSITION ;3588 copy byte CARTVARS_ACCEPT_POSITION to PAD_DISPLAY_POSITION
+       MOV  @PAD_PRINT_POS,@PAD_CURSOR               ;358E copy PAD_PRINT_POS to PAD_CURSOR
+       JMP  INPUT_READ_NEXT_ITEM_RETURN              ;3594 go to INPUT_READ_NEXT_ITEM_RETURN

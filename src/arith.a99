@@ -1,0 +1,158 @@
+* ======================================================================
+* Module ARITH - Arithmetic dispatcher and integer arithmetic
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6360
+*
+* ARITH_CALL reads the word after the call to choose the operation. Real
+* numbers go to the console ROM; two integers use the routines here.
+*
+* Routines:
+*   ARITH_CALL_R1
+*   ARITH_CALL
+*   ARITH_INTEGER_ADD
+*   ARITH_INTEGER_SUBTRACT
+*   ARITH_INTEGER_COMPARE
+*   ARITH_MAKE_BOTH_POSITIVE
+*   ARITH_INTEGER_MULTIPLY
+*   ARITH_INTEGER_DIVIDE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- ARITH_CALL_R1
+* Called from 1 place
+ARITH_CALL_R1
+       MOV  R1,@CARTVARS_SAVED_R1                    ;6360 copy R1 to CARTVARS_SAVED_R1
+       MOV  R2,R1                                    ;6364 copy R2 to R1
+       JMP  ARITH_CALL_636E                          ;6366 go to ARITH_CALL_636E
+*
+* --- ARITH_CALL
+* Called from 69 places
+ARITH_CALL
+       MOV  R1,@CARTVARS_SAVED_R1                    ;6368 copy R1 to CARTVARS_SAVED_R1
+       MOV  *R11+,R1                                 ;636C copy the value at R11 (then step R11) to R1
+ARITH_CALL_636E
+       DECT R10                                      ;636E make room on the return stack
+       MOV  R11,*R10                                 ;6370 save the return address
+       SWPB R1                                       ;6372 swap the two bytes of R1
+       SLA  R1,1                                     ;6374 shift R1 left by 1 bit
+       CI   R1,>0016                                 ;6376 compare R1 with >0016 (22)
+       JL   ARITH_CALL_CHECK_ARG_TYPE                ;637A if lower, unsigned, go to ARITH_CALL_CHECK_ARG_TYPE
+       AI   R1,>FFEC                                 ;637C add >FFEC (-20) to R1
+       LWPI PAD_GPL_WORKSPACE                        ;6380 use workspace PAD_GPL_WORKSPACE
+       LI   R0,PAD_ARG                               ;6384 R0 = address of PAD_ARG
+       MOV  @PAD_VALUE_STACK,R3                      ;6388 copy PAD_VALUE_STACK to R3
+       MOV  *R3+,*R0+                                ;638C copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;638E copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;6390 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3,*R0                                  ;6392 copy the value at R3 to the value at R0
+       LWPI PAD_XB_WORKSPACE                         ;6394 use workspace PAD_XB_WORKSPACE
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;6398 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       C    @PAD_VALUE_STACK,@PAD_STACK_BASE         ;639E compare PAD_VALUE_STACK with PAD_STACK_BASE
+       JL   ARITH_CALL_ERR_STACK_OVERFLOW            ;63A4 if lower, unsigned, go to ARITH_CALL_ERR_STACK_OVERFLOW
+ARITH_CALL_CHECK_ARG_TYPE
+       CB   @PAD_ARG+2,@SYSDATA_TYPE_INTEGER         ;63A6 compare byte PAD_ARG+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  ARITH_CALL_CHECK_FAC_TYPE                ;63AC if equal (or zero), go to ARITH_CALL_CHECK_FAC_TYPE
+       JH   ARITH_CALL_ERR_STRING_NUMBER_MISMATCH    ;63AE if higher, unsigned, go to ARITH_CALL_ERR_STRING_NUMBER_MISMATCH
+       LI   R11,CONVERT_FAC_TO_REAL                  ;63B0 R11 = address of CONVERT_FAC_TO_REAL
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;63B4 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JL   ARITH_CALL_GET_FLOAT_ROUTINES            ;63BA if lower, unsigned, go to ARITH_CALL_GET_FLOAT_ROUTINES
+       JEQ  ARITH_CALL_63DA                          ;63BC if equal (or zero), go to ARITH_CALL_63DA
+ARITH_CALL_ERR_STRING_NUMBER_MISMATCH
+       LI   R0,>0703                                 ;63BE error number: STRING-NUMBER MISMATCH
+ARITH_CALL_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;63C2 call ERROR_REPORT
+ARITH_CALL_CHECK_FAC_TYPE
+       LI   R11,CONVERT_ARG_TO_REAL                  ;63C6 R11 = address of CONVERT_ARG_TO_REAL
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;63CA compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   ARITH_CALL_ERR_STRING_NUMBER_MISMATCH    ;63D0 if higher, unsigned, go to ARITH_CALL_ERR_STRING_NUMBER_MISMATCH
+       JL   ARITH_CALL_63DA                          ;63D2 if lower, unsigned, go to ARITH_CALL_63DA
+       AI   R1,>000A                                 ;63D4 add >000A (10) to R1
+       JMP  ARITH_CALL_GET_FLOAT_ROUTINES            ;63D8 go to ARITH_CALL_GET_FLOAT_ROUTINES
+ARITH_CALL_63DA
+       BL   *R11                                     ;63DA call the routine at R11
+ARITH_CALL_GET_FLOAT_ROUTINES
+       MOV  @SYSDATA_FLOAT_ROUTINES(R1),@PAD_GPL_WORKSPACE+4 ;63DC copy entry R1 of SYSDATA_FLOAT_ROUTINES to PAD_GPL_WORKSPACE+4
+       MOV  @CARTVARS_SAVED_R1,R1                    ;63E2 copy CARTVARS_SAVED_R1 to R1
+       MOV  *R10+,R11                                ;63E6 restore the return address
+       LWPI PAD_GPL_WORKSPACE                        ;63E8 use workspace PAD_GPL_WORKSPACE
+       LI   R3,ARITH_CALL_63F4                       ;63EC R3 = address of ARITH_CALL_63F4
+       CLR  R8                                       ;63F0 R8 = 0
+       BL   *R2                                      ;63F2 call the routine at R2
+ARITH_CALL_63F4
+       LWPI PAD_XB_WORKSPACE                         ;63F4 use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;63F8 return to the caller
+ARITH_CALL_ERR_STACK_OVERFLOW
+       LI   R0,>0C03                                 ;63FA error number: STACK OVERFLOW
+       JMP  ARITH_CALL_RAISE_ERROR                   ;63FE go to ARITH_CALL_RAISE_ERROR
+*
+* --- ARITH_INTEGER_ADD
+ARITH_INTEGER_ADD
+       A    @PAD_ARG,@PAD_FAC                        ;6400 add PAD_ARG to PAD_FAC
+       JNO  ARITH_CALL_63F4                          ;6406 if no overflow, go to ARITH_CALL_63F4
+       MOV  @PAD_ARG,R0                              ;6408 copy PAD_ARG to R0
+       JLT  ARITH_INTEGER_SUBTRACT_6420              ;640C if less, signed, go to ARITH_INTEGER_SUBTRACT_6420
+       JMP  ARITH_INTEGER_DIVIDE_SET_FAC_ERROR       ;640E go to ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+*
+* --- ARITH_INTEGER_SUBTRACT
+ARITH_INTEGER_SUBTRACT
+       MOV  @PAD_ARG,R0                              ;6410 copy PAD_ARG to R0
+       S    @PAD_FAC,R0                              ;6414 subtract PAD_FAC from R0
+       JNO  ARITH_INTEGER_MULTIPLY_SET_FAC           ;6418 if no overflow, go to ARITH_INTEGER_MULTIPLY_SET_FAC
+       MOV  @PAD_FAC,R0                              ;641A copy PAD_FAC to R0
+       JLT  ARITH_INTEGER_DIVIDE_SET_FAC_ERROR       ;641E if less, signed, go to ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+ARITH_INTEGER_SUBTRACT_6420
+       SETO R8                                       ;6420 R8 = >FFFF (all bits on)
+       JMP  ARITH_INTEGER_DIVIDE_SET_FAC_ERROR       ;6422 go to ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+*
+* --- ARITH_INTEGER_COMPARE
+ARITH_INTEGER_COMPARE
+       C    @PAD_ARG,@PAD_FAC                        ;6424 compare PAD_ARG with PAD_FAC
+       JMP  ARITH_CALL_63F4                          ;642A go to ARITH_CALL_63F4
+*
+* --- ARITH_MAKE_BOTH_POSITIVE
+* Called from 2 places
+ARITH_MAKE_BOTH_POSITIVE
+       MOV  @PAD_FAC,R2                              ;642C copy PAD_FAC to R2
+       JGT  ARITH_MAKE_BOTH_POSITIVE_GET_ARG         ;6430 if greater, signed, go to ARITH_MAKE_BOTH_POSITIVE_GET_ARG
+       JEQ  ARITH_MAKE_BOTH_POSITIVE_GET_ARG         ;6432 if equal (or zero), go to ARITH_MAKE_BOTH_POSITIVE_GET_ARG
+       NEG  R2                                       ;6434 negate R2
+       INV  R8                                       ;6436 invert the bits of R8
+ARITH_MAKE_BOTH_POSITIVE_GET_ARG
+       MOV  @PAD_ARG,R1                              ;6438 copy PAD_ARG to R1
+       JGT  ARITH_MAKE_BOTH_POSITIVE_RETURN          ;643C if greater, signed, go to ARITH_MAKE_BOTH_POSITIVE_RETURN
+       JEQ  ARITH_MAKE_BOTH_POSITIVE_RETURN          ;643E if equal (or zero), go to ARITH_MAKE_BOTH_POSITIVE_RETURN
+       NEG  R1                                       ;6440 negate R1
+       INV  R8                                       ;6442 invert the bits of R8
+ARITH_MAKE_BOTH_POSITIVE_RETURN
+       B    *R11                                     ;6444 return to the caller
+*
+* --- ARITH_INTEGER_MULTIPLY
+ARITH_INTEGER_MULTIPLY
+       BL   @ARITH_MAKE_BOTH_POSITIVE                ;6446 call ARITH_MAKE_BOTH_POSITIVE
+       MPY  R2,R1                                    ;644A multiply R2 by R1
+       MOV  R1,R1                                    ;644C test R1 against zero
+       JNE  ARITH_INTEGER_DIVIDE_SET_FAC_ERROR       ;644E if not equal (or not zero), go to ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+       MOV  R2,R0                                    ;6450 copy R2 to R0
+       JLT  ARITH_INTEGER_DIVIDE_SET_FAC_ERROR       ;6452 if less, signed, go to ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+ARITH_INTEGER_MULTIPLY_LOOP
+       MOV  R8,R8                                    ;6454 test R8 against zero
+       JEQ  ARITH_INTEGER_MULTIPLY_SET_FAC           ;6456 if equal (or zero), go to ARITH_INTEGER_MULTIPLY_SET_FAC
+       NEG  R0                                       ;6458 negate R0
+ARITH_INTEGER_MULTIPLY_SET_FAC
+       MOV  R0,@PAD_FAC                              ;645A copy R0 to PAD_FAC
+       JMP  ARITH_CALL_63F4                          ;645E go to ARITH_CALL_63F4
+*
+* --- ARITH_INTEGER_DIVIDE
+ARITH_INTEGER_DIVIDE
+       BL   @ARITH_MAKE_BOTH_POSITIVE                ;6460 call ARITH_MAKE_BOTH_POSITIVE
+       CLR  R0                                       ;6464 R0 = 0
+       DIV  R2,R0                                    ;6466 divide by R2: value in R0
+       JNO  ARITH_INTEGER_MULTIPLY_LOOP              ;6468 if no overflow, go to ARITH_INTEGER_MULTIPLY_LOOP
+ARITH_INTEGER_DIVIDE_SET_FAC_ERROR
+       SETO @PAD_FAC_ERROR                           ;646A PAD_FAC_ERROR = >FFFF (all bits on)
+       LI   R0,>7FFF                                 ;646E R0 = >7FFF
+       MOV  R8,R8                                    ;6472 test R8 against zero
+       JEQ  ARITH_INTEGER_DIVIDE_6478                ;6474 if equal (or zero), go to ARITH_INTEGER_DIVIDE_6478
+       INC  R0                                       ;6476 add 1 to R0
+ARITH_INTEGER_DIVIDE_6478
+       JMP  ARITH_INTEGER_MULTIPLY_SET_FAC           ;6478 go to ARITH_INTEGER_MULTIPLY_SET_FAC

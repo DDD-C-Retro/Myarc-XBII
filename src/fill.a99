@@ -1,0 +1,268 @@
+* ======================================================================
+* Module FILL - CALL FILL
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >2BC0
+*
+* Fills an area of the bitmap screen, with a list of points still to do.
+*
+* Routines:
+*   FILL_CALL_FILL
+*   FILL_PUSH_POINT
+*   FILL_POP_POINT
+*   FILL_TEST_POINT
+*   FILL_FILL_ROW
+*   FILL_LIST_FREE_POINTS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- FILL_CALL_FILL
+* Used for: CALL FILL
+FILL_CALL_FILL
+       INCT R9                                       ;2BC0 add 2 to R9
+       BL   @DRAW_SET_UP_READ_POINT                  ;2BC2 call DRAW_SET_UP_READ_POINT
+       LI   R12,DRAWLINE_SET_POINT                   ;2BC6 R12 = address of DRAWLINE_SET_POINT
+       MOV  @GFXDATA_FILL_LIST_START,R5              ;2BCA copy GFXDATA_FILL_LIST_START to R5
+       BL   @FILL_PUSH_POINT                         ;2BCE call FILL_PUSH_POINT
+FILL_CALL_FILL_LOOP
+       BL   @FILL_POP_POINT                          ;2BD2 call FILL_POP_POINT
+       CLR  @GFXDATA_WORK_AREA+12                    ;2BD6 GFXDATA_WORK_AREA+12 = 0
+       BL   @FILL_FILL_ROW                           ;2BDA call FILL_FILL_ROW
+       MOV  @GFXDATA_WORK_AREA+12,@GFXDATA_WORK_AREA+12 ;2BDE test GFXDATA_WORK_AREA+12 against zero
+       JNE  FILL_CALL_FILL_2C02                      ;2BE4 if not equal (or not zero), go to FILL_CALL_FILL_2C02
+       MOV  @GFXDATA_WORK_AREA+6,R3                  ;2BE6 copy GFXDATA_WORK_AREA+6 to R3
+       MOV  @GFXDATA_WORK_AREA+10,R4                 ;2BEA copy GFXDATA_WORK_AREA+10 to R4
+       DEC  R4                                       ;2BEE subtract 1 from R4
+       BL   @FILL_LIST_FREE_POINTS                   ;2BF0 call FILL_LIST_FREE_POINTS
+       MOV  @GFXDATA_WORK_AREA+6,R3                  ;2BF4 copy GFXDATA_WORK_AREA+6 to R3
+       MOV  @GFXDATA_WORK_AREA+10,R4                 ;2BF8 copy GFXDATA_WORK_AREA+10 to R4
+       INC  R4                                       ;2BFC add 1 to R4
+       BL   @FILL_LIST_FREE_POINTS                   ;2BFE call FILL_LIST_FREE_POINTS
+FILL_CALL_FILL_2C02
+       C    R5,@GFXDATA_FILL_LIST_START              ;2C02 compare R5 with GFXDATA_FILL_LIST_START
+       JNE  FILL_CALL_FILL_LOOP                      ;2C06 if not equal (or not zero), go to FILL_CALL_FILL_LOOP
+       B    @GFXMODE_CALL_MARGINS_2630               ;2C08 go to GFXMODE_CALL_MARGINS_2630
+*
+* --- FILL_PUSH_POINT
+* Add a point to the list of points that are still to be filled
+* Called from 2 places
+FILL_PUSH_POINT
+       C    R5,@GFXDATA_FILL_LIST_END                ;2C0C compare R5 with GFXDATA_FILL_LIST_END
+       JH   FILL_PUSH_POINT_RETURN                   ;2C10 if higher, unsigned, go to FILL_PUSH_POINT_RETURN
+       MOV  R4,R6                                    ;2C12 copy R4 to R6
+       SLA  R3,8                                     ;2C14 shift R3 left by 8 bits
+       MOVB R3,R6                                    ;2C16 copy byte R3 to R6
+       MOV  R6,*R5+                                  ;2C18 copy R6 to the value at R5 (then step R5)
+FILL_PUSH_POINT_RETURN
+       B    *R11                                     ;2C1A return to the caller
+*
+* --- FILL_POP_POINT
+* Take a point from the list
+* Called from 1 place
+FILL_POP_POINT
+       DECT R5                                       ;2C1C subtract 2 from R5
+       MOV  *R5,R6                                   ;2C1E copy the value at R5 to R6
+       MOVB R6,R3                                    ;2C20 copy byte R6 to R3
+       SRL  R3,8                                     ;2C22 shift R3 right by 8 bits
+       MOV  R6,R4                                    ;2C24 copy R6 to R4
+       ANDI R4,>00FF                                 ;2C26 keep only bits >00FF of R4
+       B    *R11                                     ;2C2A return to the caller
+*
+* --- FILL_TEST_POINT
+* Is the point at column R3, row R4 set?
+* Called from 5 places
+FILL_TEST_POINT
+       MOV  R4,R6                                    ;2C2C copy R4 to R6
+       SLA  R6,5                                     ;2C2E shift R6 left by 5 bits
+       SOC  R4,R6                                    ;2C30 turn on bits of R4 in R6
+       ANDI R6,>FF07                                 ;2C32 keep only bits >FF07 of R6
+       MOV  R3,R8                                    ;2C36 copy R3 to R8
+       ANDI R8,>0007                                 ;2C38 keep only bits >0007 of R8
+       A    R3,R6                                    ;2C3C add R3 to R6
+       S    R8,R6                                    ;2C3E subtract R8 from R6
+       MOV  R6,R0                                    ;2C40 copy R6 to R0
+       MOVB @PAD_XB_WORKSPACE+1,*R15                 ;2C42 copy byte PAD_XB_WORKSPACE+1 to the value at R15
+       MOVB R0,*R15                                  ;2C46 copy byte R0 to the value at R15
+       CLR  R1                                       ;2C48 R1 = 0
+       MOVB *R14,R1                                  ;2C4A copy the byte at R14 to R1
+       CLR  @GFXDATA_WORK_AREA                       ;2C4C GFXDATA_WORK_AREA = 0
+       CLR  R0                                       ;2C50 R0 = 0
+       MOVB @GFXDATA_POINT_MASKS(R8),R0              ;2C52 copy byte entry R8 of GFXDATA_POINT_MASKS to R0
+       COC  R0,R1                                    ;2C56 test that all bits of R0 are on in R1
+       JNE  FILL_TEST_POINT_RETURN                   ;2C58 if not equal (or not zero), go to FILL_TEST_POINT_RETURN
+       SETO @GFXDATA_WORK_AREA                       ;2C5A GFXDATA_WORK_AREA = >FFFF (all bits on)
+FILL_TEST_POINT_RETURN
+       B    *R11                                     ;2C5E return to the caller
+*
+* --- FILL_FILL_ROW
+* Fill the row left and right of a point as far as it is free
+* Called from 1 place
+FILL_FILL_ROW
+       MOV  R11,R10                                  ;2C60 copy R11 to R10
+       MOV  R4,@GFXDATA_WORK_AREA+10                 ;2C62 copy R4 to GFXDATA_WORK_AREA+10
+       BL   @FILL_TEST_POINT                         ;2C66 call FILL_TEST_POINT
+       MOV  @GFXDATA_WORK_AREA,R6                    ;2C6A copy GFXDATA_WORK_AREA to R6
+       JEQ  FILL_FILL_ROW_2C78                       ;2C6E if equal (or zero), go to FILL_FILL_ROW_2C78
+       SETO @GFXDATA_WORK_AREA+12                    ;2C70 GFXDATA_WORK_AREA+12 = >FFFF (all bits on)
+       B    @FILL_FILL_ROW_2D9A                      ;2C74 go to FILL_FILL_ROW_2D9A
+FILL_FILL_ROW_2C78
+       C    R3,@GFXDATA_FIRST_POSITION               ;2C78 compare R3 with GFXDATA_FIRST_POSITION
+       JLT  FILL_FILL_ROW_2C8C                       ;2C7C if less, signed, go to FILL_FILL_ROW_2C8C
+       BL   @FILL_TEST_POINT                         ;2C7E call FILL_TEST_POINT
+       MOV  @GFXDATA_WORK_AREA,R6                    ;2C82 copy GFXDATA_WORK_AREA to R6
+       JNE  FILL_FILL_ROW_2C8C                       ;2C86 if not equal (or not zero), go to FILL_FILL_ROW_2C8C
+       DEC  R3                                       ;2C88 subtract 1 from R3
+       JMP  FILL_FILL_ROW_2C78                       ;2C8A go to FILL_FILL_ROW_2C78
+FILL_FILL_ROW_2C8C
+       INC  R3                                       ;2C8C add 1 to R3
+       MOV  R3,@GFXDATA_WORK_AREA+6                  ;2C8E copy R3 to GFXDATA_WORK_AREA+6
+FILL_FILL_ROW_LOOP
+       C    R3,@GFXDATA_LAST_POINT_COLUMN            ;2C92 compare R3 with GFXDATA_LAST_POINT_COLUMN
+       JGT  FILL_FILL_ROW_2CA6                       ;2C96 if greater, signed, go to FILL_FILL_ROW_2CA6
+       BL   @FILL_TEST_POINT                         ;2C98 call FILL_TEST_POINT
+       MOV  @GFXDATA_WORK_AREA,R6                    ;2C9C copy GFXDATA_WORK_AREA to R6
+       JNE  FILL_FILL_ROW_2CA6                       ;2CA0 if not equal (or not zero), go to FILL_FILL_ROW_2CA6
+       INC  R3                                       ;2CA2 add 1 to R3
+       JMP  FILL_FILL_ROW_LOOP                       ;2CA4 go to FILL_FILL_ROW_LOOP
+FILL_FILL_ROW_2CA6
+       DEC  R3                                       ;2CA6 subtract 1 from R3
+       MOV  R3,@GFXDATA_WORK_AREA+8                  ;2CA8 copy R3 to GFXDATA_WORK_AREA+8
+       S    @GFXDATA_WORK_AREA+6,R3                  ;2CAC subtract GFXDATA_WORK_AREA+6 from R3
+       INC  R3                                       ;2CB0 add 1 to R3
+       MOV  R3,R6                                    ;2CB2 copy R3 to R6
+       MOV  @GFXDATA_WORK_AREA+6,R8                  ;2CB4 copy GFXDATA_WORK_AREA+6 to R8
+       MOV  @GFXDATA_WORK_AREA+10,R9                 ;2CB8 copy GFXDATA_WORK_AREA+10 to R9
+       MOV  R9,R4                                    ;2CBC copy R9 to R4
+       SLA  R4,5                                     ;2CBE shift R4 left by 5 bits
+       SOC  R9,R4                                    ;2CC0 turn on bits of R9 in R4
+       ANDI R4,>FF07                                 ;2CC2 keep only bits >FF07 of R4
+       MOV  R8,R2                                    ;2CC6 copy R8 to R2
+       ANDI R2,>0007                                 ;2CC8 keep only bits >0007 of R2
+       A    R8,R4                                    ;2CCC add R8 to R4
+       S    R2,R4                                    ;2CCE subtract R2 from R4
+       MOV  R4,R9                                    ;2CD0 copy R4 to R9
+       MOV  R4,R12                                   ;2CD2 copy R4 to R12
+       AI   R12,>2000                                ;2CD4 add >2000 to R12
+       ORI  R9,>4000                                 ;2CD8 turn on bits >4000 in R9
+       ORI  R12,>4000                                ;2CDC turn on bits >4000 in R12
+       SWPB R4                                       ;2CE0 swap the two bytes of R4
+       MOVB R4,*R15                                  ;2CE2 copy byte R4 to the value at R15
+       SWPB R4                                       ;2CE4 swap the two bytes of R4
+       MOVB R4,*R15                                  ;2CE6 copy byte R4 to the value at R15
+       LI   R3,>FF00                                 ;2CE8 R3 = >FF00 (-256)
+       MOVB *R14,R1                                  ;2CEC copy the byte at R14 to R1
+       MOV  R2,R0                                    ;2CEE copy R2 to R0
+       SRC  R3,0                                     ;2CF0 shift R3 right, rotating by the count in R0
+       LI   R8,>0008                                 ;2CF2 R8 = >0008 (8)
+       S    R2,R8                                    ;2CF6 subtract R2 from R8
+       S    R8,R6                                    ;2CF8 subtract R8 from R6
+       JGT  FILL_FILL_ROW_2D08                       ;2CFA if greater, signed, go to FILL_FILL_ROW_2D08
+       MOV  R6,R0                                    ;2CFC copy R6 to R0
+       ABS  R0                                       ;2CFE make R0 positive
+       LI   R7,>00FF                                 ;2D00 R7 = >00FF (255)
+       SLA  R7,0                                     ;2D04 shift R7 left by the count in R0
+       SZCB R7,R3                                    ;2D06 turn off bits of byte R7 in R3
+FILL_FILL_ROW_2D08
+       SOCB R3,R1                                    ;2D08 turn on bits of byte R3 in R1
+       SWPB R9                                       ;2D0A swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D0C copy byte R9 to the value at R15
+       SWPB R9                                       ;2D0E swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D10 copy byte R9 to the value at R15
+       JMP  FILL_FILL_ROW_2D14                       ;2D12 go to FILL_FILL_ROW_2D14
+FILL_FILL_ROW_2D14
+       MOVB R1,*R13                                  ;2D14 copy byte R1 to the value at R13
+       SWPB R12                                      ;2D16 swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D18 copy byte R12 to the value at R15
+       SWPB R12                                      ;2D1A swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D1C copy byte R12 to the value at R15
+       JMP  FILL_FILL_ROW_2D20                       ;2D1E go to FILL_FILL_ROW_2D20
+FILL_FILL_ROW_2D20
+       MOVB @GFXDATA_DRAW_COLOR,*R13                 ;2D20 copy byte GFXDATA_DRAW_COLOR to the value at R13
+       MOV  R6,R6                                    ;2D24 test R6 against zero
+       JLT  FILL_FILL_ROW_2D9A                       ;2D26 if less, signed, go to FILL_FILL_ROW_2D9A
+       JEQ  FILL_FILL_ROW_2D9A                       ;2D28 if equal (or zero), go to FILL_FILL_ROW_2D9A
+       AI   R9,>0008                                 ;2D2A add >0008 (8) to R9
+       AI   R4,>0008                                 ;2D2E add >0008 (8) to R4
+       AI   R12,>0008                                ;2D32 add >0008 (8) to R12
+       CI   R6,>0008                                 ;2D36 compare R6 with >0008 (8)
+       JLT  FILL_FILL_ROW_2D6C                       ;2D3A if less, signed, go to FILL_FILL_ROW_2D6C
+       SETO R3                                       ;2D3C R3 = >FFFF (all bits on)
+FILL_FILL_ROW_LOOP2
+       SWPB R9                                       ;2D3E swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D40 copy byte R9 to the value at R15
+       SWPB R9                                       ;2D42 swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D44 copy byte R9 to the value at R15
+       AI   R9,>0008                                 ;2D46 add >0008 (8) to R9
+       MOVB R3,*R13                                  ;2D4A copy byte R3 to the value at R13
+       AI   R4,>0008                                 ;2D4C add >0008 (8) to R4
+       SWPB R12                                      ;2D50 swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D52 copy byte R12 to the value at R15
+       SWPB R12                                      ;2D54 swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D56 copy byte R12 to the value at R15
+       AI   R12,>0008                                ;2D58 add >0008 (8) to R12
+       MOVB @GFXDATA_DRAW_COLOR,*R13                 ;2D5C copy byte GFXDATA_DRAW_COLOR to the value at R13
+       AI   R6,>FFF8                                 ;2D60 add >FFF8 (-8) to R6
+       JEQ  FILL_FILL_ROW_2D9A                       ;2D64 if equal (or zero), go to FILL_FILL_ROW_2D9A
+       CI   R6,>0007                                 ;2D66 compare R6 with >0007 (7)
+       JGT  FILL_FILL_ROW_LOOP2                      ;2D6A if greater, signed, go to FILL_FILL_ROW_LOOP2
+FILL_FILL_ROW_2D6C
+       SWPB R4                                       ;2D6C swap the two bytes of R4
+       MOVB R4,*R15                                  ;2D6E copy byte R4 to the value at R15
+       SWPB R4                                       ;2D70 swap the two bytes of R4
+       MOVB R4,*R15                                  ;2D72 copy byte R4 to the value at R15
+       LI   R3,>00FF                                 ;2D74 R3 = >00FF (255)
+       MOVB *R14,R1                                  ;2D78 copy the byte at R14 to R1
+       MOV  R6,R0                                    ;2D7A copy R6 to R0
+       SRC  R3,0                                     ;2D7C shift R3 right, rotating by the count in R0
+       SOCB R3,R1                                    ;2D7E turn on bits of byte R3 in R1
+       SWPB R9                                       ;2D80 swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D82 copy byte R9 to the value at R15
+       SWPB R9                                       ;2D84 swap the two bytes of R9
+       MOVB R9,*R15                                  ;2D86 copy byte R9 to the value at R15
+       JMP  FILL_FILL_ROW_2D8A                       ;2D88 go to FILL_FILL_ROW_2D8A
+FILL_FILL_ROW_2D8A
+       MOVB R1,*R13                                  ;2D8A copy byte R1 to the value at R13
+       SWPB R12                                      ;2D8C swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D8E copy byte R12 to the value at R15
+       SWPB R12                                      ;2D90 swap the two bytes of R12
+       MOVB R12,*R15                                 ;2D92 copy byte R12 to the value at R15
+       JMP  FILL_FILL_ROW_2D96                       ;2D94 go to FILL_FILL_ROW_2D96
+FILL_FILL_ROW_2D96
+       MOVB @GFXDATA_DRAW_COLOR,*R13                 ;2D96 copy byte GFXDATA_DRAW_COLOR to the value at R13
+FILL_FILL_ROW_2D9A
+       B    *R10                                     ;2D9A go to the address in R10
+*
+* --- FILL_LIST_FREE_POINTS
+* Look in the row above or below for free parts and add them to the list
+* Called from 2 places
+FILL_LIST_FREE_POINTS
+       MOV  R11,R10                                  ;2D9C copy R11 to R10
+       C    R4,@GFXDATA_FIRST_POSITION               ;2D9E compare R4 with GFXDATA_FIRST_POSITION
+       JLT  FILL_LIST_FREE_POINTS_2DEC               ;2DA2 if less, signed, go to FILL_LIST_FREE_POINTS_2DEC
+       C    R4,@GFXDATA_LAST_POINT_ROW               ;2DA4 compare R4 with GFXDATA_LAST_POINT_ROW
+       JGT  FILL_LIST_FREE_POINTS_2DEC               ;2DA8 if greater, signed, go to FILL_LIST_FREE_POINTS_2DEC
+FILL_LIST_FREE_POINTS_LOOP
+       MOV  R3,@GFXDATA_WORK_AREA+2                  ;2DAA copy R3 to GFXDATA_WORK_AREA+2
+       BL   @FILL_TEST_POINT                         ;2DAE call FILL_TEST_POINT
+       MOV  @GFXDATA_WORK_AREA,R6                    ;2DB2 copy GFXDATA_WORK_AREA to R6
+       JEQ  FILL_LIST_FREE_POINTS_2DC2               ;2DB6 if equal (or zero), go to FILL_LIST_FREE_POINTS_2DC2
+       C    R3,@GFXDATA_WORK_AREA+8                  ;2DB8 compare R3 with GFXDATA_WORK_AREA+8
+       JEQ  FILL_LIST_FREE_POINTS_2DEC               ;2DBC if equal (or zero), go to FILL_LIST_FREE_POINTS_2DEC
+       INC  R3                                       ;2DBE add 1 to R3
+       JMP  FILL_LIST_FREE_POINTS_LOOP               ;2DC0 go to FILL_LIST_FREE_POINTS_LOOP
+FILL_LIST_FREE_POINTS_2DC2
+       C    R3,@GFXDATA_WORK_AREA+8                  ;2DC2 compare R3 with GFXDATA_WORK_AREA+8
+       JEQ  FILL_LIST_FREE_POINTS_2DD6               ;2DC6 if equal (or zero), go to FILL_LIST_FREE_POINTS_2DD6
+       BL   @FILL_TEST_POINT                         ;2DC8 call FILL_TEST_POINT
+       MOV  @GFXDATA_WORK_AREA,R6                    ;2DCC copy GFXDATA_WORK_AREA to R6
+       JNE  FILL_LIST_FREE_POINTS_2DD6               ;2DD0 if not equal (or not zero), go to FILL_LIST_FREE_POINTS_2DD6
+       INC  R3                                       ;2DD2 add 1 to R3
+       JMP  FILL_LIST_FREE_POINTS_2DC2               ;2DD4 go to FILL_LIST_FREE_POINTS_2DC2
+FILL_LIST_FREE_POINTS_2DD6
+       MOV  R3,@GFXDATA_WORK_AREA+4                  ;2DD6 copy R3 to GFXDATA_WORK_AREA+4
+       MOV  @GFXDATA_WORK_AREA+2,R3                  ;2DDA copy GFXDATA_WORK_AREA+2 to R3
+       BL   @FILL_PUSH_POINT                         ;2DDE call FILL_PUSH_POINT
+       MOV  @GFXDATA_WORK_AREA+4,R3                  ;2DE2 copy GFXDATA_WORK_AREA+4 to R3
+       C    R3,@GFXDATA_WORK_AREA+8                  ;2DE6 compare R3 with GFXDATA_WORK_AREA+8
+       JNE  FILL_LIST_FREE_POINTS_LOOP               ;2DEA if not equal (or not zero), go to FILL_LIST_FREE_POINTS_LOOP
+FILL_LIST_FREE_POINTS_2DEC
+       B    *R10                                     ;2DEC go to the address in R10

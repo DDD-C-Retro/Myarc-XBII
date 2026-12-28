@@ -1,0 +1,36 @@
+* ======================================================================
+* Module DIRCHANGE - Change the directory for CHDIR
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >760A
+*
+* Asks the disk card to change the directory.
+*
+* Routines:
+*   DIRCHANGE_CHANGE_DIRECTORY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- DIRCHANGE_CHANGE_DIRECTORY
+* Set the directory for CHDIR through the disk card (call index >1C)
+* Used for: call index >1C
+* Called from 1 place
+DIRCHANGE_CHANGE_DIRECTORY
+       LI   R0,>000C                                 ;760A R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;760E call BANKCALL_INDEXED
+       DATA >1603                                    ;7612 inline: call FILE_OPERATION (no bank change)
+       BL   @BANKCALL_SELECT_BANK                    ;7614 call BANKCALL_SELECT_BANK
+       DATA >1001                                    ;7618 inline: select bank 0
+       LI   R5,>0116                                 ;761A R5 = >0116 (278)
+       MOVB R5,@PAD_FAC+2                            ;761E copy byte R5 to PAD_FAC+2
+       STWP R1                                       ;7622 R1 = workspace address
+       AI   R1,>000A                                 ;7624 add >000A (10) to R1
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;7628 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       MOV  R0,@PAD_FAC12                            ;762C copy R0 to PAD_FAC12
+       LI   R2,>0002                                 ;7630 R2 = >0002 (2)
+       BL   @VDP_WRITE_BLOCK                         ;7634 call VDP_WRITE_BLOCK
+       BLWP @FILEOP_DATA_6F72                        ;7638 call FILEOP_DATA_6F72 with its own workspace
+       DATA >000A                                    ;763C inline: argument for the call above
+       BL   @BANKCALL_SELECT_BANK                    ;763E call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;7642 inline: select bank 2
+       MOV  *R10+,R11                                ;7644 restore the return address
+       B    *R11                                     ;7646 return to the caller

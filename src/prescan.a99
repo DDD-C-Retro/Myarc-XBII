@@ -1,0 +1,1091 @@
+* ======================================================================
+* Module PRESCAN - Scan the program before it runs
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >234E
+*
+* Reads the whole program once before RUN. It collects variable names,
+* checks statement structure (FOR/NEXT, OPTION BASE) and reserves memory
+* for variables.
+*
+* Routines:
+*   PRESCAN_FIND_BUILTIN_CALL
+*   PRESCAN_TEST_STATEMENT_END
+*   PRESCAN_FIND_IN_VARIABLES
+*   PRESCAN_FIND_IN_SUBPROGRAMS
+*   PRESCAN_TEST_PROGRAM_RUNNING
+*   PRESCAN_SCAN_PROGRAM
+*   PRESCAN_ADD_LIST_ENTRY
+*   PRESCAN_RESERVE_ONE_VALUE
+*   PRESCAN_RESERVE_VALUES
+*   PRESCAN_COUNT_FREE_MEMORY
+*   PRESCAN_SCAN_CALL
+*   PRESCAN_SCAN_DIM
+*   PRESCAN_ADD_DEFAULT_ARRAY
+*   PRESCAN_COLLECT_NAME
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PRESCAN_FIND_BUILTIN_CALL
+* Called from 1 place
+PRESCAN_FIND_BUILTIN_CALL
+       LI   R4,SUBNAME_NAME_CHAR                     ;234E R4 = address of SUBNAME_NAME_CHAR
+PRESCAN_FIND_BUILTIN_CALL_LOOP
+       LI   R3,PAD_FAC                               ;2352 R3 = address of PAD_FAC
+       MOV  *R4+,R5                                  ;2356 copy the value at R4 (then step R4) to R5
+       MOV  *R4+,R6                                  ;2358 copy the value at R4 (then step R4) to R6
+       MOVB *R4+,R0                                  ;235A copy the byte at R4 (then step R4) to R0
+       SRL  R0,8                                     ;235C shift R0 right by 8 bits
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2374           ;235E if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2374
+       MOVB *R3+,R2                                  ;2360 copy the byte at R3 (then step R3) to R2
+       SRL  R2,8                                     ;2362 shift R2 right by 8 bits
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2374           ;2364 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2374
+       C    R0,R2                                    ;2366 compare R0 with R2
+       JNE  PRESCAN_FIND_BUILTIN_CALL_2374           ;2368 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_2374
+PRESCAN_FIND_BUILTIN_CALL_LOOP2
+       CB   *R4+,*R3+                                ;236A compare the byte at R4 (then step R4) with the value at R3 (then step R3)
+       JNE  PRESCAN_FIND_BUILTIN_CALL_2374           ;236C if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_2374
+       DEC  R0                                       ;236E subtract 1 from R0
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP2          ;2370 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP2
+       B    *R11                                     ;2372 return to the caller
+PRESCAN_FIND_BUILTIN_CALL_2374
+       MOV  R5,R4                                    ;2374 copy R5 to R4
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP           ;2376 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP
+       CLR  R6                                       ;2378 R6 = 0
+       B    *R11                                     ;237A return to the caller
+PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_PROGRAM_RUNNING
+       BL   @PRESCAN_TEST_PROGRAM_RUNNING            ;237C call PRESCAN_TEST_PROGRAM_RUNNING
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT ;2380 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT
+       LI   R0,>1B03                                 ;2382 error number: ONLY LEGAL IN A PROGRAM
+PRESCAN_FIND_BUILTIN_CALL_LOOP3
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2386 go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_FIND_BUILTIN_CALL_ERR_IMPROPERLY_USED_NAME
+       LI   R0,>0903                                 ;238A error number: IMPROPERLY USED NAME
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP3          ;238E go to PRESCAN_FIND_BUILTIN_CALL_LOOP3
+PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;2390 error number: SYNTAX ERROR
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP3          ;2394 go to PRESCAN_FIND_BUILTIN_CALL_LOOP3
+PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;2396 call TOKEN_FETCH_NEXT
+       BL   @PRESCAN_COLLECT_NAME                    ;239A call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;239E call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;23A2 test R0 against zero
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_ERR_IMPROPERLY_USED_NAME ;23A4 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_IMPROPERLY_USED_NAME
+       SOCB @PRESCAN_DATA_273A,@PRESCAN_DATA_274C    ;23A6 turn on bits of byte PRESCAN_DATA_273A in PRESCAN_DATA_274C [>80]
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;23AC call PRESCAN_ADD_LIST_ENTRY
+       MOV  @PAD_FREE_PTR,R4                         ;23B0 copy PAD_FREE_PTR to R4
+       CLR  *R4                                      ;23B4 the value at R4 = 0
+       MOV  R4,@PRESCAN_DATA_275A                    ;23B6 copy R4 to PRESCAN_DATA_275A
+       INCT R4                                       ;23BA add 2 to R4
+       MOV  @PAD_LINE_PTR,*R4+                       ;23BC copy PAD_LINE_PTR to the value at R4 (then step R4)
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;23C0 compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR   ;23C4 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR
+       CB   R8,@TOKENIZE_DATA_3968                   ;23C6 compare byte R8 with TOKENIZE_DATA_3968 [>BE =]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_ERR_IMPROPERLY_USED_NAME ;23CA if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_IMPROPERLY_USED_NAME
+       MOV  @PAD_PROGRAM_PTR,*R4+                    ;23CC copy PAD_PROGRAM_PTR to the value at R4 (then step R4)
+       MOV  R4,@PAD_FREE_PTR                         ;23D0 copy R4 to PAD_FREE_PTR
+PRESCAN_FIND_BUILTIN_CALL_LOOP4
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;23D4 copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+       B    @PRESCAN_SCAN_PROGRAM_27A6               ;23DA go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR
+       CLR  *R4+                                     ;23DE the value at R4 (then step R4) = 0
+       MOV  R4,@PAD_FREE_PTR                         ;23E0 copy R4 to PAD_FREE_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;23E4 call TOKEN_FETCH_NEXT
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;23E8 copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+       BL   @PRESCAN_COLLECT_NAME                    ;23EE call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;23F2 call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;23F6 test R0 against zero
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2406           ;23F8 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2406
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;23FA call PRESCAN_ADD_LIST_ENTRY
+       BL   @PRESCAN_RESERVE_ONE_VALUE               ;23FE call PRESCAN_RESERVE_ONE_VALUE
+       MOV  R4,@PAD_FREE_PTR                         ;2402 copy R4 to PAD_FREE_PTR
+PRESCAN_FIND_BUILTIN_CALL_2406
+       CB   R8,@PRESCAN_DATA_26C8                    ;2406 compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;240A if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       BL   @TOKEN_FETCH_NEXT                        ;240C call TOKEN_FETCH_NEXT
+       CB   R8,@TOKENIZE_DATA_3968                   ;2410 compare byte R8 with TOKENIZE_DATA_3968 [>BE =]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;2414 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       MOV  @PRESCAN_DATA_275A,R4                    ;2416 copy PRESCAN_DATA_275A to R4
+       MOV  @PRESCAN_DATA_274E,*R4+                  ;241A copy PRESCAN_DATA_274E to the value at R4 (then step R4)
+       INCT R4                                       ;241E add 2 to R4
+       MOV  @PAD_PROGRAM_PTR,*R4                     ;2420 copy PAD_PROGRAM_PTR to the value at R4
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP4          ;2424 go to PRESCAN_FIND_BUILTIN_CALL_LOOP4
+PRESCAN_FIND_BUILTIN_CALL_2426
+       MOV  @PAD_SCREEN_OUTPUT,R0                    ;2426 copy PAD_SCREEN_OUTPUT to R0
+       COC  @PRESCAN_DATA_2742,R0                    ;242A test that all bits of PRESCAN_DATA_2742 are on in R0 [>2000]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;242E if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       ANDI R0,>00FF                                 ;2430 keep only bits >00FF of R0
+       JNE  PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;2434 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       SOCB @PRESCAN_DATA_2742,@PAD_SCREEN_OUTPUT    ;2436 turn on bits of byte PRESCAN_DATA_2742 in PAD_SCREEN_OUTPUT [>20]
+       BL   @TOKEN_FETCH_NEXT                        ;243C call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;2440 compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;2444 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       BL   @TOKEN_FETCH_NEXT                        ;2446 call TOKEN_FETCH_NEXT
+       MOVB R8,R2                                    ;244A copy byte R8 to R2
+       SRL  R2,8                                     ;244C shift R2 right by 8 bits
+       LI   R1,PAD_FAC                               ;244E R1 = address of PAD_FAC
+       MOVB R8,*R1+                                  ;2452 copy byte R8 to the value at R1 (then step R1)
+PRESCAN_FIND_BUILTIN_CALL_LOOP5
+       BL   @TOKEN_FETCH_NEXT                        ;2454 call TOKEN_FETCH_NEXT
+       MOVB R8,*R1+                                  ;2458 copy byte R8 to the value at R1 (then step R1)
+       DEC  R2                                       ;245A subtract 1 from R2
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP5          ;245C if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP5
+       BL   @PRESCAN_FIND_IN_SUBPROGRAMS             ;245E call PRESCAN_FIND_IN_SUBPROGRAMS
+       MOV  R0,R0                                    ;2462 test R0 against zero
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_GET_FREE_PTR   ;2464 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_GET_FREE_PTR
+       CLR  R6                                       ;2466 R6 = 0
+       SOCB @PRESCAN_DATA_273C,@PRESCAN_DATA_274C    ;2468 turn on bits of byte PRESCAN_DATA_273C in PRESCAN_DATA_274C [>40 '@']
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;246E call PRESCAN_ADD_LIST_ENTRY
+PRESCAN_FIND_BUILTIN_CALL_GET_FREE_PTR
+       MOV  @PRESCAN_DATA_274E,R14                   ;2472 copy PRESCAN_DATA_274E to R14
+       MOV  *R14,R4                                  ;2476 copy the value at R14 to R4
+       ANDI R4,>007F                                 ;2478 keep only bits >007F of R4
+       A    R4,R14                                   ;247C add R4 to R14
+       CLR  *R14+                                    ;247E the value at R14 (then step R14) = 0
+       MOV  @PAD_FREE_PTR,*R14                       ;2480 copy PAD_FREE_PTR to the value at R14
+       MOV  @PAD_FREE_PTR,R4                         ;2484 copy PAD_FREE_PTR to R4
+       SOC  @PRESCAN_DATA_273C,*R4+                  ;2488 turn on bits of PRESCAN_DATA_273C in the value at R4 (then step R4) [>4000]
+       MOV  R4,R14                                   ;248C copy R4 to R14
+       CLR  *R4+                                     ;248E the value at R4 (then step R4) = 0
+       MOV  @PAD_LINE_PTR,*R4+                       ;2490 copy PAD_LINE_PTR to the value at R4 (then step R4)
+       CLR  *R4+                                     ;2494 the value at R4 (then step R4) = 0
+       CLR  *R4+                                     ;2496 the value at R4 (then step R4) = 0
+       MOV  @PRESCAN_DATA_274A,@CARTVARS_WORD_COUNT  ;2498 copy PRESCAN_DATA_274A to CARTVARS_WORD_COUNT [>0001]
+       BL   @TOKEN_FETCH_NEXT                        ;249E call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;24A2 compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_STATEMENT_END ;24A6 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_STATEMENT_END
+       MOV  @PAD_PROGRAM_PTR,R15                     ;24A8 copy PAD_PROGRAM_PTR to R15
+       CLR  @CARTVARS_VAR_799A                       ;24AC CARTVARS_VAR_799A = 0
+PRESCAN_FIND_BUILTIN_CALL_LOOP6
+       BL   @TOKEN_FETCH_NEXT                        ;24B0 call TOKEN_FETCH_NEXT
+PRESCAN_FIND_BUILTIN_CALL_LOOP7
+       MOVB R8,R8                                    ;24B4 test byte R8 against zero
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;24B6 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;24B8 compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_24E4           ;24BC if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_24E4
+       CB   R8,@PRESCAN_DATA_26C8                    ;24BE compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_24EA           ;24C2 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_24EA
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;24C4 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_24CC           ;24C8 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_24CC
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP6          ;24CA go to PRESCAN_FIND_BUILTIN_CALL_LOOP6
+PRESCAN_FIND_BUILTIN_CALL_24CC
+       CLR  *R4+                                     ;24CC the value at R4 (then step R4) = 0
+       INC  @CARTVARS_WORD_COUNT                     ;24CE add 1 to CARTVARS_WORD_COUNT
+       MOV  @CARTVARS_VAR_799A,R0                    ;24D2 copy CARTVARS_VAR_799A to R0
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_LOOP6          ;24D6 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP6
+       DECT R4                                       ;24D8 subtract 2 from R4
+       DEC  @CARTVARS_WORD_COUNT                     ;24DA subtract 1 from CARTVARS_WORD_COUNT
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP6          ;24DE go to PRESCAN_FIND_BUILTIN_CALL_LOOP6
+PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       B    @PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;24E0 go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+PRESCAN_FIND_BUILTIN_CALL_24E4
+       INC  @CARTVARS_VAR_799A                       ;24E4 add 1 to CARTVARS_VAR_799A
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP6          ;24E8 go to PRESCAN_FIND_BUILTIN_CALL_LOOP6
+PRESCAN_FIND_BUILTIN_CALL_24EA
+       MOV  @CARTVARS_VAR_799A,R0                    ;24EA copy CARTVARS_VAR_799A to R0
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2500           ;24EE if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2500
+       DEC  @CARTVARS_VAR_799A                       ;24F0 subtract 1 from CARTVARS_VAR_799A
+       JNE  PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;24F4 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_GO_TO_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+       BL   @TOKEN_FETCH_NEXT                        ;24F6 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C8                    ;24FA compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP7          ;24FE if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP7
+PRESCAN_FIND_BUILTIN_CALL_2500
+       CLR  *R4+                                     ;2500 the value at R4 (then step R4) = 0
+PRESCAN_FIND_BUILTIN_CALL_LOOP8
+       MOV  R4,*R14+                                 ;2502 copy R4 to the value at R14 (then step R14)
+       MOV  @PAD_LINE_PTR,*R14+                      ;2504 copy PAD_LINE_PTR to the value at R14 (then step R14)
+       MOV  @PAD_PROGRAM_PTR,*R14+                   ;2508 copy PAD_PROGRAM_PTR to the value at R14 (then step R14)
+       MOV  @CARTVARS_WORD_COUNT,*R14+               ;250C copy CARTVARS_WORD_COUNT to the value at R14 (then step R14)
+       MOV  R14,@PAD_VAR_833A                        ;2510 copy R14 to PAD_VAR_833A
+       MOV  @PRESCAN_DATA_275C,R0                    ;2514 copy PRESCAN_DATA_275C to R0
+       JNE  PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR2  ;2518 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR2
+       MOV  @PAD_VARIABLE_LIST,@PRESCAN_DATA_275C    ;251A copy PAD_VARIABLE_LIST to PRESCAN_DATA_275C
+PRESCAN_FIND_BUILTIN_CALL_SET_FREE_PTR2
+       MOV  R4,@PAD_FREE_PTR                         ;2520 copy R4 to PAD_FREE_PTR
+       MOV  R4,@PAD_VARIABLE_LIST                    ;2524 copy R4 to PAD_VARIABLE_LIST
+       MOV  R4,@PRESCAN_DATA_274E                    ;2528 copy R4 to PRESCAN_DATA_274E
+       MOV  R15,@PAD_PROGRAM_PTR                     ;252C copy R15 to PAD_PROGRAM_PTR
+       CLR  @PRESCAN_DATA_274C                       ;2530 PRESCAN_DATA_274C = 0
+       BL   @TOKEN_FETCH_NEXT                        ;2534 call TOKEN_FETCH_NEXT
+       BL   @PRESCAN_TEST_STATEMENT_END              ;2538 call PRESCAN_TEST_STATEMENT_END
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2582           ;253C if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2582
+       BL   @PRESCAN_COLLECT_NAME                    ;253E call PRESCAN_COLLECT_NAME
+       JMP  PRESCAN_FIND_BUILTIN_CALL_2554           ;2542 go to PRESCAN_FIND_BUILTIN_CALL_2554
+PRESCAN_FIND_BUILTIN_CALL_LOOP9
+       BL   @TOKEN_FETCH_NEXT                        ;2544 call TOKEN_FETCH_NEXT
+       BL   @PRESCAN_COLLECT_NAME                    ;2548 call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;254C call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;2550 test R0 against zero
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2572           ;2552 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2572
+PRESCAN_FIND_BUILTIN_CALL_2554
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;2554 compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_258E           ;2558 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_258E
+PRESCAN_FIND_BUILTIN_CALL_LOOP10
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;255A call PRESCAN_ADD_LIST_ENTRY
+       MOV  @PAD_VAR_833A,R0                         ;255E copy PAD_VAR_833A to R0
+       MOV  @PRESCAN_DATA_274E,*R0+                  ;2562 copy PRESCAN_DATA_274E to the value at R0 (then step R0)
+       MOV  R0,@PAD_VAR_833A                         ;2566 copy R0 to PAD_VAR_833A
+       BL   @PRESCAN_RESERVE_ONE_VALUE               ;256A call PRESCAN_RESERVE_ONE_VALUE
+       CLR  @PRESCAN_DATA_274C                       ;256E PRESCAN_DATA_274C = 0
+PRESCAN_FIND_BUILTIN_CALL_2572
+       CB   R8,@PRESCAN_DATA_26C8                    ;2572 compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_2582           ;2576 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_2582
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;2578 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_LOOP9          ;257C if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP9
+PRESCAN_FIND_BUILTIN_CALL_LOOP11
+       B    @PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;257E go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+PRESCAN_FIND_BUILTIN_CALL_2582
+       B    @PRESCAN_SCAN_PROGRAM_27A6               ;2582 go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_STATEMENT_END
+       BL   @PRESCAN_TEST_STATEMENT_END              ;2586 call PRESCAN_TEST_STATEMENT_END
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_STEP_PROGRAM_PTR ;258A if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_STEP_PROGRAM_PTR
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP11         ;258C go to PRESCAN_FIND_BUILTIN_CALL_LOOP11
+PRESCAN_FIND_BUILTIN_CALL_258E
+       CLR  R15                                      ;258E R15 = 0
+PRESCAN_FIND_BUILTIN_CALL_LOOP12
+       BL   @TOKEN_FETCH_NEXT                        ;2590 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C8                    ;2594 compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JEQ  PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT2 ;2598 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT2
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;259A compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP11         ;259E if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP11
+       INC  R15                                      ;25A0 add 1 to R15
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP12         ;25A2 go to PRESCAN_FIND_BUILTIN_CALL_LOOP12
+PRESCAN_FIND_BUILTIN_CALL_CALL_FETCH_NEXT2
+       INC  R15                                      ;25A4 add 1 to R15
+       BL   @TOKEN_FETCH_NEXT                        ;25A6 call TOKEN_FETCH_NEXT
+       SOC  @PRESCAN_DATA_273E,@PRESCAN_DATA_274C    ;25AA turn on bits of PRESCAN_DATA_273E in PRESCAN_DATA_274C [>0800]
+       SOC  @PRESCAN_DATA_2740,@PRESCAN_DATA_274C    ;25B0 turn on bits of PRESCAN_DATA_2740 in PRESCAN_DATA_274C [>0080]
+       SLA  R15,8                                    ;25B6 shift R15 left by 8 bits
+       SOC  R15,@PRESCAN_DATA_274C                   ;25B8 turn on bits of R15 in PRESCAN_DATA_274C
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP10         ;25BC go to PRESCAN_FIND_BUILTIN_CALL_LOOP10
+PRESCAN_FIND_BUILTIN_CALL_STEP_PROGRAM_PTR
+       DEC  @PAD_PROGRAM_PTR                         ;25BE subtract 1 from PAD_PROGRAM_PTR
+       MOV  @PAD_PROGRAM_PTR,R15                     ;25C2 copy PAD_PROGRAM_PTR to R15
+       CLR  @CARTVARS_WORD_COUNT                     ;25C6 CARTVARS_WORD_COUNT = 0
+       JMP  PRESCAN_FIND_BUILTIN_CALL_LOOP8          ;25CA go to PRESCAN_FIND_BUILTIN_CALL_LOOP8
+*
+* --- PRESCAN_TEST_STATEMENT_END
+* Called from 2 places
+PRESCAN_TEST_STATEMENT_END
+       CB   R8,@PRESCAN_DATA_26AC+1                  ;25CC compare byte R8 with PRESCAN_DATA_26AC+1 [>82 ::]
+       JEQ  PRESCAN_TEST_STATEMENT_END_RETURN        ;25D0 if equal (or zero), go to PRESCAN_TEST_STATEMENT_END_RETURN
+       CB   R8,@PRESCAN_DATA_26AE                    ;25D2 compare byte R8 with PRESCAN_DATA_26AE [>83 !]
+       JEQ  PRESCAN_TEST_STATEMENT_END_RETURN        ;25D6 if equal (or zero), go to PRESCAN_TEST_STATEMENT_END_RETURN
+       MOVB R8,R8                                    ;25D8 test byte R8 against zero
+PRESCAN_TEST_STATEMENT_END_RETURN
+       B    *R11                                     ;25DA return to the caller
+PRESCAN_TEST_STATEMENT_END_25DC
+       MOV  @PAD_SCREEN_OUTPUT,R0                    ;25DC copy PAD_SCREEN_OUTPUT to R0
+       MOV  @PRESCAN_DATA_2742,R1                    ;25E0 copy PRESCAN_DATA_2742 to R1 [>2000]
+       COC  R1,R0                                    ;25E4 test that all bits of R1 are on in R0
+       JNE  PRESCAN_FIND_BUILTIN_CALL_LOOP11         ;25E6 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_LOOP11
+       SZC  R1,@PAD_SCREEN_OUTPUT                    ;25E8 turn off bits of R1 in PAD_SCREEN_OUTPUT
+       SOC  @PRESCAN_DATA_2744,@PAD_SCREEN_OUTPUT    ;25EC turn on bits of PRESCAN_DATA_2744 in PAD_SCREEN_OUTPUT [>1000]
+       BL   @TOKEN_FETCH_NEXT                        ;25F2 call TOKEN_FETCH_NEXT
+PRESCAN_TEST_STATEMENT_END_LOOP
+       B    @PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;25F6 go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+       CB   R8,@PRESCAN_DATA_26AE                    ;25FA compare byte R8 with PRESCAN_DATA_26AE [>83 !]
+       JEQ  PRESCAN_TEST_STATEMENT_END_LOOP          ;25FE if equal (or zero), go to PRESCAN_TEST_STATEMENT_END_LOOP
+       B    @PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;2600 go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
+*
+* --- PRESCAN_FIND_IN_VARIABLES
+* Look for the name in FAC in the variable list. R0 = 0 if it is there, else >FFFF
+* Called from 6 places
+PRESCAN_FIND_IN_VARIABLES
+       DECT R10                                      ;2604 make room on the return stack
+       MOV  R11,*R10                                 ;2606 save the return address
+       MOV  @PRESCAN_DATA_275E,R0                    ;2608 copy PRESCAN_DATA_275E to R0
+       JNE  PRESCAN_FIND_IN_VARIABLES_2638           ;260C if not equal (or not zero), go to PRESCAN_FIND_IN_VARIABLES_2638
+       LI   R3,PAD_FAC                               ;260E R3 = address of PAD_FAC
+       MOV  @PAD_VARIABLE_LIST,R4                    ;2612 copy PAD_VARIABLE_LIST to R4
+       JEQ  PRESCAN_FIND_IN_VARIABLES_GET_SUBPROGRAM_LIST ;2616 if equal (or zero), go to PRESCAN_FIND_IN_VARIABLES_GET_SUBPROGRAM_LIST
+PRESCAN_FIND_IN_VARIABLES_LOOP
+       MOV  R4,@PRESCAN_DATA_274E                    ;2618 copy R4 to PRESCAN_DATA_274E
+       MOV  *R4+,R5                                  ;261C copy the value at R4 (then step R4) to R5
+       MOV  *R4+,R6                                  ;261E copy the value at R4 (then step R4) to R6
+       MOV  R4,R7                                    ;2620 copy R4 to R7
+       DECT R9                                       ;2622 make room on the data stack
+       MOV  R3,*R9                                   ;2624 push R3 on the data stack
+       DECT R9                                       ;2626 make room on the data stack
+       MOV  R4,*R9                                   ;2628 push R4 on the data stack
+       BL   @ROMTEXT_COMPARE_TEXTS                   ;262A call ROMTEXT_COMPARE_TEXTS
+       MOV  R0,R0                                    ;262E test R0 against zero
+       JEQ  PRESCAN_FIND_IN_VARIABLES_2638           ;2630 if equal (or zero), go to PRESCAN_FIND_IN_VARIABLES_2638
+       MOV  R6,R4                                    ;2632 copy R6 to R4
+       JEQ  PRESCAN_FIND_IN_VARIABLES_2650           ;2634 if equal (or zero), go to PRESCAN_FIND_IN_VARIABLES_2650
+       JMP  PRESCAN_FIND_IN_VARIABLES_LOOP           ;2636 go to PRESCAN_FIND_IN_VARIABLES_LOOP
+PRESCAN_FIND_IN_VARIABLES_2638
+       CLR  R0                                       ;2638 R0 = 0
+PRESCAN_FIND_IN_VARIABLES_RETURN
+       MOV  *R10+,R11                                ;263A restore the return address
+       B    *R11                                     ;263C return to the caller
+PRESCAN_FIND_IN_VARIABLES_GET_SUBPROGRAM_LIST
+       MOV  @PAD_SUBPROGRAM_LIST,R4                  ;263E copy PAD_SUBPROGRAM_LIST to R4
+       JEQ  PRESCAN_FIND_IN_VARIABLES_GET_MEMORY_LOW ;2642 if equal (or zero), go to PRESCAN_FIND_IN_VARIABLES_GET_MEMORY_LOW
+       MOV  @PAD_FREE_PTR,R4                         ;2644 copy PAD_FREE_PTR to R4
+       MOV  R4,@PRESCAN_DATA_274E                    ;2648 copy R4 to PRESCAN_DATA_274E
+       MOV  R4,@PAD_VARIABLE_LIST                    ;264C copy R4 to PAD_VARIABLE_LIST
+PRESCAN_FIND_IN_VARIABLES_2650
+       SETO R0                                       ;2650 R0 = >FFFF (all bits on)
+       JMP  PRESCAN_FIND_IN_VARIABLES_RETURN         ;2652 go to PRESCAN_FIND_IN_VARIABLES_RETURN
+PRESCAN_FIND_IN_VARIABLES_GET_MEMORY_LOW
+       MOV  @CARTVARS_MEMORY_LOW,R4                  ;2654 copy CARTVARS_MEMORY_LOW to R4
+       MOV  R4,@PAD_VARIABLE_LIST                    ;2658 copy R4 to PAD_VARIABLE_LIST
+       MOV  R4,@PAD_FREE_PTR                         ;265C copy R4 to PAD_FREE_PTR
+       MOV  R4,@PRESCAN_DATA_274E                    ;2660 copy R4 to PRESCAN_DATA_274E
+       JMP  PRESCAN_FIND_IN_VARIABLES_2650           ;2664 go to PRESCAN_FIND_IN_VARIABLES_2650
+*
+* --- PRESCAN_FIND_IN_SUBPROGRAMS
+* The same for the list of subprograms
+* Called from 2 places
+PRESCAN_FIND_IN_SUBPROGRAMS
+       DECT R10                                      ;2666 make room on the return stack
+       MOV  R11,*R10                                 ;2668 save the return address
+       LI   R3,PAD_FAC                               ;266A R3 = address of PAD_FAC
+       MOV  @PAD_SUBPROGRAM_LIST,R4                  ;266E copy PAD_SUBPROGRAM_LIST to R4
+       JEQ  PRESCAN_FIND_IN_SUBPROGRAMS_GET_VARIABLE_LIST ;2672 if equal (or zero), go to PRESCAN_FIND_IN_SUBPROGRAMS_GET_VARIABLE_LIST
+       JMP  PRESCAN_FIND_IN_VARIABLES_LOOP           ;2674 go to PRESCAN_FIND_IN_VARIABLES_LOOP
+PRESCAN_FIND_IN_SUBPROGRAMS_GET_VARIABLE_LIST
+       MOV  @PAD_VARIABLE_LIST,R4                    ;2676 copy PAD_VARIABLE_LIST to R4
+       JEQ  PRESCAN_FIND_IN_SUBPROGRAMS_GET_MEMORY_LOW ;267A if equal (or zero), go to PRESCAN_FIND_IN_SUBPROGRAMS_GET_MEMORY_LOW
+       MOV  @PAD_FREE_PTR,R4                         ;267C copy PAD_FREE_PTR to R4
+       MOV  R4,@PAD_SUBPROGRAM_LIST                  ;2680 copy R4 to PAD_SUBPROGRAM_LIST
+       MOV  R4,@PRESCAN_DATA_274E                    ;2684 copy R4 to PRESCAN_DATA_274E
+       JMP  PRESCAN_FIND_IN_VARIABLES_2650           ;2688 go to PRESCAN_FIND_IN_VARIABLES_2650
+PRESCAN_FIND_IN_SUBPROGRAMS_GET_MEMORY_LOW
+       MOV  @CARTVARS_MEMORY_LOW,R4                  ;268A copy CARTVARS_MEMORY_LOW to R4
+       MOV  R4,@PAD_SUBPROGRAM_LIST                  ;268E copy R4 to PAD_SUBPROGRAM_LIST
+       MOV  R4,@PAD_FREE_PTR                         ;2692 copy R4 to PAD_FREE_PTR
+       MOV  R4,@PRESCAN_DATA_274E                    ;2696 copy R4 to PRESCAN_DATA_274E
+       JMP  PRESCAN_FIND_IN_VARIABLES_2650           ;269A go to PRESCAN_FIND_IN_VARIABLES_2650
+*
+* --- PRESCAN_TEST_PROGRAM_RUNNING
+* Called from 5 places
+PRESCAN_TEST_PROGRAM_RUNNING
+       LI   R1,>0010                                 ;269C R1 = >0010 (16)
+       MOV  @PAD_FLAGS,R0                            ;26A0 copy PAD_FLAGS to R0
+       COC  @SYSDATA_CONST_8000(R1),R0               ;26A4 test that all bits of entry R1 of SYSDATA_CONST_8000 are on in R0
+       B    *R11                                     ;26A8 return to the caller
+       DATA >6500                                    ;26AA constant, bytes 101 and 0
+PRESCAN_DATA_26AC
+       DATA >8182                                    ;26AC constant, bytes 129 and 130
+PRESCAN_DATA_26AE
+       DATA >8384                                    ;26AE constant, bytes 131 and 132
+       DATA >8586                                    ;26B0 constant, bytes 133 and 134
+       DATA >8788                                    ;26B2 constant, bytes 135 and 136
+PRESCAN_DATA_26B4
+       DATA >898A                                    ;26B4 constant, bytes 137 and 138
+       DATA >8B8C                                    ;26B6 constant, bytes 139 and 140
+       DATA >9293                                    ;26B8 constant, bytes 146 and 147
+       DATA >9496                                    ;26BA constant, bytes 148 and 150
+PRESCAN_DATA_26BC
+       DATA >9A9B                                    ;26BC constant, bytes 154 and 155
+       DATA >9D9E                                    ;26BE constant, bytes 157 and 158
+       DATA >A1A3                                    ;26C0 constant, bytes 161 and 163
+       DATA >A7A8                                    ;26C2 constant, bytes 167 and 168
+       DATA >AAAD                                    ;26C4 constant, bytes 170 and 173
+PRESCAN_DATA_26C6
+       DATA >B0B3                                    ;26C6 constant, bytes 176 and 179
+PRESCAN_DATA_26C8
+       DATA >B6B7                                    ;26C8 constant, bytes 182 and 183
+PRESCAN_DATA_26CA
+       DATA >C7C8                                    ;26CA constant, bytes 199 and 200
+PRESCAN_DATA_26CC
+       DATA >C9EC                                    ;26CC constant, bytes 201 and 236
+PRESCAN_DATA_26CE
+       DATA >F124                                    ;26CE constant, bytes 241 and 36
+PRESCAN_TEXT_PP
+       TEXT '%@Pp-+*'                                ;26D0 text
+       BYTE >00                                      ;26D7 byte value 0
+PRESCAN_DATA_26D8
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;26D8 address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+       DATA PRESCAN_SCAN_PROGRAM_2966                ;26DA address of PRESCAN_SCAN_PROGRAM_2966
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT     ;26DC address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT8    ;26DE address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT8
+       DATA PRESCAN_SCAN_PROGRAM_28FA                ;26E0 address of PRESCAN_SCAN_PROGRAM_28FA
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT4    ;26E2 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT4
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING ;26E4 address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING ;26E6 address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5    ;26E8 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5
+       DATA PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_PROGRAM_RUNNING ;26EA address of PRESCAN_FIND_BUILTIN_CALL_CALL_TEST_PROGRAM_RUNNING
+       DATA PRESCAN_SCAN_DIM                         ;26EC address of PRESCAN_SCAN_DIM
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26EE address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_2936                ;26F0 address of PRESCAN_SCAN_PROGRAM_2936
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26F2 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26F4 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26F6 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26F8 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;26FA address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING ;26FC address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+       DATA PRESCAN_SCAN_PROGRAM_GET_DATA_LINE       ;26FE address of PRESCAN_SCAN_PROGRAM_GET_DATA_LINE
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2700 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2702 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_294C                ;2704 address of PRESCAN_SCAN_PROGRAM_294C
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2706 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2708 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;270A address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;270C address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5    ;270E address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2710 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_CALL                        ;2712 address of PRESCAN_SCAN_CALL
+       DATA PRESCAN_SCAN_PROGRAM_2892                ;2714 address of PRESCAN_SCAN_PROGRAM_2892
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2716 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2718 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_FIND_BUILTIN_CALL_2426           ;271A address of PRESCAN_FIND_BUILTIN_CALL_2426
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;271C address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING ;271E address of PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2720 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2722 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2724 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2726 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_TEST_STATEMENT_END_25DC          ;2728 address of PRESCAN_TEST_STATEMENT_END_25DC
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;272A address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;272C address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;272E address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2730 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2732 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT3    ;2734 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT3
+       DATA PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT2    ;2736 address of PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT2
+       DATA PRESCAN_SCAN_PROGRAM_2966                ;2738 address of PRESCAN_SCAN_PROGRAM_2966
+PRESCAN_DATA_273A
+       DATA >8000                                    ;273A constant, bytes 128 and 0
+PRESCAN_DATA_273C
+       DATA >4000                                    ;273C constant, bytes 64 and 0
+PRESCAN_DATA_273E
+       DATA >0800                                    ;273E constant, bytes 8 and 0
+PRESCAN_DATA_2740
+       DATA >0080                                    ;2740 constant 128
+PRESCAN_DATA_2742
+       DATA >2000                                    ;2742 constant, bytes 32 and 0
+PRESCAN_DATA_2744
+       DATA >1000                                    ;2744 constant, bytes 16 and 0
+PRESCAN_DATA_2746
+       DATA >0004                                    ;2746 constant 4
+       DATA >0002                                    ;2748 constant 2
+PRESCAN_DATA_274A
+       DATA >0001                                    ;274A constant 1
+PRESCAN_DATA_274C
+       DATA >0000                                    ;274C constant 0
+PRESCAN_DATA_274E
+       DATA >A00E                                    ;274E constant, bytes 160 and 14
+PRESCAN_DATA_2750
+       DATA >A000                                    ;2750 constant, bytes 160 and 0
+       DATA >0000                                    ;2752 constant 0
+PRESCAN_DATA_2754
+       DATA >0000                                    ;2754 constant 0
+PRESCAN_DATA_2756
+       DATA >0000                                    ;2756 constant 0
+PRESCAN_DATA_2758
+       DATA >0000                                    ;2758 constant 0
+PRESCAN_DATA_275A
+       DATA >0000                                    ;275A constant 0
+PRESCAN_DATA_275C
+       DATA >0000                                    ;275C constant 0
+PRESCAN_DATA_275E
+       DATA >0000                                    ;275E constant 0
+PRESCAN_DATA_2760
+       DATA >5FDA                                    ;2760 constant, bytes 95 and 218
+PRESCAN_DATA_2762
+       DATA >0000                                    ;2762 constant 0
+*
+* --- PRESCAN_SCAN_PROGRAM
+* Used for: call index >06
+* Called from 1 place
+PRESCAN_SCAN_PROGRAM
+       DECT R10                                      ;2764 make room on the return stack
+       MOV  R11,*R10                                 ;2766 save the return address
+       MOV  @PAD_LINE_TABLE_START,@PAD_LINE_PTR      ;2768 copy PAD_LINE_TABLE_START to PAD_LINE_PTR
+       CLR  @PAD_DATA_LINE                           ;276E PAD_DATA_LINE = 0
+       CLR  @PAD_SCREEN_OUTPUT                       ;2772 PAD_SCREEN_OUTPUT = 0
+       LI   R0,PRESCAN_DATA_274C                     ;2776 R0 = address of PRESCAN_DATA_274C
+PRESCAN_SCAN_PROGRAM_LOOP
+       CLR  *R0+                                     ;277A the value at R0 (then step R0) = 0
+       CI   R0,PRESCAN_DATA_2762                     ;277C compare R0 with the address PRESCAN_DATA_2762
+       JL   PRESCAN_SCAN_PROGRAM_LOOP                ;2780 if lower, unsigned, go to PRESCAN_SCAN_PROGRAM_LOOP
+       BL   @PRESCAN_COUNT_FREE_MEMORY               ;2782 call PRESCAN_COUNT_FREE_MEMORY
+       BL   @PRESCAN_TEST_PROGRAM_RUNNING            ;2786 call PRESCAN_TEST_PROGRAM_RUNNING
+       JNE  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT     ;278A if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT
+       MOV  @PAD_LINE_PTR,R0                         ;278C copy PAD_LINE_PTR to R0
+       INCT R0                                       ;2790 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;2792 call BANKCALL_INDEXED
+       DATA >1024                                    ;2796 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_PROGRAM_PTR                      ;2798 copy R1 to PAD_PROGRAM_PTR
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;279C call TOKEN_FETCH_NEXT
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;27A0 copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+PRESCAN_SCAN_PROGRAM_27A6
+       MOVB R8,R8                                    ;27A6 test byte R8 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_27C4                ;27A8 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_27C4
+       JGT  PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME   ;27AA if greater, signed, go to PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME
+       CB   R8,@PRESCAN_DATA_26CC                    ;27AC compare byte R8 with PRESCAN_DATA_26CC [>C9]
+       JH   PRESCAN_SCAN_PROGRAM_27C8                ;27B0 if higher, unsigned, go to PRESCAN_SCAN_PROGRAM_27C8
+       CB   R8,@PRESCAN_DATA_26C6                    ;27B2 compare byte R8 with PRESCAN_DATA_26C6 [>B0 THEN]
+       JH   PRESCAN_SCAN_PROGRAM_27D2                ;27B6 if higher, unsigned, go to PRESCAN_SCAN_PROGRAM_27D2
+       MOV  R8,R7                                    ;27B8 copy R8 to R7
+       SLA  R7,1                                     ;27BA shift R7 left by 1 bit
+       SRL  R7,8                                     ;27BC shift R7 right by 8 bits
+       MOV  @PRESCAN_DATA_26D8(R7),R7                ;27BE copy entry R7 of PRESCAN_DATA_26D8 to R7
+       B    *R7                                      ;27C2 go to the address in R7
+PRESCAN_SCAN_PROGRAM_27C4
+       B    @PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;27C4 go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+PRESCAN_SCAN_PROGRAM_27C8
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;27C8 copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ;27CE go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_27D2
+       B    @PRESCAN_SCAN_PROGRAM_2988               ;27D2 go to PRESCAN_SCAN_PROGRAM_2988
+PRESCAN_SCAN_PROGRAM_LOOP2
+       B    @PRESCAN_ADD_DEFAULT_ARRAY               ;27D6 go to PRESCAN_ADD_DEFAULT_ARRAY
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;27DA go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME
+       BL   @PRESCAN_COLLECT_NAME                    ;27DE call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;27E2 call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;27E6 test R0 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_27F8                ;27E8 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_27F8
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;27EA call PRESCAN_ADD_LIST_ENTRY
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;27EE compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JEQ  PRESCAN_SCAN_PROGRAM_LOOP2               ;27F2 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_LOOP2
+       BL   @PRESCAN_RESERVE_ONE_VALUE               ;27F4 call PRESCAN_RESERVE_ONE_VALUE
+PRESCAN_SCAN_PROGRAM_27F8
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;27F8 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JEQ  PRESCAN_SCAN_PROGRAM_27C8                ;27FC if equal (or zero), go to PRESCAN_SCAN_PROGRAM_27C8
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;27FE copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+       JMP  PRESCAN_SCAN_PROGRAM_27A6                ;2804 go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT2
+       CLR  @PRESCAN_DATA_274C                       ;2806 PRESCAN_DATA_274C = 0
+       BL   @TOKEN_FETCH_NEXT                        ;280A call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;280E test byte R8 against zero
+       JGT  PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2  ;2810 if greater, signed, go to PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2
+       JEQ  PRESCAN_SCAN_PROGRAM_282E                ;2812 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_282E
+       CB   R8,@PRESCAN_DATA_26B4+1                  ;2814 compare byte R8 with PRESCAN_DATA_26B4+1 [>8A DIM]
+       JNE  PRESCAN_SCAN_PROGRAM_281E                ;2818 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_281E
+       B    @PRESCAN_SCAN_DIM_CALL_FETCH_NEXT4       ;281A go to PRESCAN_SCAN_DIM_CALL_FETCH_NEXT4
+PRESCAN_SCAN_PROGRAM_281E
+       CB   R8,@PRESCAN_DATA_26CC+1                  ;281E compare byte R8 with PRESCAN_DATA_26CC+1 [>EC ALL]
+       JNE  PRESCAN_SCAN_PROGRAM_282E                ;2822 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_282E
+       MOV  @PRESCAN_DATA_2758,R0                    ;2824 copy PRESCAN_DATA_2758 to R0
+       JNE  PRESCAN_SCAN_PROGRAM_282E                ;2828 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_282E
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ;282A go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_282E
+       LI   R0,>0303                                 ;282E error number: SYNTAX ERROR
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2832 go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT3
+       CLR  @PRESCAN_DATA_274C                       ;2836 PRESCAN_DATA_274C = 0
+       SOC  @PRESCAN_DATA_2744,@PRESCAN_DATA_274C    ;283A turn on bits of PRESCAN_DATA_2744 in PRESCAN_DATA_274C [>1000]
+       BL   @TOKEN_FETCH_NEXT                        ;2840 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;2844 test byte R8 against zero
+       JGT  PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2  ;2846 if greater, signed, go to PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2
+       JEQ  PRESCAN_SCAN_PROGRAM_282E                ;2848 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_282E
+       CB   R8,@PRESCAN_DATA_26B4+1                  ;284A compare byte R8 with PRESCAN_DATA_26B4+1 [>8A DIM]
+       JNE  PRESCAN_SCAN_PROGRAM_2854                ;284E if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_2854
+       B    @PRESCAN_SCAN_DIM_CALL_FETCH_NEXT4       ;2850 go to PRESCAN_SCAN_DIM_CALL_FETCH_NEXT4
+PRESCAN_SCAN_PROGRAM_2854
+       CB   R8,@PRESCAN_DATA_26CC+1                  ;2854 compare byte R8 with PRESCAN_DATA_26CC+1 [>EC ALL]
+       JNE  PRESCAN_SCAN_PROGRAM_282E                ;2858 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_282E
+       MOV  @PRESCAN_DATA_2758,R0                    ;285A copy PRESCAN_DATA_2758 to R0
+       JNE  PRESCAN_SCAN_PROGRAM_282E                ;285E if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_282E
+       SOC  @PRESCAN_DATA_2744,@PRESCAN_DATA_2758    ;2860 turn on bits of PRESCAN_DATA_2744 in PRESCAN_DATA_2758 [>1000]
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ;2866 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2
+       BL   @PRESCAN_COLLECT_NAME                    ;286A call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;286E call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;2872 test R0 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_287E                ;2874 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_287E
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;2876 call PRESCAN_ADD_LIST_ENTRY
+       BL   @PRESCAN_RESERVE_ONE_VALUE               ;287A call PRESCAN_RESERVE_ONE_VALUE
+PRESCAN_SCAN_PROGRAM_287E
+       MOVB R8,R8                                    ;287E test byte R8 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_27C4                ;2880 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_27C4
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;2882 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JNE  PRESCAN_SCAN_PROGRAM_282E                ;2886 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_282E
+       BL   @TOKEN_FETCH_NEXT                        ;2888 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;288C test byte R8 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_27C4                ;288E if equal (or zero), go to PRESCAN_SCAN_PROGRAM_27C4
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2  ;2890 go to PRESCAN_SCAN_PROGRAM_CALL_COLLECT_NAME2
+PRESCAN_SCAN_PROGRAM_2892
+       MOV  @PRESCAN_DATA_2756,R0                    ;2892 copy PRESCAN_DATA_2756 to R0
+       JNE  PRESCAN_SCAN_PROGRAM_28EA                ;2896 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_28EA
+       SETO @PRESCAN_DATA_2756                       ;2898 PRESCAN_DATA_2756 = >FFFF (all bits on)
+       BL   @TOKEN_FETCH_NEXT                        ;289C call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CE                    ;28A0 compare byte R8 with PRESCAN_DATA_26CE [>F1 BASE]
+       JNE  PRESCAN_SCAN_PROGRAM_28EA                ;28A4 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_28EA
+       BL   @TOKEN_FETCH_NEXT                        ;28A6 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;28AA compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JNE  PRESCAN_SCAN_PROGRAM_28EA                ;28AE if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_28EA
+       BL   @TOKEN_FETCH_NEXT                        ;28B0 call TOKEN_FETCH_NEXT
+       MOV  R8,R2                                    ;28B4 copy R8 to R2
+       SRL  R2,8                                     ;28B6 shift R2 right by 8 bits
+       MOV  @PAD_PROGRAM_PTR,R0                      ;28B8 copy PAD_PROGRAM_PTR to R0
+       A    R2,@PAD_PROGRAM_PTR                      ;28BC add R2 to PAD_PROGRAM_PTR
+       LI   R1,CARTVARS_ARGUMENTS                    ;28C0 R1 = address of CARTVARS_ARGUMENTS
+       MOVB R8,*R1+                                  ;28C4 copy byte R8 to the value at R1 (then step R1)
+       BL   @BANKCALL_INDEXED                        ;28C6 call BANKCALL_INDEXED
+       DATA >1023                                    ;28CA inline: call BANKCOPY_COPY_BYTES in bank 0
+       LI   R1,CARTVARS_ARGUMENTS                    ;28CC R1 = address of CARTVARS_ARGUMENTS
+       DECT R9                                       ;28D0 make room on the data stack
+       MOV  R1,*R9                                   ;28D2 push R1 on the data stack
+       BL   @INTTEXT_FROM_DIGITS                     ;28D4 call INTTEXT_FROM_DIGITS
+       MOV  @PAD_FAC,R0                              ;28D8 copy PAD_FAC to R0
+       JEQ  PRESCAN_SCAN_PROGRAM_28F2                ;28DC if equal (or zero), go to PRESCAN_SCAN_PROGRAM_28F2
+       COC  @PRESCAN_DATA_274A,R0                    ;28DE test that all bits of PRESCAN_DATA_274A are on in R0 [>0001]
+       JNE  PRESCAN_SCAN_PROGRAM_28EA                ;28E2 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_28EA
+       INC  @CARTVARS_OPTION_BASE                    ;28E4 add 1 to CARTVARS_OPTION_BASE
+       JMP  PRESCAN_SCAN_PROGRAM_28F6                ;28E8 go to PRESCAN_SCAN_PROGRAM_28F6
+PRESCAN_SCAN_PROGRAM_28EA
+       LI   R0,>0803                                 ;28EA error number: OPTION BASE ERROR
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;28EE go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_28F2
+       CLR  @CARTVARS_OPTION_BASE                    ;28F2 CARTVARS_OPTION_BASE = 0
+PRESCAN_SCAN_PROGRAM_28F6
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ;28F6 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_28FA
+       SOCB @PRESCAN_TEXT_PP+1,@PAD_SCREEN_OUTPUT    ;28FA turn on bits of byte PRESCAN_TEXT_PP+1 in PAD_SCREEN_OUTPUT
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING ;2900 go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT4
+       BL   @TOKEN_FETCH_NEXT                        ;2902 call TOKEN_FETCH_NEXT
+PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING
+       BL   @PRESCAN_TEST_PROGRAM_RUNNING            ;2906 call PRESCAN_TEST_PROGRAM_RUNNING
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;290A if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_LOOP3
+       LI   R0,>1B03                                 ;290C error number: ONLY LEGAL IN A PROGRAM
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2910 go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_GET_DATA_LINE
+       MOV  @PAD_DATA_LINE,R0                        ;2914 copy PAD_DATA_LINE to R0
+       JNE  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING2 ;2918 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING2
+       MOV  @PAD_LINE_PTR,@PAD_DATA_LINE             ;291A copy PAD_LINE_PTR to PAD_DATA_LINE
+       MOV  @PAD_PROGRAM_PTR,@PAD_DATA_PTR           ;2920 copy PAD_PROGRAM_PTR to PAD_DATA_PTR
+       MOVB R8,@PAD_DATA_CHAR                        ;2926 copy byte R8 to PAD_DATA_CHAR
+PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING2
+       BL   @PRESCAN_TEST_PROGRAM_RUNNING            ;292A call PRESCAN_TEST_PROGRAM_RUNNING
+       JEQ  PRESCAN_SCAN_PROGRAM_2932                ;292E if equal (or zero), go to PRESCAN_SCAN_PROGRAM_2932
+       JMP  PRESCAN_SCAN_PROGRAM_LOOP3               ;2930 go to PRESCAN_SCAN_PROGRAM_LOOP3
+PRESCAN_SCAN_PROGRAM_2932
+       B    @PRESCAN_SCAN_PROGRAM_29FC               ;2932 go to PRESCAN_SCAN_PROGRAM_29FC
+PRESCAN_SCAN_PROGRAM_2936
+       INC  @PAD_SCREEN_OUTPUT                       ;2936 add 1 to PAD_SCREEN_OUTPUT
+       MOVB @PAD_SCREEN_OUTPUT,R0                    ;293A copy byte PAD_SCREEN_OUTPUT to R0
+       ANDI R0,>4000                                 ;293E keep only bits >4000 of R0
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2942 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_LOOP4
+       LI   R0,>0303                                 ;2944 error number: SYNTAX ERROR
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2948 go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_294C
+       MOV  @PAD_SCREEN_OUTPUT,R0                    ;294C copy PAD_SCREEN_OUTPUT to R0
+       ANDI R0,>40FF                                 ;2950 keep only bits >40FF of R0
+       MOVB R0,R0                                    ;2954 test byte R0 against zero
+       JNE  PRESCAN_SCAN_PROGRAM_LOOP4               ;2956 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_LOOP4
+       DEC  R0                                       ;2958 subtract 1 from R0
+       SWPB R0                                       ;295A swap the two bytes of R0
+       MOVB R0,@PAD_SCREEN_OUTPUT+1                  ;295C copy byte R0 to PAD_SCREEN_OUTPUT+1
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2960 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       JGT  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2962 if greater, signed, go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       JMP  PRESCAN_SCAN_PROGRAM_2A40                ;2964 go to PRESCAN_SCAN_PROGRAM_2A40
+PRESCAN_SCAN_PROGRAM_2966
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;2966 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5
+       BL   @TOKEN_FETCH_NEXT                        ;2968 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CC                    ;296C compare byte R8 with PRESCAN_DATA_26CC [>C9]
+       JEQ  PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR    ;2970 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR
+       CB   R8,@PRESCAN_DATA_26AC+1                  ;2972 compare byte R8 with PRESCAN_DATA_26AC+1 [>82 ::]
+       JEQ  PRESCAN_SCAN_PROGRAM_2980                ;2976 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_2980
+       MOVB R8,R8                                    ;2978 test byte R8 against zero
+       JEQ  PRESCAN_SCAN_PROGRAM_297E                ;297A if equal (or zero), go to PRESCAN_SCAN_PROGRAM_297E
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5    ;297C go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5
+PRESCAN_SCAN_PROGRAM_297E
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;297E go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+PRESCAN_SCAN_PROGRAM_2980
+       JMP  PRESCAN_SCAN_PROGRAM_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT ;2980 go to PRESCAN_SCAN_PROGRAM_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT
+PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR
+       INCT @PAD_PROGRAM_PTR                         ;2982 add 2 to PAD_PROGRAM_PTR
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5    ;2986 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT5
+PRESCAN_SCAN_PROGRAM_2988
+       CB   R8,@PRESCAN_DATA_26CC                    ;2988 compare byte R8 with PRESCAN_DATA_26CC [>C9]
+       JH   PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;298C if higher, unsigned, go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       JEQ  PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR2   ;298E if equal (or zero), go to PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR2
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;2990 compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT7    ;2994 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT7
+       CB   R8,@PRESCAN_DATA_26CA                    ;2996 compare byte R8 with PRESCAN_DATA_26CA [>C7]
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT7    ;299A if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT7
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       BL   @TOKEN_FETCH_NEXT                        ;299C call TOKEN_FETCH_NEXT
+       B    @PRESCAN_SCAN_PROGRAM_27A6               ;29A0 go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_SCAN_PROGRAM_STEP_PROGRAM_PTR2
+       INCT @PAD_PROGRAM_PTR                         ;29A4 add 2 to PAD_PROGRAM_PTR
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;29A8 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT7
+       BL   @TOKEN_FETCH_NEXT                        ;29AA call TOKEN_FETCH_NEXT
+       MOV  R8,R2                                    ;29AE copy R8 to R2
+       SRL  R2,8                                     ;29B0 shift R2 right by 8 bits
+       A    R2,@PAD_PROGRAM_PTR                      ;29B2 add R2 to PAD_PROGRAM_PTR
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6    ;29B6 go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT8
+       BL   @TOKEN_FETCH_NEXT                        ;29B8 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_TEXT_PP+1                    ;29BC compare byte R8 with PRESCAN_TEXT_PP+1
+       JNE  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;29C0 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+       BL   @TOKEN_FETCH_NEXT                        ;29C2 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_TEXT_PP+2                    ;29C6 compare byte R8 with PRESCAN_TEXT_PP+2
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT9    ;29CA if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT9
+       CB   R8,@PRESCAN_TEXT_PP+3                    ;29CC compare byte R8 with PRESCAN_TEXT_PP+3
+       JEQ  PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT9    ;29D0 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT9
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;29D2 go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT9
+       BL   @TOKEN_FETCH_NEXT                        ;29D4 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_TEXT_PP+4                    ;29D8 compare byte R8 with PRESCAN_TEXT_PP+4
+       JNE  PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP       ;29DC if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP
+       INC  @PRESCAN_DATA_275E                       ;29DE add 1 to PRESCAN_DATA_275E
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;29E2 go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP
+       CB   R8,@PRESCAN_TEXT_PP+5                    ;29E4 compare byte R8 with PRESCAN_TEXT_PP+5
+       JNE  PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP2      ;29E8 if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP2
+       CLR  @PRESCAN_DATA_275E                       ;29EA PRESCAN_DATA_275E = 0
+       JMP  PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3 ;29EE go to PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+PRESCAN_SCAN_PROGRAM_CHECK_TEXT_PP2
+       CB   R8,@PRESCAN_TEXT_PP+6                    ;29F0 compare byte R8 with PRESCAN_TEXT_PP+6
+       JEQ  PRESCAN_SCAN_PROGRAM_2A2E                ;29F4 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_2A2E
+PRESCAN_SCAN_PROGRAM_CALL_TEST_PROGRAM_RUNNING3
+       BL   @PRESCAN_TEST_PROGRAM_RUNNING            ;29F6 call PRESCAN_TEST_PROGRAM_RUNNING
+       JNE  PRESCAN_SCAN_PROGRAM_2A2E                ;29FA if not equal (or not zero), go to PRESCAN_SCAN_PROGRAM_2A2E
+PRESCAN_SCAN_PROGRAM_29FC
+       LI   R0,PRESCAN_DATA_274C                     ;29FC R0 = address of PRESCAN_DATA_274C
+PRESCAN_SCAN_PROGRAM_LOOP5
+       CLR  *R0+                                     ;2A00 the value at R0 (then step R0) = 0
+       CI   R0,PRESCAN_DATA_2754                     ;2A02 compare R0 with the address PRESCAN_DATA_2754
+       JL   PRESCAN_SCAN_PROGRAM_LOOP5               ;2A06 if lower, unsigned, go to PRESCAN_SCAN_PROGRAM_LOOP5
+       S    @PRESCAN_DATA_2746,@PAD_LINE_PTR         ;2A08 subtract PRESCAN_DATA_2746 from PAD_LINE_PTR [>0004]
+       MOV  @PAD_LINE_PTR,R0                         ;2A0E copy PAD_LINE_PTR to R0
+       C    R0,@PAD_LINE_TABLE_END                   ;2A12 compare R0 with PAD_LINE_TABLE_END
+       JL   PRESCAN_SCAN_PROGRAM_2A2E                ;2A16 if lower, unsigned, go to PRESCAN_SCAN_PROGRAM_2A2E
+       INCT R0                                       ;2A18 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;2A1A call BANKCALL_INDEXED
+       DATA >1024                                    ;2A1E inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_PROGRAM_PTR                      ;2A20 copy R1 to PAD_PROGRAM_PTR
+       SZCB @PRESCAN_TEXT_PP+1,@PAD_SCREEN_OUTPUT    ;2A24 turn off bits of byte PRESCAN_TEXT_PP+1 in PAD_SCREEN_OUTPUT
+PRESCAN_SCAN_PROGRAM_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT    ;2A2A go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT
+PRESCAN_SCAN_PROGRAM_2A2E
+       MOV  @PRESCAN_DATA_275C,R0                    ;2A2E copy PRESCAN_DATA_275C to R0
+       JEQ  PRESCAN_SCAN_PROGRAM_2A3A                ;2A32 if equal (or zero), go to PRESCAN_SCAN_PROGRAM_2A3A
+       MOV  R0,@PAD_VARIABLE_LIST                    ;2A34 copy R0 to PAD_VARIABLE_LIST
+       CLR  R0                                       ;2A38 R0 = 0
+PRESCAN_SCAN_PROGRAM_2A3A
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;2A3A copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JEQ  PRESCAN_SCAN_PROGRAM_RETURN              ;2A3E if equal (or zero), go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_PROGRAM_2A40
+       LI   R0,>0E03                                 ;2A40 error number: FOR-NEXT NESTING
+PRESCAN_SCAN_PROGRAM_RETURN
+       B    @BANKRETURN_TO_BANK_3                    ;2A44 go to BANKRETURN_TO_BANK_3
+*
+* --- PRESCAN_ADD_LIST_ENTRY
+* Called from 8 places
+PRESCAN_ADD_LIST_ENTRY
+       DECT R10                                      ;2A48 make room on the return stack
+       MOV  R11,*R10                                 ;2A4A save the return address
+       LI   R3,PAD_FAC                               ;2A4C R3 = address of PAD_FAC
+       MOV  @PRESCAN_DATA_274E,R4                    ;2A50 copy PRESCAN_DATA_274E to R4
+       MOV  R4,@PRESCAN_DATA_2750                    ;2A54 copy R4 to PRESCAN_DATA_2750
+       INCT R4                                       ;2A58 add 2 to R4
+       MOV  @PAD_FREE_PTR,*R4                        ;2A5A copy PAD_FREE_PTR to the value at R4
+       MOV  @PAD_FREE_PTR,R4                         ;2A5E copy PAD_FREE_PTR to R4
+       MOV  R4,R14                                   ;2A62 copy R4 to R14
+       MOV  R4,@PRESCAN_DATA_274E                    ;2A64 copy R4 to PRESCAN_DATA_274E
+       MOV  @PRESCAN_DATA_274C,R15                   ;2A68 copy PRESCAN_DATA_274C to R15
+       CLR  *R4+                                     ;2A6C the value at R4 (then step R4) = 0
+       CLR  *R4+                                     ;2A6E the value at R4 (then step R4) = 0
+       MOVB *R3,R2                                   ;2A70 copy the byte at R3 to R2
+       SRL  R2,8                                     ;2A72 shift R2 right by 8 bits
+       INC  R2                                       ;2A74 add 1 to R2
+PRESCAN_ADD_LIST_ENTRY_LOOP
+       MOVB *R3+,*R4+                                ;2A76 copy the byte at R3 (then step R3) to the value at R4 (then step R4)
+       DEC  R2                                       ;2A78 subtract 1 from R2
+       JNE  PRESCAN_ADD_LIST_ENTRY_LOOP              ;2A7A if not equal (or not zero), go to PRESCAN_ADD_LIST_ENTRY_LOOP
+       MOVB @PAD_FAC,R5                              ;2A7C copy byte PAD_FAC to R5
+       SRL  R5,8                                     ;2A80 shift R5 right by 8 bits
+       INC  R5                                       ;2A82 add 1 to R5
+       COC  @PRESCAN_DATA_274A,R5                    ;2A84 test that all bits of PRESCAN_DATA_274A are on in R5 [>0001]
+       JEQ  PRESCAN_ADD_LIST_ENTRY_2A9E              ;2A88 if equal (or zero), go to PRESCAN_ADD_LIST_ENTRY_2A9E
+PRESCAN_ADD_LIST_ENTRY_LOOP2
+       C    *R5+,*R5+                                ;2A8A compare the value at R5 (then step R5) with the value at R5 (then step R5)
+       SOC  R5,R15                                   ;2A8C turn on bits of R5 in R15
+       MOV  R15,*R14                                 ;2A8E copy R15 to the value at R14
+       COC  @PRESCAN_DATA_273C,R15                   ;2A90 test that all bits of PRESCAN_DATA_273C are on in R15 [>4000]
+       JEQ  PRESCAN_ADD_LIST_ENTRY_2AA4              ;2A94 if equal (or zero), go to PRESCAN_ADD_LIST_ENTRY_2AA4
+PRESCAN_ADD_LIST_ENTRY_LOOP3
+       MOV  R4,@PAD_FREE_PTR                         ;2A96 copy R4 to PAD_FREE_PTR
+       MOV  *R10+,R11                                ;2A9A restore the return address
+       B    *R11                                     ;2A9C return to the caller
+PRESCAN_ADD_LIST_ENTRY_2A9E
+       INC  R5                                       ;2A9E add 1 to R5
+       INC  R4                                       ;2AA0 add 1 to R4
+       JMP  PRESCAN_ADD_LIST_ENTRY_LOOP2             ;2AA2 go to PRESCAN_ADD_LIST_ENTRY_LOOP2
+PRESCAN_ADD_LIST_ENTRY_2AA4
+       MOV  R6,*R4+                                  ;2AA4 copy R6 to the value at R4 (then step R4)
+       CLR  *R4+                                     ;2AA6 the value at R4 (then step R4) = 0
+       JMP  PRESCAN_ADD_LIST_ENTRY_LOOP3             ;2AA8 go to PRESCAN_ADD_LIST_ENTRY_LOOP3
+*
+* --- PRESCAN_RESERVE_ONE_VALUE
+* Reserve and clear memory for one value
+* Called from 4 places
+PRESCAN_RESERVE_ONE_VALUE
+       LI   R1,>0001                                 ;2AAA R1 = >0001 (1)
+*
+* --- PRESCAN_RESERVE_VALUES
+* Reserve and clear memory for R1 values, or stop with MEMORY FULL
+* Called from 1 place
+PRESCAN_RESERVE_VALUES
+       MOV  @PRESCAN_DATA_274C,R0                    ;2AAE copy PRESCAN_DATA_274C to R0
+       COC  @PRESCAN_DATA_2742,R0                    ;2AB2 test that all bits of PRESCAN_DATA_2742 are on in R0 [>2000]
+       JEQ  PRESCAN_RESERVE_VALUES_GET_FREE_PTR      ;2AB6 if equal (or zero), go to PRESCAN_RESERVE_VALUES_GET_FREE_PTR
+       COC  @PRESCAN_DATA_2744,R0                    ;2AB8 test that all bits of PRESCAN_DATA_2744 are on in R0 [>1000]
+       JEQ  PRESCAN_RESERVE_VALUES_GET_FREE_PTR      ;2ABC if equal (or zero), go to PRESCAN_RESERVE_VALUES_GET_FREE_PTR
+       SLA  R1,2                                     ;2ABE shift R1 left by 2 bits
+PRESCAN_RESERVE_VALUES_GET_FREE_PTR
+       MOV  @PAD_FREE_PTR,R4                         ;2AC0 copy PAD_FREE_PTR to R4
+       MOV  @PRESCAN_DATA_2760,R5                    ;2AC4 copy PRESCAN_DATA_2760 to R5
+       SRL  R5,1                                     ;2AC8 shift R5 right by 1 bit
+       C    R1,R5                                    ;2ACA compare R1 with R5
+       JH   PRESCAN_RESERVE_VALUES_2AE2              ;2ACC if higher, unsigned, go to PRESCAN_RESERVE_VALUES_2AE2
+       S    R1,R5                                    ;2ACE subtract R1 from R5
+       SLA  R5,1                                     ;2AD0 shift R5 left by 1 bit
+       MOV  R5,@PRESCAN_DATA_2760                    ;2AD2 copy R5 to PRESCAN_DATA_2760
+PRESCAN_RESERVE_VALUES_LOOP
+       CLR  *R4+                                     ;2AD6 the value at R4 (then step R4) = 0
+       DEC  R1                                       ;2AD8 subtract 1 from R1
+       JNE  PRESCAN_RESERVE_VALUES_LOOP              ;2ADA if not equal (or not zero), go to PRESCAN_RESERVE_VALUES_LOOP
+       MOV  R4,@PAD_FREE_PTR                         ;2ADC copy R4 to PAD_FREE_PTR
+       B    *R11                                     ;2AE0 return to the caller
+PRESCAN_RESERVE_VALUES_2AE2
+       MOV  @PRESCAN_DATA_2750,R4                    ;2AE2 copy PRESCAN_DATA_2750 to R4
+       INCT R4                                       ;2AE6 add 2 to R4
+       CLR  *R4                                      ;2AE8 the value at R4 = 0
+       MOV  @PRESCAN_DATA_274E,R0                    ;2AEA copy PRESCAN_DATA_274E to R0
+PRESCAN_RESERVE_VALUES_LOOP2
+       CLR  *R0+                                     ;2AEE the value at R0 (then step R0) = 0
+       C    R0,@PAD_FREE_PTR                         ;2AF0 compare R0 with PAD_FREE_PTR
+       JL   PRESCAN_RESERVE_VALUES_LOOP2             ;2AF4 if lower, unsigned, go to PRESCAN_RESERVE_VALUES_LOOP2
+       MOV  @PRESCAN_DATA_274E,@PAD_FREE_PTR         ;2AF6 copy PRESCAN_DATA_274E to PAD_FREE_PTR
+       MOV  @CARTVARS_MEMORY_HIGH,R5                 ;2AFC copy CARTVARS_MEMORY_HIGH to R5
+       S    @PAD_FREE_PTR,R5                         ;2B00 subtract PAD_FREE_PTR from R5
+       MOV  R5,@PRESCAN_DATA_2760                    ;2B04 copy R5 to PRESCAN_DATA_2760
+       LI   R0,>0B03                                 ;2B08 error number: MEMORY FULL
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2B0C go to PRESCAN_SCAN_PROGRAM_RETURN
+*
+* --- PRESCAN_COUNT_FREE_MEMORY
+* Work out how much room is left for variables
+* Called from 1 place
+PRESCAN_COUNT_FREE_MEMORY
+       MOV  @CARTVARS_MEMORY_HIGH,R1                 ;2B10 copy CARTVARS_MEMORY_HIGH to R1
+       MOV  @PAD_FREE_PTR,R0                         ;2B14 copy PAD_FREE_PTR to R0
+       JEQ  PRESCAN_COUNT_FREE_MEMORY_GET_MEMORY_LOW ;2B18 if equal (or zero), go to PRESCAN_COUNT_FREE_MEMORY_GET_MEMORY_LOW
+PRESCAN_COUNT_FREE_MEMORY_LOOP
+       S    R0,R1                                    ;2B1A subtract R0 from R1
+       MOV  R1,@PRESCAN_DATA_2760                    ;2B1C copy R1 to PRESCAN_DATA_2760
+       B    *R11                                     ;2B20 return to the caller
+PRESCAN_COUNT_FREE_MEMORY_GET_MEMORY_LOW
+       MOV  @CARTVARS_MEMORY_LOW,R0                  ;2B22 copy CARTVARS_MEMORY_LOW to R0
+       JMP  PRESCAN_COUNT_FREE_MEMORY_LOOP           ;2B26 go to PRESCAN_COUNT_FREE_MEMORY_LOOP
+*
+* --- PRESCAN_SCAN_CALL
+* Scan CALL: add the subprogram name to the list if it is new
+PRESCAN_SCAN_CALL
+       BL   @TOKEN_FETCH_NEXT                        ;2B28 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;2B2C compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JNE  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2B30 if not equal (or not zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       BL   @TOKEN_FETCH_NEXT                        ;2B32 call TOKEN_FETCH_NEXT
+       MOV  R8,R2                                    ;2B36 copy R8 to R2
+       SRL  R2,8                                     ;2B38 shift R2 right by 8 bits
+       MOV  R2,R7                                    ;2B3A copy R2 to R7
+       LI   R1,PAD_FAC                               ;2B3C R1 = address of PAD_FAC
+       MOVB R8,*R1+                                  ;2B40 copy byte R8 to the value at R1 (then step R1)
+       MOV  @PAD_PROGRAM_PTR,R0                      ;2B42 copy PAD_PROGRAM_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;2B46 call BANKCALL_INDEXED
+       DATA >1023                                    ;2B4A inline: call BANKCOPY_COPY_BYTES in bank 0
+       A    R7,@PAD_PROGRAM_PTR                      ;2B4C add R7 to PAD_PROGRAM_PTR
+       BL   @PRESCAN_FIND_IN_SUBPROGRAMS             ;2B50 call PRESCAN_FIND_IN_SUBPROGRAMS
+       MOV  R0,R0                                    ;2B54 test R0 against zero
+       JEQ  PRESCAN_SCAN_CALL_CALL_FETCH_NEXT2       ;2B56 if equal (or zero), go to PRESCAN_SCAN_CALL_CALL_FETCH_NEXT2
+       BL   @PRESCAN_FIND_BUILTIN_CALL               ;2B58 call PRESCAN_FIND_BUILTIN_CALL
+       SOCB @PRESCAN_DATA_273C,@PRESCAN_DATA_274C    ;2B5C turn on bits of byte PRESCAN_DATA_273C in PRESCAN_DATA_274C [>40 '@']
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;2B62 call PRESCAN_ADD_LIST_ENTRY
+PRESCAN_SCAN_CALL_CALL_FETCH_NEXT2
+       BL   @TOKEN_FETCH_NEXT                        ;2B66 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;2B6A compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JEQ  PRESCAN_SCAN_CALL_CALL_FETCH_NEXT3       ;2B6E if equal (or zero), go to PRESCAN_SCAN_CALL_CALL_FETCH_NEXT3
+PRESCAN_SCAN_CALL_LOOP2
+       CLR  @PRESCAN_DATA_274C                       ;2B70 PRESCAN_DATA_274C = 0
+       B    @PRESCAN_SCAN_PROGRAM_27A6               ;2B74 go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_SCAN_CALL_CALL_FETCH_NEXT3
+       BL   @TOKEN_FETCH_NEXT                        ;2B78 call TOKEN_FETCH_NEXT
+       JMP  PRESCAN_SCAN_CALL_LOOP2                  ;2B7C go to PRESCAN_SCAN_CALL_LOOP2
+PRESCAN_SCAN_CALL_LOOP3
+       JMP  PRESCAN_RESERVE_VALUES_2AE2              ;2B7E go to PRESCAN_RESERVE_VALUES_2AE2
+*
+* --- PRESCAN_SCAN_DIM
+* Scan DIM: read the sizes and reserve the array
+PRESCAN_SCAN_DIM
+       CLR  @PRESCAN_DATA_274C                       ;2B80 PRESCAN_DATA_274C = 0
+PRESCAN_SCAN_DIM_CALL_FETCH_NEXT4
+       SETO @PRESCAN_DATA_2756                       ;2B84 PRESCAN_DATA_2756 = >FFFF (all bits on)
+       BL   @TOKEN_FETCH_NEXT                        ;2B88 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;2B8C test byte R8 against zero
+       JEQ  PRESCAN_SCAN_DIM_2C0C                    ;2B8E if equal (or zero), go to PRESCAN_SCAN_DIM_2C0C
+       JLT  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2B90 if less, signed, go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       BL   @PRESCAN_COLLECT_NAME                    ;2B92 call PRESCAN_COLLECT_NAME
+       BL   @PRESCAN_FIND_IN_VARIABLES               ;2B96 call PRESCAN_FIND_IN_VARIABLES
+       MOV  R0,R0                                    ;2B9A test R0 against zero
+       JEQ  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2B9C if equal (or zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       BL   @PRESCAN_ADD_LIST_ENTRY                  ;2B9E call PRESCAN_ADD_LIST_ENTRY
+       CLR  R15                                      ;2BA2 R15 = 0
+       MOV  @PAD_FREE_PTR,R4                         ;2BA4 copy PAD_FREE_PTR to R4
+       CB   R8,@PRESCAN_DATA_26C8+1                  ;2BA8 compare byte R8 with PRESCAN_DATA_26C8+1 [>B7 (]
+       JNE  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN ;2BAC if not equal (or not zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_DIM_LOOP4
+       BL   @TOKEN_FETCH_NEXT                        ;2BAE call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;2BB2 compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JEQ  PRESCAN_SCAN_DIM_CALL_FETCH_NEXT5        ;2BB6 if equal (or zero), go to PRESCAN_SCAN_DIM_CALL_FETCH_NEXT5
+PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN
+       LI   R0,>0303                                 ;2BB8 error number: SYNTAX ERROR
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2BBC go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_DIM_CALL_FETCH_NEXT5
+       BL   @TOKEN_FETCH_NEXT                        ;2BC0 call TOKEN_FETCH_NEXT
+       MOV  R8,R2                                    ;2BC4 copy R8 to R2
+       SRL  R2,8                                     ;2BC6 shift R2 right by 8 bits
+       LI   R1,CARTVARS_ARGUMENTS                    ;2BC8 R1 = address of CARTVARS_ARGUMENTS
+       MOVB R8,*R1+                                  ;2BCC copy byte R8 to the value at R1 (then step R1)
+PRESCAN_SCAN_DIM_LOOP5
+       BL   @TOKEN_FETCH_NEXT                        ;2BCE call TOKEN_FETCH_NEXT
+       MOVB R8,*R1+                                  ;2BD2 copy byte R8 to the value at R1 (then step R1)
+       DEC  R2                                       ;2BD4 subtract 1 from R2
+       JNE  PRESCAN_SCAN_DIM_LOOP5                   ;2BD6 if not equal (or not zero), go to PRESCAN_SCAN_DIM_LOOP5
+       LI   R0,CARTVARS_ARGUMENTS                    ;2BD8 R0 = address of CARTVARS_ARGUMENTS
+       DECT R9                                       ;2BDC make room on the data stack
+       MOV  R0,*R9                                   ;2BDE push R0 on the data stack
+       BL   @INTTEXT_FROM_DIGITS                     ;2BE0 call INTTEXT_FROM_DIGITS
+       MOV  R0,R0                                    ;2BE4 test R0 against zero
+       JNE  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2BE6 if not equal (or not zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       INC  @PAD_FAC                                 ;2BE8 add 1 to PAD_FAC
+       MOV  @PAD_FAC,*R4+                            ;2BEC copy PAD_FAC to the value at R4 (then step R4)
+       JLT  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2BF0 if less, signed, go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       INC  R15                                      ;2BF2 add 1 to R15
+       BL   @TOKEN_FETCH_NEXT                        ;2BF4 call TOKEN_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;2BF8 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JEQ  PRESCAN_SCAN_DIM_LOOP4                   ;2BFC if equal (or zero), go to PRESCAN_SCAN_DIM_LOOP4
+       CB   R8,@PRESCAN_DATA_26C8                    ;2BFE compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JEQ  PRESCAN_SCAN_DIM_GET_FREE_PTR            ;2C02 if equal (or zero), go to PRESCAN_SCAN_DIM_GET_FREE_PTR
+PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       LI   R0,>0303                                 ;2C04 error number: SYNTAX ERROR
+       B    @PRESCAN_SCAN_PROGRAM_RETURN             ;2C08 go to PRESCAN_SCAN_PROGRAM_RETURN
+PRESCAN_SCAN_DIM_2C0C
+       B    @PRESCAN_SCAN_PROGRAM_27A6               ;2C0C go to PRESCAN_SCAN_PROGRAM_27A6
+PRESCAN_SCAN_DIM_GET_FREE_PTR
+       MOV  R4,R14                                   ;2C10 copy R4 to R14
+       MOV  @PAD_FREE_PTR,R4                         ;2C12 copy PAD_FREE_PTR to R4
+       MOV  R14,@PAD_FREE_PTR                        ;2C16 copy R14 to PAD_FREE_PTR
+       MOV  R15,@PRESCAN_DATA_2754                   ;2C1A copy R15 to PRESCAN_DATA_2754
+       SLA  R15,8                                    ;2C1E shift R15 left by 8 bits
+       MOV  @PRESCAN_DATA_274E,R14                   ;2C20 copy PRESCAN_DATA_274E to R14
+       SOC  R15,*R14                                 ;2C24 turn on bits of R15 in the value at R14
+       SOC  @PRESCAN_DATA_273E,*R14                  ;2C26 turn on bits of PRESCAN_DATA_273E in the value at R14 [>0800]
+       MOV  @PRESCAN_DATA_2754,R3                    ;2C2A copy PRESCAN_DATA_2754 to R3
+       MOV  *R4+,R1                                  ;2C2E copy the value at R4 (then step R4) to R1
+       JEQ  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2C30 if equal (or zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+PRESCAN_SCAN_DIM_LOOP6
+       DEC  R3                                       ;2C32 subtract 1 from R3
+       JEQ  PRESCAN_SCAN_DIM_2C44                    ;2C34 if equal (or zero), go to PRESCAN_SCAN_DIM_2C44
+       MOV  R1,R0                                    ;2C36 copy R1 to R0
+       MOV  *R4+,R2                                  ;2C38 copy the value at R4 (then step R4) to R2
+       INC  R2                                       ;2C3A add 1 to R2
+       MPY  R2,R0                                    ;2C3C multiply R2 by R0
+       MOV  R0,R0                                    ;2C3E test R0 against zero
+       JEQ  PRESCAN_SCAN_DIM_LOOP6                   ;2C40 if equal (or zero), go to PRESCAN_SCAN_DIM_LOOP6
+PRESCAN_SCAN_DIM_LOOP7
+       JMP  PRESCAN_SCAN_CALL_LOOP3                  ;2C42 go to PRESCAN_SCAN_CALL_LOOP3
+PRESCAN_SCAN_DIM_2C44
+       MOV  R1,R1                                    ;2C44 test R1 against zero
+       JLT  PRESCAN_SCAN_DIM_LOOP7                   ;2C46 if less, signed, go to PRESCAN_SCAN_DIM_LOOP7
+       JEQ  PRESCAN_SCAN_DIM_LOOP7                   ;2C48 if equal (or zero), go to PRESCAN_SCAN_DIM_LOOP7
+       BL   @PRESCAN_RESERVE_VALUES                  ;2C4A call PRESCAN_RESERVE_VALUES
+       MOV  @PRESCAN_DATA_2762,R0                    ;2C4E copy PRESCAN_DATA_2762 to R0
+       JNE  PRESCAN_ADD_DEFAULT_ARRAY_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT6 ;2C52 if not equal (or not zero), go to PRESCAN_ADD_DEFAULT_ARRAY_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       BL   @TOKEN_FETCH_NEXT                        ;2C54 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;2C58 test byte R8 against zero
+       JEQ  PRESCAN_SCAN_DIM_2C0C                    ;2C5A if equal (or zero), go to PRESCAN_SCAN_DIM_2C0C
+       CB   R8,@PRESCAN_DATA_26AE                    ;2C5C compare byte R8 with PRESCAN_DATA_26AE [>83 !]
+       JEQ  PRESCAN_SCAN_DIM_2C0C                    ;2C60 if equal (or zero), go to PRESCAN_SCAN_DIM_2C0C
+       CB   R8,@PRESCAN_DATA_26AC+1                  ;2C62 compare byte R8 with PRESCAN_DATA_26AC+1 [>82 ::]
+       JEQ  PRESCAN_SCAN_DIM_2C0C                    ;2C66 if equal (or zero), go to PRESCAN_SCAN_DIM_2C0C
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;2C68 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JNE  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2C6C if not equal (or not zero), go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+       B    @PRESCAN_SCAN_DIM                        ;2C6E go to PRESCAN_SCAN_DIM
+*
+* --- PRESCAN_ADD_DEFAULT_ARRAY
+* An array without DIM: count its subscripts and use size 10 for each
+PRESCAN_ADD_DEFAULT_ARRAY
+       SETO @PRESCAN_DATA_2762                       ;2C72 PRESCAN_DATA_2762 = >FFFF (all bits on)
+       SETO @PRESCAN_DATA_2756                       ;2C76 PRESCAN_DATA_2756 = >FFFF (all bits on)
+       CLR  R15                                      ;2C7A R15 = 0
+       MOV  @PAD_FREE_PTR,R4                         ;2C7C copy PAD_FREE_PTR to R4
+PRESCAN_ADD_DEFAULT_ARRAY_LOOP8
+       LI   R1,>000B                                 ;2C80 R1 = >000B (11)
+       MOV  R1,*R4+                                  ;2C84 copy R1 to the value at R4 (then step R4)
+       INC  R15                                      ;2C86 add 1 to R15
+PRESCAN_ADD_DEFAULT_ARRAY_LOOP9
+       BL   @TOKEN_FETCH_NEXT                        ;2C88 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;2C8C test byte R8 against zero
+       JGT  PRESCAN_ADD_DEFAULT_ARRAY_LOOP9          ;2C8E if greater, signed, go to PRESCAN_ADD_DEFAULT_ARRAY_LOOP9
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;2C90 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JEQ  PRESCAN_ADD_DEFAULT_ARRAY_LOOP8          ;2C94 if equal (or zero), go to PRESCAN_ADD_DEFAULT_ARRAY_LOOP8
+       CB   R8,@PRESCAN_DATA_26C8                    ;2C96 compare byte R8 with PRESCAN_DATA_26C8 [>B6 )]
+       JEQ  PRESCAN_SCAN_DIM_GET_FREE_PTR            ;2C9A if equal (or zero), go to PRESCAN_SCAN_DIM_GET_FREE_PTR
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;2C9C compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JNE  PRESCAN_ADD_DEFAULT_ARRAY_LOOP9          ;2CA0 if not equal (or not zero), go to PRESCAN_ADD_DEFAULT_ARRAY_LOOP9
+       BL   @TOKEN_FETCH_NEXT                        ;2CA2 call TOKEN_FETCH_NEXT
+       SRL  R8,8                                     ;2CA6 shift R8 right by 8 bits
+       A    R8,@PAD_PROGRAM_PTR                      ;2CA8 add R8 to PAD_PROGRAM_PTR
+       CLR  R8                                       ;2CAC R8 = 0
+       JMP  PRESCAN_ADD_DEFAULT_ARRAY_LOOP9          ;2CAE go to PRESCAN_ADD_DEFAULT_ARRAY_LOOP9
+PRESCAN_ADD_DEFAULT_ARRAY_GO_TO_SCAN_PROGRAM_CALL_FETCH_NEXT6
+       CLR  @PRESCAN_DATA_2762                       ;2CB0 PRESCAN_DATA_2762 = 0
+       MOV  @PRESCAN_DATA_2758,@PRESCAN_DATA_274C    ;2CB4 copy PRESCAN_DATA_2758 to PRESCAN_DATA_274C
+       B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ;2CBA go to PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6
+*
+* --- PRESCAN_COLLECT_NAME
+* Called from 7 places
+PRESCAN_COLLECT_NAME
+       DECT R10                                      ;2CBE make room on the return stack
+       MOV  R11,*R10                                 ;2CC0 save the return address
+       LI   R3,PAD_FAC+1                             ;2CC2 R3 = address of PAD_FAC+1
+       CLR  R7                                       ;2CC6 R7 = 0
+       MOVB R8,*R3+                                  ;2CC8 copy byte R8 to the value at R3 (then step R3)
+       INC  R7                                       ;2CCA add 1 to R7
+PRESCAN_COLLECT_NAME_LOOP
+       BL   @TOKEN_FETCH_NEXT                        ;2CCC call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;2CD0 test byte R8 against zero
+       JLT  PRESCAN_COLLECT_NAME_SET_FAC             ;2CD2 if less, signed, go to PRESCAN_COLLECT_NAME_SET_FAC
+       JEQ  PRESCAN_COLLECT_NAME_SET_FAC             ;2CD4 if equal (or zero), go to PRESCAN_COLLECT_NAME_SET_FAC
+       CB   R8,@PRESCAN_DATA_26CE+1                  ;2CD6 compare byte R8 with PRESCAN_DATA_26CE+1 [>24]
+       JEQ  PRESCAN_COLLECT_NAME_2CE8                ;2CDA if equal (or zero), go to PRESCAN_COLLECT_NAME_2CE8
+       CB   R8,@PRESCAN_TEXT_PP                      ;2CDC compare byte R8 with PRESCAN_TEXT_PP
+       JEQ  PRESCAN_COLLECT_NAME_2D0C                ;2CE0 if equal (or zero), go to PRESCAN_COLLECT_NAME_2D0C
+PRESCAN_COLLECT_NAME_LOOP2
+       MOVB R8,*R3+                                  ;2CE2 copy byte R8 to the value at R3 (then step R3)
+       INC  R7                                       ;2CE4 add 1 to R7
+       JMP  PRESCAN_COLLECT_NAME_LOOP                ;2CE6 go to PRESCAN_COLLECT_NAME_LOOP
+PRESCAN_COLLECT_NAME_2CE8
+       MOV  @PRESCAN_DATA_274C,R0                    ;2CE8 copy PRESCAN_DATA_274C to R0
+       COC  @PRESCAN_DATA_2742,R0                    ;2CEC test that all bits of PRESCAN_DATA_2742 are on in R0 [>2000]
+       JEQ  PRESCAN_COLLECT_NAME_2CFE                ;2CF0 if equal (or zero), go to PRESCAN_COLLECT_NAME_2CFE
+       CLR  @PRESCAN_DATA_274C                       ;2CF2 PRESCAN_DATA_274C = 0
+       SOC  @PRESCAN_DATA_2742,@PRESCAN_DATA_274C    ;2CF6 turn on bits of PRESCAN_DATA_2742 in PRESCAN_DATA_274C [>2000]
+       JMP  PRESCAN_COLLECT_NAME_LOOP2               ;2CFC go to PRESCAN_COLLECT_NAME_LOOP2
+PRESCAN_COLLECT_NAME_2CFE
+       INCT R10                                      ;2CFE add 2 to R10
+       JMP  PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2 ;2D00 go to PRESCAN_SCAN_DIM_GO_TO_SCAN_PROGRAM_RETURN2
+PRESCAN_COLLECT_NAME_SET_FAC
+       SWPB R7                                       ;2D02 swap the two bytes of R7
+       MOVB R7,@PAD_FAC                              ;2D04 copy byte R7 to PAD_FAC
+       MOV  *R10+,R11                                ;2D08 restore the return address
+       B    *R11                                     ;2D0A return to the caller
+PRESCAN_COLLECT_NAME_2D0C
+       MOV  @PRESCAN_DATA_274C,R0                    ;2D0C copy PRESCAN_DATA_274C to R0
+       COC  @PRESCAN_DATA_2742,R0                    ;2D10 test that all bits of PRESCAN_DATA_2742 are on in R0 [>2000]
+       JEQ  PRESCAN_COLLECT_NAME_2CFE                ;2D14 if equal (or zero), go to PRESCAN_COLLECT_NAME_2CFE
+       SOC  @PRESCAN_DATA_2744,@PRESCAN_DATA_274C    ;2D16 turn on bits of PRESCAN_DATA_2744 in PRESCAN_DATA_274C [>1000]
+       JMP  PRESCAN_COLLECT_NAME_LOOP2               ;2D1C go to PRESCAN_COLLECT_NAME_LOOP2

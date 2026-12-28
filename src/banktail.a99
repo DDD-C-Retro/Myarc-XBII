@@ -1,0 +1,54 @@
+* ======================================================================
+* Module BANKTAIL - Last code in bank 3
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >FFA4
+*
+* One short routine that looks up a list of variables, then filler and
+* the interrupt and reset words at the end of memory.
+*
+* Routines:
+*   BANKTAIL_COUNT_INPUT_VARIABLES
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- BANKTAIL_COUNT_INPUT_VARIABLES
+* Count the variables in the list of INPUT
+* Called from 2 places
+BANKTAIL_COUNT_INPUT_VARIABLES
+       DECT R10                                      ;FFA4 make room on the return stack
+       MOV  R11,*R10                                 ;FFA6 save the return address
+       MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_608A       ;FFA8 copy PAD_PROGRAM_PTR to SYSDATA_VAR_608A
+       DEC  @SYSDATA_VAR_608A                        ;FFAE subtract 1 from SYSDATA_VAR_608A
+       CLR  @PAD_ITEM_COUNT                          ;FFB2 PAD_ITEM_COUNT = 0
+BANKTAIL_COUNT_INPUT_VARIABLES_LOOP
+       BL   @VARIABLE_FIND                           ;FFB6 call VARIABLE_FIND
+       INC  @PAD_ITEM_COUNT                          ;FFBA add 1 to PAD_ITEM_COUNT
+BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2
+       MOVB R8,R8                                    ;FFBE test byte R8 against zero
+       JEQ  INPUTITEM_READ_ITEM_LOOP2                ;FFC0 if equal (or zero), go to INPUTITEM_READ_ITEM_LOOP2
+       CB   R8,@MATHDATA_DATA_FE34                   ;FFC2 compare byte R8 with MATHDATA_DATA_FE34 [>82 ::]
+       JEQ  INPUTITEM_READ_ITEM_LOOP2                ;FFC6 if equal (or zero), go to INPUTITEM_READ_ITEM_LOOP2
+       CB   R8,@MATHDATA_DATA_FE34+1                 ;FFC8 compare byte R8 with MATHDATA_DATA_FE34+1 [>B3 ,]
+       JEQ  BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT ;FFCC if equal (or zero), go to BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT
+       LI   R0,>0303                                 ;FFCE error number: SYNTAX ERROR
+       BL   @ERROR_REPORT                            ;FFD2 call ERROR_REPORT
+BANKTAIL_COUNT_INPUT_VARIABLES_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;FFD6 call TOKEN_FETCH_NEXT
+       MOVB @PAD_SCREEN_OUTPUT+1,R11                 ;FFDA copy byte PAD_SCREEN_OUTPUT+1 to R11
+       JNE  BANKTAIL_COUNT_INPUT_VARIABLES_FFE6      ;FFDE if not equal (or not zero), go to BANKTAIL_COUNT_INPUT_VARIABLES_FFE6
+       BL   @VALUE_TEST_STATEMENT_END                ;FFE0 call VALUE_TEST_STATEMENT_END
+       JEQ  INPUTITEM_READ_ITEM_LOOP2                ;FFE4 if equal (or zero), go to INPUTITEM_READ_ITEM_LOOP2
+BANKTAIL_COUNT_INPUT_VARIABLES_FFE6
+       MOVB R8,R8                                    ;FFE6 test byte R8 against zero
+       JGT  BANKTAIL_COUNT_INPUT_VARIABLES_LOOP      ;FFE8 if greater, signed, go to BANKTAIL_COUNT_INPUT_VARIABLES_LOOP
+       JMP  BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2     ;FFEA go to BANKTAIL_COUNT_INPUT_VARIABLES_LOOP2
+       DATA >FFFF                                    ;FFEC constant, bytes 255 and 255
+       DATA >FFFF                                    ;FFEE constant, bytes 255 and 255
+       DATA >FFFF                                    ;FFF0 constant, bytes 255 and 255
+       DATA >FFFF                                    ;FFF2 constant, bytes 255 and 255
+       DATA >0000                                    ;FFF4 constant 0
+       DATA >0000                                    ;FFF6 constant 0
+       DATA >0460                                    ;FFF8 constant, bytes 4 and 96
+       DATA >58FA                                    ;FFFA constant, bytes 88 and 250
+       DATA >5026                                    ;FFFC constant, bytes 80 and 38
+       DATA >585C                                    ;FFFE constant, bytes 88 and 92

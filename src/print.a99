@@ -1,0 +1,327 @@
+* ======================================================================
+* Module PRINT - PRINT and DISPLAY
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >234A
+*
+* Prints to the screen or a file, including PRINT USING formats, TAB,
+* separators and DISPLAY options.
+*
+* Routines:
+*   PRINT_TEST_INTERNAL_FILE
+*   PRINT_CHOOSE_NEXT_ACTION
+*   PRINT_DISPLAY_STATEMENT
+*   PRINT_PRINT_STATEMENT
+*   PRINT_END_LINE
+*   PRINT_READ_TAB_ARG
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PRINT_TEST_INTERNAL_FILE
+* Equal if the output goes to a file of type INTERNAL
+* Called from 7 places
+PRINT_TEST_INTERNAL_FILE
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;234A copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JNE  PRINT_TEST_INTERNAL_FILE_2358            ;234E if not equal (or not zero), go to PRINT_TEST_INTERNAL_FILE_2358
+       MOVB @SYSDATA_PAB_OPCODE+1,R0                 ;2350 copy byte SYSDATA_PAB_OPCODE+1 to R0
+       SLA  R0,5                                     ;2354 shift R0 left by 5 bits
+       JOC  FILEIO_READ_REC_CLAUSE_LOOP              ;2356 if carry is set, go to FILEIO_READ_REC_CLAUSE_LOOP
+PRINT_TEST_INTERNAL_FILE_2358
+       MOV  R11,R11                                  ;2358 test R11 against zero
+       B    *R11                                     ;235A return to the caller
+*
+* --- PRINT_CHOOSE_NEXT_ACTION
+* Go to the part of PRINT that handles the separator that follows
+* Called from 2 places
+PRINT_CHOOSE_NEXT_ACTION
+       DECT R10                                      ;235C make room on the return stack
+       MOV  R11,*R10                                 ;235E save the return address
+       LI   R7,PRINT_PRINT_STATEMENT_25BC            ;2360 R7 = address of PRINT_PRINT_STATEMENT_25BC
+       BL   @VALUE_TEST_STATEMENT_END                ;2364 call VALUE_TEST_STATEMENT_END
+       JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;2368 if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
+       CB   R8,@PRINT_DATA_23AE                      ;236A compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       JH   PRINT_CHOOSE_NEXT_ACTION_RETURN          ;236E if higher, unsigned, go to PRINT_CHOOSE_NEXT_ACTION_RETURN
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;2370 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JL   PRINT_CHOOSE_NEXT_ACTION_RETURN          ;2374 if lower, unsigned, go to PRINT_CHOOSE_NEXT_ACTION_RETURN
+       LI   R7,PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT ;2376 R7 = address of PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT
+       BL   @PRINT_TEST_INTERNAL_FILE                ;237A call PRINT_TEST_INTERNAL_FILE
+       JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;237E if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
+       CB   R8,@FILEIO_DATA_22A8+1                   ;2380 compare byte R8 with FILEIO_DATA_22A8+1 [>B4 ;]
+       JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;2384 if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
+       LI   R7,PRINT_PRINT_STATEMENT_25AA            ;2386 R7 = address of PRINT_PRINT_STATEMENT_25AA
+       CB   R8,@PRINT_DATA_23AE                      ;238A compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       JEQ  PRINT_CHOOSE_NEXT_ACTION_2394            ;238E if equal (or zero), go to PRINT_CHOOSE_NEXT_ACTION_2394
+       LI   R7,PRINT_PRINT_STATEMENT_257A            ;2390 R7 = address of PRINT_PRINT_STATEMENT_257A
+PRINT_CHOOSE_NEXT_ACTION_2394
+       MOV  R7,*R10                                  ;2394 push R7 on the return stack
+PRINT_CHOOSE_NEXT_ACTION_RETURN
+       MOV  *R10+,R11                                ;2396 restore the return address
+       B    *R11                                     ;2398 return to the caller
+*
+* --- PRINT_DISPLAY_STATEMENT
+* Used for: statement DISPLAY
+PRINT_DISPLAY_STATEMENT
+       BL   @DISPLAYOPT_READ_ALL                     ;239A call DISPLAYOPT_READ_ALL
+       BL   @VALUE_TEST_STATEMENT_END                ;239E call VALUE_TEST_STATEMENT_END
+       JEQ  PRINT_PRINT_STATEMENT_2482               ;23A2 if equal (or zero), go to PRINT_PRINT_STATEMENT_2482
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;23A4 copy byte CARTVARS_VAR_7A20+14 to R0
+       JEQ  PRINT_PRINT_STATEMENT_248E               ;23A8 if equal (or zero), go to PRINT_PRINT_STATEMENT_248E
+       BL   @VALUE_EXPECT_TOKEN                      ;23AA call VALUE_EXPECT_TOKEN
+PRINT_DATA_23AE
+       DATA >B5DE                                    ;23AE inline: require token >B5 (:)
+       JMP  PRINT_PRINT_STATEMENT_248E               ;23B0 go to PRINT_PRINT_STATEMENT_248E
+*
+* --- PRINT_PRINT_STATEMENT
+* Used for: statement PRINT
+PRINT_PRINT_STATEMENT
+       CLR  @SYSDATA_VAR_6082                        ;23B2 SYSDATA_VAR_6082 = 0
+       BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;23B6 call DISPLAYOPT_SET_SCREEN_OUTPUT
+       CB   R8,@FILEIO_DATA_2164                     ;23BA compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       JNE  PRINT_PRINT_STATEMENT_248E               ;23BE if not equal (or not zero), go to PRINT_PRINT_STATEMENT_248E
+       BL   @FILEIO_READ_FILE_NUMBER                 ;23C0 call FILEIO_READ_FILE_NUMBER
+       ABS  @PAD_FAC                                 ;23C4 make PAD_FAC positive
+       JEQ  PRINT_PRINT_STATEMENT_CALL_TEST_STATEMENT_END ;23C8 if equal (or zero), go to PRINT_PRINT_STATEMENT_CALL_TEST_STATEMENT_END
+       MOV  R0,R0                                    ;23CA test R0 against zero
+       JNE  FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;23CC if not equal (or not zero), go to FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       MOVB @SYSDATA_PAB_OPCODE+1,R2                 ;23CE copy byte SYSDATA_PAB_OPCODE+1 to R2
+       SLA  R2,6                                     ;23D2 shift R2 left by 6 bits
+       JNC  PRINT_PRINT_STATEMENT_CHECK_PAB_OPCODE   ;23D4 if carry is clear, go to PRINT_PRINT_STATEMENT_CHECK_PAB_OPCODE
+       SLA  R2,1                                     ;23D6 shift R2 left by 1 bit
+       JNC  FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;23D8 if carry is clear, go to FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+PRINT_PRINT_STATEMENT_CHECK_PAB_OPCODE
+       CB   @SYSDATA_PAB_OPCODE,@PRINT_DATA_24A4+1   ;23DA compare byte SYSDATA_PAB_OPCODE with PRINT_DATA_24A4+1 [>02]
+       JNE  PRINT_PRINT_STATEMENT_SET_PAB_OPCODE     ;23E0 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_SET_PAB_OPCODE
+       MOVB @FILEIO_DATA_2000,@SYSDATA_FILE_NUMBER+1 ;23E2 copy byte FILEIO_DATA_2000 to SYSDATA_FILE_NUMBER+1 [>00]
+PRINT_PRINT_STATEMENT_SET_PAB_OPCODE
+       MOVB @SYSDATA_CONST_0003+1,@SYSDATA_PAB_OPCODE ;23E8 copy byte SYSDATA_CONST_0003+1 to SYSDATA_PAB_OPCODE [>03]
+       BL   @OUTPUT_POINT_TO_FILE_BUFFER             ;23EE call OUTPUT_POINT_TO_FILE_BUFFER
+       BL   @FILEIO_READ_REC_CLAUSE                  ;23F2 call FILEIO_READ_REC_CLAUSE
+       JEQ  PRINT_PRINT_STATEMENT_2408               ;23F6 if equal (or zero), go to PRINT_PRINT_STATEMENT_2408
+PRINT_PRINT_STATEMENT_CALL_TEST_STATEMENT_END
+       BL   @VALUE_TEST_STATEMENT_END                ;23F8 call VALUE_TEST_STATEMENT_END
+       JEQ  PRINT_PRINT_STATEMENT_2482               ;23FC if equal (or zero), go to PRINT_PRINT_STATEMENT_2482
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;23FE compare byte R8 with USING_READ_IMAGE_28C8+2
+       JNE  PRINT_PRINT_STATEMENT_EXPECT_COLON       ;2402 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_EXPECT_COLON
+       BL   @TOKEN_FETCH_NEXT                        ;2404 call TOKEN_FETCH_NEXT
+PRINT_PRINT_STATEMENT_2408
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;2408 copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JEQ  PRINT_PRINT_STATEMENT_2416               ;240C if equal (or zero), go to PRINT_PRINT_STATEMENT_2416
+       MOVB @SYSDATA_PAB_OPCODE+1,R0                 ;240E copy byte SYSDATA_PAB_OPCODE+1 to R0
+       SLA  R0,5                                     ;2412 shift R0 left by 5 bits
+       JOC  FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2414 if carry is set, go to FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+PRINT_PRINT_STATEMENT_2416
+       BL   @USING_READ_IMAGE                        ;2416 call USING_READ_IMAGE
+       BL   @USING_COPY_IMAGE                        ;241A call USING_COPY_IMAGE
+PRINT_PRINT_STATEMENT_LOOP
+       CLR  R14                                      ;241E R14 = 0
+PRINT_PRINT_STATEMENT_LOOP2
+       CB   @>7DFB(R14),@USING_DATA_2A56             ;2420 compare byte entry R14 of >7DFB with USING_DATA_2A56 [>23 '#']
+       JEQ  PRINT_PRINT_STATEMENT_2448               ;2426 if equal (or zero), go to PRINT_PRINT_STATEMENT_2448
+       C    R14,R15                                  ;2428 compare R14 with R15
+       JEQ  PRINT_PRINT_STATEMENT_2430               ;242A if equal (or zero), go to PRINT_PRINT_STATEMENT_2430
+       INC  R14                                      ;242C add 1 to R14
+       JMP  PRINT_PRINT_STATEMENT_LOOP2              ;242E go to PRINT_PRINT_STATEMENT_LOOP2
+PRINT_PRINT_STATEMENT_2430
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;2430 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JNE  PRINT_PRINT_STATEMENT_SET_LENGTH         ;2434 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_SET_LENGTH
+       MOV  R14,@PAD_LENGTH                          ;2436 copy R14 to PAD_LENGTH
+       BL   @OUTPUT_FILLED_IMAGE                     ;243A call OUTPUT_FILLED_IMAGE
+       BL   @OUTPUT_NEW_LINE                         ;243E call OUTPUT_NEW_LINE
+       BL   @USING_COPY_IMAGE                        ;2442 call USING_COPY_IMAGE
+       JMP  PRINT_PRINT_STATEMENT_LOOP               ;2446 go to PRINT_PRINT_STATEMENT_LOOP
+PRINT_PRINT_STATEMENT_2448
+       BL   @USING_FIND_FIELD_START                  ;2448 call USING_FIND_FIELD_START
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;244C compare byte R8 with USING_READ_IMAGE_28C8+2
+       JNE  PRINT_PRINT_STATEMENT_SET_LENGTH         ;2450 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_SET_LENGTH
+       BL   @USING_FILL_IN_VALUE                     ;2452 call USING_FILL_IN_VALUE
+       C    R14,R15                                  ;2456 compare R14 with R15
+       JL   PRINT_PRINT_STATEMENT_LOOP2              ;2458 if lower, unsigned, go to PRINT_PRINT_STATEMENT_LOOP2
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;245A compare byte R8 with USING_READ_IMAGE_28C8+2
+       JEQ  PRINT_PRINT_STATEMENT_LOOP2              ;245E if equal (or zero), go to PRINT_PRINT_STATEMENT_LOOP2
+PRINT_PRINT_STATEMENT_SET_LENGTH
+       MOV  R14,@PAD_LENGTH                          ;2460 copy R14 to PAD_LENGTH
+       BL   @OUTPUT_FILLED_IMAGE                     ;2464 call OUTPUT_FILLED_IMAGE
+       BL   @VALUE_TEST_STATEMENT_END                ;2468 call VALUE_TEST_STATEMENT_END
+       JEQ  PRINT_PRINT_STATEMENT_2482               ;246C if equal (or zero), go to PRINT_PRINT_STATEMENT_2482
+       BL   @VALUE_EXPECT_TOKEN                      ;246E call VALUE_EXPECT_TOKEN
+       DATA >B400                                    ;2472 inline: require token >B4 (;)
+       BL   @VALUE_TEST_STATEMENT_END                ;2474 call VALUE_TEST_STATEMENT_END
+       JNE  PRINT_PRINT_STATEMENT_CALL_ERR_SYNTAX_EXIT ;2478 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_CALL_ERR_SYNTAX_EXIT
+       B    @PRINT_PRINT_STATEMENT_25C0              ;247A go to PRINT_PRINT_STATEMENT_25C0
+PRINT_PRINT_STATEMENT_CALL_ERR_SYNTAX_EXIT
+       BL   @FILEIO_ERR_SYNTAX_EXIT                  ;247E call FILEIO_ERR_SYNTAX_EXIT
+PRINT_PRINT_STATEMENT_2482
+       B    @PRINT_PRINT_STATEMENT_25BC              ;2482 go to PRINT_PRINT_STATEMENT_25BC
+PRINT_PRINT_STATEMENT_EXPECT_COLON
+       BL   @VALUE_EXPECT_TOKEN                      ;2486 call VALUE_EXPECT_TOKEN
+PRINT_DATA_248A
+       DATA >B508                                    ;248A inline: require token >B5 (:)
+       JMP  PRINT_PRINT_STATEMENT_2494               ;248C go to PRINT_PRINT_STATEMENT_2494
+PRINT_PRINT_STATEMENT_248E
+       CB   R8,@USING_DATA_2810                      ;248E compare byte R8 with USING_DATA_2810 [>ED USING]
+       JEQ  PRINT_PRINT_STATEMENT_2416               ;2492 if equal (or zero), go to PRINT_PRINT_STATEMENT_2416
+PRINT_PRINT_STATEMENT_2494
+       BL   @PRINT_CHOOSE_NEXT_ACTION                ;2494 call PRINT_CHOOSE_NEXT_ACTION
+       CB   @PAD_CHAT,@FILEIO_DATA_2194+1            ;2498 compare byte PAD_CHAT with FILEIO_DATA_2194+1 [>FC]
+       JEQ  PRINT_PRINT_STATEMENT_251E               ;249E if equal (or zero), go to PRINT_PRINT_STATEMENT_251E
+       BL   @PARSE_EXPRESSION                        ;24A0 call PARSE_EXPRESSION
+PRINT_DATA_24A4
+       DATA >B502                                    ;24A4 inline: stop at token >B5 (:) or lower priority
+       BL   @PRINT_TEST_INTERNAL_FILE                ;24A6 call PRINT_TEST_INTERNAL_FILE
+       JNE  PRINT_PRINT_STATEMENT_CHECK_FAC_TYPE     ;24AA if not equal (or not zero), go to PRINT_PRINT_STATEMENT_CHECK_FAC_TYPE
+       LI   R4,>0002                                 ;24AC R4 = >0002 (2)
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;24B0 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH ;24B6 if higher, unsigned, go to PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH
+       JEQ  PRINT_PRINT_STATEMENT_CALL_CONSTANT_TO_ARG ;24B8 if equal (or zero), go to PRINT_PRINT_STATEMENT_CALL_CONSTANT_TO_ARG
+       LI   R4,>0008                                 ;24BA R4 = >0008 (8)
+PRINT_PRINT_STATEMENT_CALL_CONSTANT_TO_ARG
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;24BE call MATHTOOL_CONSTANT_TO_ARG
+       DATA >834A                                    ;24C2 inline: argument for the call above
+       LI   R0,PAD_ARG                               ;24C4 R0 = address of PAD_ARG
+       MOV  R0,@PAD_FAC+4                            ;24C8 copy R0 to PAD_FAC+4
+       MOV  R4,@PAD_FAC+6                            ;24CC copy R4 to PAD_FAC+6
+PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,R3            ;24D0 copy byte SYSDATA_PAB_RECORD_LENGTH to R3
+       SRL  R3,8                                     ;24D4 shift R3 right by 8 bits
+       S    @PAD_COLUMN,R3                           ;24D6 subtract PAD_COLUMN from R3
+       C    @PAD_FAC+6,R3                            ;24DA compare PAD_FAC+6 with R3
+       JH   PRINT_PRINT_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT ;24DE if higher, unsigned, go to PRINT_PRINT_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       MOVB @PAD_FAC+7,R3                            ;24E0 copy byte PAD_FAC+7 to R3
+       BL   @OUTPUT_CHARACTER_IN_R3                  ;24E4 call OUTPUT_CHARACTER_IN_R3
+       JMP  PRINT_PRINT_STATEMENT_24F2               ;24E8 go to PRINT_PRINT_STATEMENT_24F2
+PRINT_PRINT_STATEMENT_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;24EA compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  PRINT_PRINT_STATEMENT_CLEAR_FAC_ERROR    ;24F0 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_CLEAR_FAC_ERROR
+PRINT_PRINT_STATEMENT_24F2
+       BL   @OUTPUT_STRING_IN_FAC                    ;24F2 call OUTPUT_STRING_IN_FAC
+       JMP  PRINT_PRINT_STATEMENT_2514               ;24F6 go to PRINT_PRINT_STATEMENT_2514
+PRINT_PRINT_STATEMENT_CLEAR_FAC_ERROR
+       CLR  @PAD_FAC_ERROR                           ;24F8 PAD_FAC_ERROR = 0
+       BL   @CONVERT_NUMBER_TO_TEXT                  ;24FC call CONVERT_NUMBER_TO_TEXT
+       BL   @OUTPUT_NUMBER_TEXT                      ;2500 call OUTPUT_NUMBER_TEXT
+       CB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_COLUMN+1 ;2504 compare byte SYSDATA_PAB_RECORD_LENGTH with PAD_COLUMN+1
+       JL   PRINT_PRINT_STATEMENT_2514               ;250A if lower, unsigned, go to PRINT_PRINT_STATEMENT_2514
+       LI   R3,>2020                                 ;250C R3 = >2020
+       BL   @OUTPUT_CHARACTER_IN_R3                  ;2510 call OUTPUT_CHARACTER_IN_R3
+PRINT_PRINT_STATEMENT_2514
+       BL   @PRINT_CHOOSE_NEXT_ACTION                ;2514 call PRINT_CHOOSE_NEXT_ACTION
+       JMP  PRINT_PRINT_STATEMENT_CALL_ERR_SYNTAX_EXIT ;2518 go to PRINT_PRINT_STATEMENT_CALL_ERR_SYNTAX_EXIT
+PRINT_PRINT_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT            ;251A go to FILEIO_ERR_BAD_ARGUMENT_EXIT
+PRINT_PRINT_STATEMENT_251E
+       BL   @PRINT_TEST_INTERNAL_FILE                ;251E call PRINT_TEST_INTERNAL_FILE
+       JEQ  PRINT_PRINT_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2522 if equal (or zero), go to PRINT_PRINT_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       BL   @TOKEN_FETCH_NEXT                        ;2524 call TOKEN_FETCH_NEXT
+       BL   @PRINT_READ_TAB_ARG                      ;2528 call PRINT_READ_TAB_ARG
+       BL   @VALUE_EXPECT_TOKEN                      ;252C call VALUE_EXPECT_TOKEN
+PRINT_DATA_2530
+       DATA >B601                                    ;2530 inline: require token >B6 ())
+       MOVB @PAD_FAC,R0                              ;2532 copy byte PAD_FAC to R0
+       JNE  PRINT_PRINT_STATEMENT_253E               ;2536 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_253E
+       MOV  @PAD_FAC,R3                              ;2538 copy PAD_FAC to R3
+       JNE  PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH2 ;253C if not equal (or not zero), go to PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH2
+PRINT_PRINT_STATEMENT_253E
+       LI   R3,>0001                                 ;253E R3 = >0001 (1)
+PRINT_PRINT_STATEMENT_GET_PAB_RECORD_LENGTH2
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,R4            ;2542 copy byte SYSDATA_PAB_RECORD_LENGTH to R4
+       SRL  R4,8                                     ;2546 shift R4 right by 8 bits
+       CLR  R2                                       ;2548 R2 = 0
+       DIV  R4,R2                                    ;254A divide by R4: value in R2
+       MOV  R3,@PAD_VAR_8300                         ;254C copy R3 to PAD_VAR_8300
+       JNE  PRINT_PRINT_STATEMENT_CLEAR_FAC          ;2550 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_CLEAR_FAC
+       MOV  R4,@PAD_VAR_8300                         ;2552 copy R4 to PAD_VAR_8300
+PRINT_PRINT_STATEMENT_CLEAR_FAC
+       CLR  @PAD_FAC                                 ;2556 PAD_FAC = 0
+       C    @PAD_COLUMN,@PAD_VAR_8300                ;255A compare PAD_COLUMN with PAD_VAR_8300
+       JLE  PRINT_PRINT_STATEMENT_2566               ;2560 if lower or same, unsigned, go to PRINT_PRINT_STATEMENT_2566
+       BL   @OUTPUT_NEW_LINE                         ;2562 call OUTPUT_NEW_LINE
+PRINT_PRINT_STATEMENT_2566
+       C    @PAD_COLUMN,@PAD_VAR_8300                ;2566 compare PAD_COLUMN with PAD_VAR_8300
+       JEQ  PRINT_PRINT_STATEMENT_2514               ;256C if equal (or zero), go to PRINT_PRINT_STATEMENT_2514
+       MOV  @PAD_VAR_8300,@PAD_LINE_ROOM             ;256E copy PAD_VAR_8300 to PAD_LINE_ROOM
+       BL   @OUTPUT_BLANKS                           ;2574 call OUTPUT_BLANKS
+       JMP  PRINT_PRINT_STATEMENT_2514               ;2578 go to PRINT_PRINT_STATEMENT_2514
+PRINT_PRINT_STATEMENT_257A
+       MOV  @PAD_COLUMN,R3                           ;257A copy PAD_COLUMN to R3
+       DEC  R3                                       ;257E subtract 1 from R3
+       CLR  R2                                       ;2580 R2 = 0
+       DIV  @FILEIO_DATA_2002,R2                     ;2582 divide by FILEIO_DATA_2002: value in R2
+       INC  R2                                       ;2586 add 1 to R2
+       MPY  @FILEIO_DATA_2002,R2                     ;2588 multiply FILEIO_DATA_2002 by R2
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,R0            ;258C copy byte SYSDATA_PAB_RECORD_LENGTH to R0
+       MOV  R3,@PAD_ARG+2                            ;2590 copy R3 to PAD_ARG+2
+       SRL  R0,8                                     ;2594 shift R0 right by 8 bits
+       C    R0,R3                                    ;2596 compare R0 with R3
+       JLE  PRINT_PRINT_STATEMENT_25AA               ;2598 if lower or same, unsigned, go to PRINT_PRINT_STATEMENT_25AA
+       INC  @PAD_ARG+2                               ;259A add 1 to PAD_ARG+2
+       MOV  @PAD_ARG+2,@PAD_LINE_ROOM                ;259E copy PAD_ARG+2 to PAD_LINE_ROOM
+       BL   @OUTPUT_BLANKS                           ;25A4 call OUTPUT_BLANKS
+       JMP  PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT    ;25A8 go to PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT
+PRINT_PRINT_STATEMENT_25AA
+       BL   @PRINT_END_LINE                          ;25AA call PRINT_END_LINE
+PRINT_PRINT_STATEMENT_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;25AE call TOKEN_FETCH_NEXT
+       BL   @VALUE_TEST_STATEMENT_END                ;25B2 call VALUE_TEST_STATEMENT_END
+       JEQ  PRINT_PRINT_STATEMENT_25C0               ;25B6 if equal (or zero), go to PRINT_PRINT_STATEMENT_25C0
+       B    @PRINT_PRINT_STATEMENT_2494              ;25B8 go to PRINT_PRINT_STATEMENT_2494
+PRINT_PRINT_STATEMENT_25BC
+       BL   @PRINT_END_LINE                          ;25BC call PRINT_END_LINE
+PRINT_PRINT_STATEMENT_25C0
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;25C0 copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JNE  PRINT_PRINT_STATEMENT_25CE               ;25C4 if not equal (or not zero), go to PRINT_PRINT_STATEMENT_25CE
+       LI   R0,>000B                                 ;25C6 R0 = >000B (11)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;25CA call LINPUT_CALL_FILE_ROUTINE
+PRINT_PRINT_STATEMENT_25CE
+       B    @PARSE_EXPRESSION_GET_CHAT               ;25CE go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- PRINT_END_LINE
+* Finish the line on the screen or the record of the file
+* Called from 2 places
+PRINT_END_LINE
+       DECT R10                                      ;25D2 make room on the return stack
+       MOV  R11,*R10                                 ;25D4 save the return address
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;25D6 copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JNE  PRINT_END_LINE_25EA                      ;25DA if not equal (or not zero), go to PRINT_END_LINE_25EA
+       MOVB @SYSDATA_FILE_NUMBER+1,R0                ;25DC copy byte SYSDATA_FILE_NUMBER+1 to R0
+       JNE  PRINT_END_LINE_2600                      ;25E0 if not equal (or not zero), go to PRINT_END_LINE_2600
+       MOV  @SYSDATA_VAR_6082,R0                     ;25E2 copy SYSDATA_VAR_6082 to R0
+       JNE  PRINT_END_LINE_2604                      ;25E6 if not equal (or not zero), go to PRINT_END_LINE_2604
+       JMP  PRINT_END_LINE_2600                      ;25E8 go to PRINT_END_LINE_2600
+PRINT_END_LINE_25EA
+       MOV  @SYSDATA_CONST_0001,@PAD_LINE_ROOM       ;25EA copy SYSDATA_CONST_0001 to PAD_LINE_ROOM [>0001]
+       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_LINE_ROOM+1 ;25F0 add byte SYSDATA_PAB_RECORD_LENGTH to PAD_LINE_ROOM+1
+       BL   @OUTPUT_BLANKS                           ;25F6 call OUTPUT_BLANKS
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;25FA copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JLT  PRINT_END_LINE_260C                      ;25FE if less, signed, go to PRINT_END_LINE_260C
+PRINT_END_LINE_2600
+       BL   @OUTPUT_NEW_LINE                         ;2600 call OUTPUT_NEW_LINE
+PRINT_END_LINE_2604
+       CLR  @SYSDATA_VAR_6082                        ;2604 SYSDATA_VAR_6082 = 0
+PRINT_END_LINE_RETURN
+       MOV  *R10+,R11                                ;2608 restore the return address
+       B    *R11                                     ;260A return to the caller
+PRINT_END_LINE_260C
+       MOVB @PRINT_DATA_2530+1,@PAD_DISPLAY_POSITION ;260C copy byte PRINT_DATA_2530+1 to PAD_DISPLAY_POSITION [>01]
+       JMP  PRINT_END_LINE_2600                      ;2612 go to PRINT_END_LINE_2600
+*
+* --- PRINT_READ_TAB_ARG
+* Called from 1 place
+PRINT_READ_TAB_ARG
+       DECT R10                                      ;2614 make room on the return stack
+       MOV  R11,*R10                                 ;2616 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;2618 call VALUE_EXPECT_TOKEN
+PRINT_DATA_261C
+       DATA >B704                                    ;261C inline: require token >B7 (()
+       BL   @PARSE_EXPRESSION                        ;261E call PARSE_EXPRESSION
+       DATA >B600                                    ;2622 inline: stop at token >B6 ()) or lower priority
+       JMP  PRINT_READ_TAB_ARG_CHECK_FAC_TYPE        ;2624 go to PRINT_READ_TAB_ARG_CHECK_FAC_TYPE
+       DECT R10                                      ;2626 make room on the return stack
+       MOV  R11,*R10                                 ;2628 save the return address
+PRINT_READ_TAB_ARG_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;262A compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  PRINT_READ_TAB_ARG_GO_TO_ERR_STRING_NUMBER_EXIT ;2630 if equal (or zero), go to PRINT_READ_TAB_ARG_GO_TO_ERR_STRING_NUMBER_EXIT
+       BL   @CONVERT_FAC_TO_INTEGER                  ;2632 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;2636 copy byte PAD_FAC_ERROR to R0
+       JEQ  PRINT_END_LINE_RETURN                    ;263A if equal (or zero), go to PRINT_END_LINE_RETURN
+       B    @FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;263C go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+PRINT_READ_TAB_ARG_GO_TO_ERR_STRING_NUMBER_EXIT
+       B    @FILEIO_ERR_STRING_NUMBER_EXIT           ;2640 go to FILEIO_ERR_STRING_NUMBER_EXIT

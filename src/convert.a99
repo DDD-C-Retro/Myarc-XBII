@@ -1,0 +1,162 @@
+* ======================================================================
+* Module CONVERT - Convert between number types
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >F49C
+*
+* Converts between integer and real, and text to a number, using console
+* ROM routines.
+*
+* Routines:
+*   CONVERT_ARG_TO_REAL
+*   CONVERT_STACK_TOP_TO_REAL
+*   CONVERT_FAC_TO_REAL
+*   CONVERT_FAC_TO_INTEGER
+*   CONVERT_NUMBER_TO_TEXT
+*   CONVERT_TEXT_TO_NUMBER
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- CONVERT_ARG_TO_REAL
+CONVERT_ARG_TO_REAL
+       LWPI PAD_GPL_WORKSPACE                        ;F49C use workspace PAD_GPL_WORKSPACE
+       LI   R4,PAD_ARG                               ;F4A0 R4 = address of PAD_ARG
+       JMP  CONVERT_FAC_TO_REAL_CHECK_TYPE_INTEGER   ;F4A4 go to CONVERT_FAC_TO_REAL_CHECK_TYPE_INTEGER
+*
+* --- CONVERT_STACK_TOP_TO_REAL
+* Called from 3 places
+CONVERT_STACK_TOP_TO_REAL
+       LWPI PAD_GPL_WORKSPACE                        ;F4A6 use workspace PAD_GPL_WORKSPACE
+       MOV  @PAD_VALUE_STACK,R4                      ;F4AA copy PAD_VALUE_STACK to R4
+       JMP  CONVERT_FAC_TO_REAL_CHECK_TYPE_INTEGER   ;F4AE go to CONVERT_FAC_TO_REAL_CHECK_TYPE_INTEGER
+*
+* --- CONVERT_FAC_TO_REAL
+* Called from 10 places
+CONVERT_FAC_TO_REAL
+       LWPI PAD_GPL_WORKSPACE                        ;F4B0 use workspace PAD_GPL_WORKSPACE
+       LI   R4,PAD_FAC                               ;F4B4 R4 = address of PAD_FAC
+CONVERT_FAC_TO_REAL_CHECK_TYPE_INTEGER
+       LI   R7,>0064                                 ;F4B8 R7 = >0064 (100)
+       MOV  *R4,R0                                   ;F4BC copy the value at R4 to R0
+       MOV  R4,R6                                    ;F4BE copy R4 to R6
+       MOV  R4,R5                                    ;F4C0 copy R4 to R5
+       INCT R5                                       ;F4C2 add 2 to R5
+       CB   *R5,@SYSDATA_TYPE_INTEGER                ;F4C4 compare the byte at R5 with SYSDATA_TYPE_INTEGER [>64 'd']
+       JL   CONVERT_FAC_TO_REAL_F512                 ;F4C8 if lower, unsigned, go to CONVERT_FAC_TO_REAL_F512
+       CLR  *R6+                                     ;F4CA the value at R6 (then step R6) = 0
+       CLR  *R6+                                     ;F4CC the value at R6 (then step R6) = 0
+       CLR  *R6+                                     ;F4CE the value at R6 (then step R6) = 0
+       CLR  *R6                                      ;F4D0 the value at R6 = 0
+       MOV  R0,R5                                    ;F4D2 copy R0 to R5
+       JEQ  CONVERT_FAC_TO_REAL_F512                 ;F4D4 if equal (or zero), go to CONVERT_FAC_TO_REAL_F512
+       ABS  R0                                       ;F4D6 make R0 positive
+       LI   R3,>0040                                 ;F4D8 R3 = >0040 (64)
+       C    R0,R7                                    ;F4DC compare R0 with R7
+       JL   CONVERT_FAC_TO_REAL_F502                 ;F4DE if lower, unsigned, go to CONVERT_FAC_TO_REAL_F502
+       CI   R0,>2710                                 ;F4E0 compare R0 with >2710
+       JL   CONVERT_FAC_TO_REAL_F4F4                 ;F4E4 if lower, unsigned, go to CONVERT_FAC_TO_REAL_F4F4
+       INC  R3                                       ;F4E6 add 1 to R3
+       MOV  R0,R1                                    ;F4E8 copy R0 to R1
+       CLR  R0                                       ;F4EA R0 = 0
+       DIV  R7,R0                                    ;F4EC divide by R7: value in R0
+       SWPB R1                                       ;F4EE swap the two bytes of R1
+       MOVB R1,@>0003(R4)                            ;F4F0 copy byte R1 to the field at R4+3
+CONVERT_FAC_TO_REAL_F4F4
+       INC  R3                                       ;F4F4 add 1 to R3
+       MOV  R0,R1                                    ;F4F6 copy R0 to R1
+       CLR  R0                                       ;F4F8 R0 = 0
+       DIV  R7,R0                                    ;F4FA divide by R7: value in R0
+       SWPB R1                                       ;F4FC swap the two bytes of R1
+       MOVB R1,@>0002(R4)                            ;F4FE copy byte R1 to the field at R4+2
+CONVERT_FAC_TO_REAL_F502
+       SWPB R0                                       ;F502 swap the two bytes of R0
+       MOVB R0,@>0001(R4)                            ;F504 copy byte R0 to the field at R4+1
+       SWPB R3                                       ;F508 swap the two bytes of R3
+       MOVB R3,*R4                                   ;F50A copy byte R3 to the value at R4
+       INV  R5                                       ;F50C invert the bits of R5
+       JLT  CONVERT_FAC_TO_REAL_F512                 ;F50E if less, signed, go to CONVERT_FAC_TO_REAL_F512
+       NEG  *R4                                      ;F510 negate the value at R4
+CONVERT_FAC_TO_REAL_F512
+       LWPI PAD_XB_WORKSPACE                         ;F512 use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;F516 return to the caller
+*
+* --- CONVERT_FAC_TO_INTEGER
+* Called from 16 places
+CONVERT_FAC_TO_INTEGER
+       CLR  @PAD_FAC_ERROR                           ;F518 PAD_FAC_ERROR = 0
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;F51C compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  CONVERT_FAC_TO_INTEGER_RETURN            ;F522 if equal (or zero), go to CONVERT_FAC_TO_INTEGER_RETURN
+       LWPI PAD_GPL_WORKSPACE                        ;F524 use workspace PAD_GPL_WORKSPACE
+       BL   @CONSOLE_REAL_TO_INTEGER                 ;F528 call CONSOLE_REAL_TO_INTEGER
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;F52C copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+       MOVB @PAD_FAC_ERROR,R0                        ;F532 copy byte PAD_FAC_ERROR to R0
+       JEQ  CONVERT_FAC_TO_INTEGER_F548              ;F536 if equal (or zero), go to CONVERT_FAC_TO_INTEGER_F548
+       LI   R0,>8000                                 ;F538 R0 = >8000
+       MOV  @PAD_FAC,R1                              ;F53C copy PAD_FAC to R1
+       JLT  CONVERT_FAC_TO_INTEGER_SET_FAC           ;F540 if less, signed, go to CONVERT_FAC_TO_INTEGER_SET_FAC
+       DEC  R0                                       ;F542 subtract 1 from R0
+CONVERT_FAC_TO_INTEGER_SET_FAC
+       MOV  R0,@PAD_FAC                              ;F544 copy R0 to PAD_FAC
+CONVERT_FAC_TO_INTEGER_F548
+       LWPI PAD_XB_WORKSPACE                         ;F548 use workspace PAD_XB_WORKSPACE
+CONVERT_FAC_TO_INTEGER_RETURN
+       B    *R11                                     ;F54C return to the caller
+*
+* --- CONVERT_NUMBER_TO_TEXT
+* Called from 3 places
+CONVERT_NUMBER_TO_TEXT
+       DECT R10                                      ;F54E make room on the return stack
+       MOV  R11,*R10                                 ;F550 save the return address
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;F552 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   CONVERT_NUMBER_TO_TEXT_RETURN            ;F558 if higher, unsigned, go to CONVERT_NUMBER_TO_TEXT_RETURN
+       JL   CONVERT_NUMBER_TO_TEXT_F560              ;F55A if lower, unsigned, go to CONVERT_NUMBER_TO_TEXT_F560
+       BL   @CONVERT_FAC_TO_REAL                     ;F55C call CONVERT_FAC_TO_REAL
+CONVERT_NUMBER_TO_TEXT_F560
+       LI   R6,PAD_FAC_ERROR+1                       ;F560 R6 = address of PAD_FAC_ERROR+1
+       MOVB *R6+,R0                                  ;F564 copy the byte at R6 (then step R6) to R0
+       SRL  R0,8                                     ;F566 shift R0 right by 8 bits
+       MOVB *R6+,R1                                  ;F568 copy the byte at R6 (then step R6) to R1
+       SRL  R1,8                                     ;F56A shift R1 right by 8 bits
+       MOVB *R6+,R2                                  ;F56C copy the byte at R6 (then step R6) to R2
+       SRL  R2,8                                     ;F56E shift R2 right by 8 bits
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R6+             ;F570 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R6 (then step R6)
+       LI   R3,>2D00                                 ;F574 R3 = >2D00
+       BL   @BANKCALL_INDEXED                        ;F578 call BANKCALL_INDEXED
+       DATA >111B                                    ;F57C inline: call NUMFORMAT_FAC_TO_TEXT in bank 1
+CONVERT_NUMBER_TO_TEXT_RETURN
+       MOV  *R10+,R11                                ;F57E restore the return address
+       B    *R11                                     ;F580 return to the caller
+CONVERT_NUMBER_TO_TEXT_F582
+       C    R6,@CARTVARS_VAR_7A40                    ;F582 compare R6 with CARTVARS_VAR_7A40
+       JNE  CONVERT_NUMBER_TO_TEXT_F58E              ;F586 if not equal (or not zero), go to CONVERT_NUMBER_TO_TEXT_F58E
+       CLR  R8                                       ;F588 R8 = 0
+       INC  R6                                       ;F58A add 1 to R6
+       B    *R11                                     ;F58C return to the caller
+CONVERT_NUMBER_TO_TEXT_F58E
+       MOVB *R6+,R8                                  ;F58E copy the byte at R6 (then step R6) to R8
+       SRL  R8,8                                     ;F590 shift R8 right by 8 bits
+       B    *R11                                     ;F592 return to the caller
+*
+* --- CONVERT_TEXT_TO_NUMBER
+* Called from 5 places
+CONVERT_TEXT_TO_NUMBER
+       LWPI PAD_GPL_WORKSPACE                        ;F594 use workspace PAD_GPL_WORKSPACE
+       CLR  @PAD_FAC_ERROR                           ;F598 PAD_FAC_ERROR = 0
+       MOV  @PAD_FAC12,R6                            ;F59C copy PAD_FAC12 to R6
+       MOV  R6,@CARTVARS_VAR_7A40                    ;F5A0 copy R6 to CARTVARS_VAR_7A40
+       A    @PAD_FAC+6,@CARTVARS_VAR_7A40            ;F5A4 add PAD_FAC+6 to CARTVARS_VAR_7A40
+       LI   R3,CONVERT_NUMBER_TO_TEXT_F582           ;F5AA R3 = address of CONVERT_NUMBER_TO_TEXT_F582
+       BL   @CONSOLE_TEXT_TO_REAL                    ;F5AE call CONSOLE_TEXT_TO_REAL
+       LWPI PAD_XB_WORKSPACE                         ;F5B2 use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;F5B6 return to the caller
+CONVERT_DATA_F5B8
+       DATA >0A80                                    ;F5B8 constant, bytes 10 and 128
+CONVERT_DATA_F5BA
+       DATA >0010                                    ;F5BA constant 16
+CONVERT_DATA_F5BC
+       DATA >0064                                    ;F5BC constant 100
+CONVERT_DATA_F5BE
+       DATA >0520                                    ;F5BE constant, bytes 5 and 32
+CONVERT_DATA_F5C0
+       DATA >06A0                                    ;F5C0 constant, bytes 6 and 160
+CONVERT_DATA_F5C2
+       DATA >0460                                    ;F5C2 constant, bytes 4 and 96

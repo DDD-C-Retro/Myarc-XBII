@@ -1,0 +1,13 @@
+* ======================================================================
+* Module VALUESTACK - Run-time value stack
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >3650
+*
+* Reserved memory, not code. Expression values, GOSUB returns and FOR
+* loops are kept here while a program runs. This area is NOT free space.
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+VALUESTACK_BASE
+       BSS  2478                                     ;3650 reserve 2478 bytes
+       DATA >0000                                    ;3FFE constant 0

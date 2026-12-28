@@ -1,0 +1,70 @@
+* ======================================================================
+* Module PAD - Scratchpad RAM variables
+*
+* Names for the fast console RAM at >8300->83FF. Names ending in an
+* address are not understood yet.
+* ======================================================================
+PAD_VAR_8300             EQU  >8300  ; purpose not known yet
+PAD_LINE_ROOM            EQU  >8302  ; PRINT: columns left on the line; also counts files when all are closed
+PAD_FILE_ENTRY           EQU  >8304  ; address of the selected file in the file table, 0 if none
+PAD_COLUMN               EQU  >8306  ; PRINT: column on the line, 1 is the first
+PAD_FILE_COLUMN          EQU  >8308  ; PRINT: column in the record of a file
+PAD_LENGTH               EQU  >830C  ; length or byte count
+PAD_LINE_STEP            EQU  >830E  ; NUM and RES: step between lines; LIST: last line; also a flag for SAY
+PAD_ITEM_COUNT           EQU  >8310  ; INPUT: number of variables; also a counter in the tokenizer
+PAD_LINK_ARG_COUNT       EQU  >8312  ; CALL LINK: number of arguments
+PAD_LINE_NUMBER          EQU  >8314  ; NUM, RES and LIST: line number; also an argument counter
+PAD_SCREEN_OUTPUT        EQU  >8316  ; +1 is not 0 if PRINT writes to the screen; flags in the scan before RUN
+PAD_STRING_TOP           EQU  >8318  ; top of string memory
+PAD_STRING_NEXT          EQU  >831A  ; next free string address
+PAD_STRING_PTR           EQU  >831C  ; address of the new string
+PAD_STATEMENT_PTR        EQU  >831E  ; start of the current statement, used to do it again
+PAD_CURSOR               EQU  >8320  ; screen address of the cursor
+PAD_PRINT_POS            EQU  >8322  ; screen address for output
+PAD_LINE_COUNT           EQU  >8324  ; number of lines in the program, 0 if there is none
+PAD_STACK_BASE           EQU  >8326  ; lowest value stack address in use
+PAD_VALUE_STACK          EQU  >8328  ; top of the value stack
+PAD_PROGRAM_TEXT         EQU  >832A  ; address right after the line table, where the program text starts
+PAD_PROGRAM_PTR          EQU  >832C  ; next program byte, in bank 0
+PAD_LINE_PTR             EQU  >832E  ; current entry in the line table
+PAD_LINE_TABLE_START     EQU  >8330  ; first byte of the line table
+PAD_LINE_TABLE_END       EQU  >8332  ; last byte of the line table
+PAD_DATA_LINE            EQU  >8334  ; line table entry of the current DATA line
+PAD_DATA_PTR             EQU  >8336  ; next DATA byte, in bank 0
+PAD_DATA_CHAR            EQU  >8338  ; last DATA byte read
+PAD_VAR_833A             EQU  >833A  ; purpose not known yet
+PAD_SUBPROGRAM_LIST      EQU  >833C  ; first subprogram entry
+PAD_VARIABLE_LIST        EQU  >833E  ; first variable entry
+PAD_FREE_PTR             EQU  >8340  ; next free byte for variables
+PAD_CHAT                 EQU  >8342  ; current token
+PAD_FLAGS                EQU  >8344  ; interpreter status bits, see flagtest.a99
+PAD_COMMAND_COUNT        EQU  >8346  ; counts typed lines, so that FOR loops of an old line are not used
+PAD_FAC                  EQU  >834A  ; floating point accumulator; +2 is the type (>64 integer, >65 string)
+PAD_FAC_ERROR            EQU  >8354  ; error code from the console math routines
+PAD_FAC12                EQU  >8356  ; device name pointer, and general work
+PAD_ERROR_NUMBER         EQU  >8358  ; number of the error that is reported
+PAD_ARG                  EQU  >835C  ; second operand, same layout as FAC
+PAD_INPUT_ROWS           EQU  >8366  ; line input: +0 rows of the line, +1 row of the cursor
+PAD_OLD_CURSOR           EQU  >8368  ; line input: cursor before it was moved
+PAD_RECORD_POSITION      EQU  >836A  ; INPUT: place of the next item in the record
+PAD_VDP_TOP              EQU  >8370  ; highest free address in video memory, set by the disk card
+PAD_KEY_MODE             EQU  >8374  ; keyboard mode for the key scan
+PAD_KEY_VALUE            EQU  >8375  ; key found by the key scan
+PAD_EXPONENT             EQU  >8376  ; exponent for the math routines
+PAD_RANDOM_BYTE          EQU  >8378  ; random byte; +1 is a timer that counts screens
+PAD_MOTION_COUNT         EQU  >837A  ; number of sprites that can be in motion
+PAD_GPL_STATUS           EQU  >837C  ; GPL status byte
+PAD_DISPLAY_POSITION     EQU  >837E  ; DISPLAY AT: +0 column, +1 row
+PAD_SPEECH_WORKSPACE     EQU  >8380  ; workspace of the speech routines
+PAD_SPEECH_R4            EQU  >8388  ; R4 of the speech workspace: low byte is the high part of a length
+PAD_XB_WORKSPACE         EQU  >83A0  ; registers R0-R15 of the interpreter
+PAD_RANDOM_SEED          EQU  >83C0  ; console random number seed
+PAD_INTERRUPT_FLAGS      EQU  >83C2  ; turns console interrupt jobs off
+PAD_INTERRUPT_HOOK       EQU  >83C4  ; address of the user interrupt routine
+PAD_SOUND_LIST           EQU  >83CC  ; address of the sound list
+PAD_SOUND_TIMER          EQU  >83CE  ; sound list countdown
+PAD_DEVICE_CRU           EQU  >83D0  ; console: CRU address of the card that is searched
+PAD_DEVICE_LINK          EQU  >83D2  ; console: next name in the ROM of the card
+PAD_VDP_REGISTER1        EQU  >83D4  ; copy of video register 1
+PAD_SCREEN_TIMER         EQU  >83D6  ; screen blanking countdown
+PAD_GPL_WORKSPACE        EQU  >83E0  ; console workspace, R0-R15

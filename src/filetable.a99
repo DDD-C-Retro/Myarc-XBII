@@ -1,0 +1,1297 @@
+* ======================================================================
+* Module FILETABLE - Open-file table and file buffers
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >3600
+*
+* Work area, not code. MEMINIT_FILE_TABLE sets up eight 64-byte file
+* records at >3600->37FF, each pointing to its own 256-byte buffer at
+* >3800->3FFF. The bytes here are leftovers from when the original disk
+* was saved. This area is NOT free space.
+*
+* Routines:
+*   FILETABLE_RECORDS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- FILETABLE_RECORDS
+FILETABLE_RECORDS
+       DATA >FFFF                                    ;3600 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3602 value 0
+       DATA >3800                                    ;3604 value >3800, bytes 56 and 0
+       DATA >0000                                    ;3606 value 0
+       DATA >FFFF                                    ;3608 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;360A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;360C value 0
+       DATA >0000                                    ;360E value 0
+       DATA >0000                                    ;3610 value 0
+       DATA >0000                                    ;3612 value 0
+       DATA >FFFF                                    ;3614 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3616 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3618 value 0
+       DATA >0000                                    ;361A value 0
+       DATA >FFFF                                    ;361C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;361E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3620 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3622 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3624 value 0
+       DATA >0000                                    ;3626 value 0
+       DATA >FFFF                                    ;3628 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;362A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;362C value 0
+       DATA >0000                                    ;362E value 0
+       DATA >0000                                    ;3630 value 0
+       DATA >0000                                    ;3632 value 0
+       DATA >FFFF                                    ;3634 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3636 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3638 value 0
+       DATA >0000                                    ;363A value 0
+       DATA >FFFF                                    ;363C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;363E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3640 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3642 value 0
+       DATA >3900                                    ;3644 value >3900, bytes 57 and 0
+       DATA >0000                                    ;3646 value 0
+       DATA >FFFF                                    ;3648 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;364A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;364C value 0
+       DATA >0000                                    ;364E value 0
+       DATA >0000                                    ;3650 value 0
+       DATA >0000                                    ;3652 value 0
+       DATA >FFFF                                    ;3654 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3656 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3658 value 0
+       DATA >0000                                    ;365A value 0
+       DATA >FFFF                                    ;365C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;365E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3660 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3662 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3664 value 0
+       DATA >0000                                    ;3666 value 0
+       DATA >FFFF                                    ;3668 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;366A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;366C value 0
+       DATA >0000                                    ;366E value 0
+       DATA >0000                                    ;3670 value 0
+       DATA >0000                                    ;3672 value 0
+       DATA >FFFF                                    ;3674 value >FFFF, bytes 255 and 255
+       DATA >FFEF                                    ;3676 value >FFEF, bytes 255 and 239
+       DATA >0000                                    ;3678 value 0
+       DATA >0000                                    ;367A value 0
+       DATA >FFFF                                    ;367C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;367E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3680 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3682 value 0
+       DATA >3A00                                    ;3684 value >3A00, bytes 58 and 0
+       DATA >0000                                    ;3686 value 0
+       DATA >FFFF                                    ;3688 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;368A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;368C value 0
+       DATA >0000                                    ;368E value 0
+       DATA >0000                                    ;3690 value 0
+       DATA >0000                                    ;3692 value 0
+       DATA >FFFF                                    ;3694 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3696 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3698 value 0
+       DATA >0000                                    ;369A value 0
+       DATA >FFFF                                    ;369C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;369E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36A0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36A2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36A4 value 0
+       DATA >0000                                    ;36A6 value 0
+       DATA >FFFF                                    ;36A8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36AA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36AC value 0
+       DATA >0000                                    ;36AE value 0
+       DATA >0000                                    ;36B0 value 0
+       DATA >0000                                    ;36B2 value 0
+       DATA >FFFF                                    ;36B4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36B6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36B8 value 0
+       DATA >0000                                    ;36BA value 0
+       DATA >FFFF                                    ;36BC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36BE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36C0 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36C2 value 0
+       DATA >3B00                                    ;36C4 value >3B00, bytes 59 and 0
+       DATA >0000                                    ;36C6 value 0
+       DATA >FFFF                                    ;36C8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36CA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36CC value 0
+       DATA >0000                                    ;36CE value 0
+       DATA >0000                                    ;36D0 value 0
+       DATA >0000                                    ;36D2 value 0
+       DATA >FFFF                                    ;36D4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36D6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36D8 value 0
+       DATA >0000                                    ;36DA value 0
+       DATA >FFFF                                    ;36DC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36DE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36E0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36E2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36E4 value 0
+       DATA >0000                                    ;36E6 value 0
+       DATA >FFFF                                    ;36E8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36EA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36EC value 0
+       DATA >0000                                    ;36EE value 0
+       DATA >0000                                    ;36F0 value 0
+       DATA >0000                                    ;36F2 value 0
+       DATA >FFFF                                    ;36F4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36F6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;36F8 value 0
+       DATA >0000                                    ;36FA value 0
+       DATA >FFFF                                    ;36FC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;36FE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3700 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3702 value 0
+       DATA >3C00                                    ;3704 value >3C00, bytes 60 and 0
+       DATA >0000                                    ;3706 value 0
+       DATA >FFFF                                    ;3708 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;370A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;370C value 0
+       DATA >0000                                    ;370E value 0
+       DATA >0000                                    ;3710 value 0
+       DATA >0000                                    ;3712 value 0
+       DATA >FFFF                                    ;3714 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3716 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3718 value 0
+       DATA >0000                                    ;371A value 0
+       DATA >FFFF                                    ;371C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;371E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3720 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3722 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3724 value 0
+       DATA >0000                                    ;3726 value 0
+       DATA >FFFF                                    ;3728 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;372A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;372C value 0
+       DATA >0000                                    ;372E value 0
+       DATA >0000                                    ;3730 value 0
+       DATA >0000                                    ;3732 value 0
+       DATA >FFFF                                    ;3734 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3736 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3738 value 0
+       DATA >0000                                    ;373A value 0
+       DATA >FFFF                                    ;373C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;373E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3740 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3742 value 0
+       DATA >3D00                                    ;3744 value >3D00, bytes 61 and 0
+       DATA >0000                                    ;3746 value 0
+       DATA >FFFF                                    ;3748 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;374A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;374C value 0
+       DATA >0000                                    ;374E value 0
+       DATA >0000                                    ;3750 value 0
+       DATA >0000                                    ;3752 value 0
+       DATA >FFFF                                    ;3754 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3756 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3758 value 0
+       DATA >0000                                    ;375A value 0
+       DATA >FFFF                                    ;375C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;375E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3760 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3762 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3764 value 0
+       DATA >0000                                    ;3766 value 0
+       DATA >FFFF                                    ;3768 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;376A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;376C value 0
+       DATA >0000                                    ;376E value 0
+       DATA >0000                                    ;3770 value 0
+       DATA >0000                                    ;3772 value 0
+       DATA >FFFF                                    ;3774 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3776 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3778 value 0
+       DATA >0000                                    ;377A value 0
+       DATA >FFFF                                    ;377C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;377E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3780 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3782 value 0
+       DATA >3E00                                    ;3784 value >3E00, bytes 62 and 0
+       DATA >0000                                    ;3786 value 0
+       DATA >FFFF                                    ;3788 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;378A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;378C value 0
+       DATA >0000                                    ;378E value 0
+       DATA >0000                                    ;3790 value 0
+       DATA >0000                                    ;3792 value 0
+       DATA >FFFF                                    ;3794 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3796 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3798 value 0
+       DATA >0000                                    ;379A value 0
+       DATA >FFFF                                    ;379C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;379E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37A0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37A2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37A4 value 0
+       DATA >0000                                    ;37A6 value 0
+       DATA >FFFF                                    ;37A8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37AA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37AC value 0
+       DATA >0000                                    ;37AE value 0
+       DATA >0000                                    ;37B0 value 0
+       DATA >0000                                    ;37B2 value 0
+       DATA >FFFF                                    ;37B4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37B6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37B8 value 0
+       DATA >0000                                    ;37BA value 0
+       DATA >FFFF                                    ;37BC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37BE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37C0 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37C2 value 0
+       DATA >3F00                                    ;37C4 value >3F00, bytes 63 and 0
+       DATA >0000                                    ;37C6 value 0
+       DATA >FFFF                                    ;37C8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37CA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37CC value 0
+       DATA >0000                                    ;37CE value 0
+       DATA >0000                                    ;37D0 value 0
+       DATA >0000                                    ;37D2 value 0
+       DATA >FFFF                                    ;37D4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37D6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37D8 value 0
+       DATA >0000                                    ;37DA value 0
+       DATA >FFFF                                    ;37DC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37DE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37E0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37E2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37E4 value 0
+       DATA >0000                                    ;37E6 value 0
+       DATA >FFFF                                    ;37E8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37EA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37EC value 0
+       DATA >0000                                    ;37EE value 0
+       DATA >0000                                    ;37F0 value 0
+       DATA >0000                                    ;37F2 value 0
+       DATA >FFFF                                    ;37F4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37F6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;37F8 value 0
+       DATA >0000                                    ;37FA value 0
+       DATA >FFFF                                    ;37FC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;37FE value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3800 value 0
+       DATA >0000                                    ;3802 value 0
+       DATA >FFFF                                    ;3804 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3806 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3808 value 0
+       DATA >0000                                    ;380A value 0
+       DATA >FFFF                                    ;380C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;380E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3810 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3812 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3814 value 0
+       DATA >0000                                    ;3816 value 0
+       DATA >FFFF                                    ;3818 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;381A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;381C value 0
+       DATA >0000                                    ;381E value 0
+       DATA >0000                                    ;3820 value 0
+       DATA >0000                                    ;3822 value 0
+       DATA >FFFF                                    ;3824 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3826 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3828 value 0
+       DATA >0000                                    ;382A value 0
+       DATA >FFFF                                    ;382C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;382E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3830 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3832 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3834 value 0
+       DATA >0000                                    ;3836 value 0
+       DATA >FFFF                                    ;3838 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;383A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;383C value 0
+       DATA >0000                                    ;383E value 0
+       DATA >0000                                    ;3840 value 0
+       DATA >0000                                    ;3842 value 0
+       DATA >FFFF                                    ;3844 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3846 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3848 value 0
+       DATA >0000                                    ;384A value 0
+       DATA >FFFF                                    ;384C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;384E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3850 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3852 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3854 value 0
+       DATA >0000                                    ;3856 value 0
+       DATA >FFFF                                    ;3858 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;385A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;385C value 0
+       DATA >0000                                    ;385E value 0
+       DATA >0000                                    ;3860 value 0
+       DATA >0000                                    ;3862 value 0
+       DATA >FFFF                                    ;3864 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3866 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3868 value 0
+       DATA >0000                                    ;386A value 0
+       DATA >FFFF                                    ;386C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;386E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3870 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3872 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3874 value 0
+       DATA >0000                                    ;3876 value 0
+       DATA >FFFF                                    ;3878 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;387A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;387C value 0
+       DATA >0000                                    ;387E value 0
+       DATA >0000                                    ;3880 value 0
+       DATA >0000                                    ;3882 value 0
+       DATA >FFFF                                    ;3884 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3886 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3888 value 0
+       DATA >0000                                    ;388A value 0
+       DATA >FFFF                                    ;388C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;388E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3890 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3892 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3894 value 0
+       DATA >0000                                    ;3896 value 0
+       DATA >FFFF                                    ;3898 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;389A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;389C value 0
+       DATA >0000                                    ;389E value 0
+       DATA >0000                                    ;38A0 value 0
+       DATA >0000                                    ;38A2 value 0
+       DATA >FFFF                                    ;38A4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38A6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38A8 value 0
+       DATA >0000                                    ;38AA value 0
+       DATA >FFFF                                    ;38AC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38AE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38B0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38B2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38B4 value 0
+       DATA >0000                                    ;38B6 value 0
+       DATA >FFFF                                    ;38B8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38BA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38BC value 0
+       DATA >0000                                    ;38BE value 0
+       DATA >0000                                    ;38C0 value 0
+       DATA >0000                                    ;38C2 value 0
+       DATA >FFFF                                    ;38C4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38C6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38C8 value 0
+       DATA >0000                                    ;38CA value 0
+       DATA >FFFF                                    ;38CC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38CE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38D0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38D2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38D4 value 0
+       DATA >0000                                    ;38D6 value 0
+       DATA >FFFF                                    ;38D8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38DA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38DC value 0
+       DATA >0000                                    ;38DE value 0
+       DATA >0000                                    ;38E0 value 0
+       DATA >0000                                    ;38E2 value 0
+       DATA >FFFF                                    ;38E4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38E6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38E8 value 0
+       DATA >0000                                    ;38EA value 0
+       DATA >FFFF                                    ;38EC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38EE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38F0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38F2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38F4 value 0
+       DATA >0000                                    ;38F6 value 0
+       DATA >FFFF                                    ;38F8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;38FA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;38FC value 0
+       DATA >0000                                    ;38FE value 0
+       DATA >0000                                    ;3900 value 0
+       DATA >0000                                    ;3902 value 0
+       DATA >FFFF                                    ;3904 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3906 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3908 value 0
+       DATA >0000                                    ;390A value 0
+       DATA >FFFF                                    ;390C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;390E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3910 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3912 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3914 value 0
+       DATA >0000                                    ;3916 value 0
+       DATA >FFFF                                    ;3918 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;391A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;391C value 0
+       DATA >0000                                    ;391E value 0
+       DATA >0000                                    ;3920 value 0
+       DATA >0000                                    ;3922 value 0
+       DATA >FFFF                                    ;3924 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3926 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3928 value 0
+       DATA >0000                                    ;392A value 0
+       DATA >FFFF                                    ;392C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;392E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3930 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3932 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3934 value 0
+       DATA >0000                                    ;3936 value 0
+       DATA >FFFF                                    ;3938 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;393A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;393C value 0
+       DATA >0000                                    ;393E value 0
+       DATA >0000                                    ;3940 value 0
+       DATA >0000                                    ;3942 value 0
+       DATA >FFFF                                    ;3944 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3946 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3948 value 0
+       DATA >0000                                    ;394A value 0
+       DATA >FFFF                                    ;394C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;394E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3950 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3952 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3954 value 0
+       DATA >0000                                    ;3956 value 0
+       DATA >FFFF                                    ;3958 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;395A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;395C value 0
+       DATA >0000                                    ;395E value 0
+       DATA >0000                                    ;3960 value 0
+       DATA >0000                                    ;3962 value 0
+       DATA >FFFF                                    ;3964 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3966 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3968 value 0
+       DATA >0000                                    ;396A value 0
+       DATA >FFFF                                    ;396C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;396E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3970 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3972 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3974 value 0
+       DATA >0000                                    ;3976 value 0
+       DATA >FFFF                                    ;3978 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;397A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;397C value 0
+       DATA >0000                                    ;397E value 0
+       DATA >0000                                    ;3980 value 0
+       DATA >0000                                    ;3982 value 0
+       DATA >FFFF                                    ;3984 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3986 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3988 value 0
+       DATA >0000                                    ;398A value 0
+       DATA >FFFF                                    ;398C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;398E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3990 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3992 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3994 value 0
+       DATA >0000                                    ;3996 value 0
+       DATA >FFFF                                    ;3998 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;399A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;399C value 0
+       DATA >0000                                    ;399E value 0
+       DATA >0000                                    ;39A0 value 0
+       DATA >0000                                    ;39A2 value 0
+       DATA >FFFF                                    ;39A4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39A6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39A8 value 0
+       DATA >0000                                    ;39AA value 0
+       DATA >FFFF                                    ;39AC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39AE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39B0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39B2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39B4 value 0
+       DATA >0000                                    ;39B6 value 0
+       DATA >FFFF                                    ;39B8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39BA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39BC value 0
+       DATA >0000                                    ;39BE value 0
+       DATA >0000                                    ;39C0 value 0
+       DATA >0000                                    ;39C2 value 0
+       DATA >FFFF                                    ;39C4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39C6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39C8 value 0
+       DATA >0000                                    ;39CA value 0
+       DATA >FFFF                                    ;39CC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39CE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39D0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39D2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39D4 value 0
+       DATA >0000                                    ;39D6 value 0
+       DATA >FFFF                                    ;39D8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39DA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39DC value 0
+       DATA >0000                                    ;39DE value 0
+       DATA >0000                                    ;39E0 value 0
+       DATA >0000                                    ;39E2 value 0
+       DATA >FFFF                                    ;39E4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39E6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39E8 value 0
+       DATA >0000                                    ;39EA value 0
+       DATA >FFFF                                    ;39EC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39EE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39F0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39F2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39F4 value 0
+       DATA >0000                                    ;39F6 value 0
+       DATA >FFFF                                    ;39F8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;39FA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;39FC value 0
+       DATA >0000                                    ;39FE value 0
+       DATA >FFFF                                    ;3A00 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A02 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A04 value 0
+       DATA >0000                                    ;3A06 value 0
+       DATA >FFFF                                    ;3A08 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A0A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A0C value 0
+       DATA >0000                                    ;3A0E value 0
+       DATA >0000                                    ;3A10 value 0
+       DATA >0000                                    ;3A12 value 0
+       DATA >FFFF                                    ;3A14 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A16 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A18 value 0
+       DATA >0000                                    ;3A1A value 0
+       DATA >FFFF                                    ;3A1C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A1E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A20 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A22 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A24 value 0
+       DATA >0000                                    ;3A26 value 0
+       DATA >FFFF                                    ;3A28 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A2A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A2C value 0
+       DATA >0000                                    ;3A2E value 0
+       DATA >0000                                    ;3A30 value 0
+       DATA >0000                                    ;3A32 value 0
+       DATA >FFFF                                    ;3A34 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A36 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A38 value 0
+       DATA >0000                                    ;3A3A value 0
+       DATA >FFFF                                    ;3A3C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A3E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A40 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A42 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A44 value 0
+       DATA >0000                                    ;3A46 value 0
+       DATA >FFFF                                    ;3A48 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A4A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A4C value 0
+       DATA >0000                                    ;3A4E value 0
+       DATA >0000                                    ;3A50 value 0
+       DATA >0000                                    ;3A52 value 0
+       DATA >FFFF                                    ;3A54 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A56 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A58 value 0
+       DATA >0000                                    ;3A5A value 0
+       DATA >FFFF                                    ;3A5C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A5E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A60 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A62 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A64 value 0
+       DATA >0000                                    ;3A66 value 0
+       DATA >FFFF                                    ;3A68 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A6A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A6C value 0
+       DATA >0000                                    ;3A6E value 0
+       DATA >0000                                    ;3A70 value 0
+       DATA >0000                                    ;3A72 value 0
+       DATA >FFFF                                    ;3A74 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A76 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A78 value 0
+       DATA >0000                                    ;3A7A value 0
+       DATA >FFFF                                    ;3A7C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A7E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A80 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A82 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A84 value 0
+       DATA >0000                                    ;3A86 value 0
+       DATA >FFFF                                    ;3A88 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A8A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A8C value 0
+       DATA >0000                                    ;3A8E value 0
+       DATA >0000                                    ;3A90 value 0
+       DATA >0000                                    ;3A92 value 0
+       DATA >FFFF                                    ;3A94 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A96 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3A98 value 0
+       DATA >0000                                    ;3A9A value 0
+       DATA >FFFF                                    ;3A9C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3A9E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AA0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AA2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AA4 value 0
+       DATA >0000                                    ;3AA6 value 0
+       DATA >FFFF                                    ;3AA8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AAA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AAC value 0
+       DATA >0000                                    ;3AAE value 0
+       DATA >0000                                    ;3AB0 value 0
+       DATA >0000                                    ;3AB2 value 0
+       DATA >FFFF                                    ;3AB4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AB6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AB8 value 0
+       DATA >0000                                    ;3ABA value 0
+       DATA >FFFF                                    ;3ABC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3ABE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AC0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AC2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AC4 value 0
+       DATA >0000                                    ;3AC6 value 0
+       DATA >FFFF                                    ;3AC8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3ACA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3ACC value 0
+       DATA >0000                                    ;3ACE value 0
+       DATA >0000                                    ;3AD0 value 0
+       DATA >0000                                    ;3AD2 value 0
+       DATA >FFFF                                    ;3AD4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AD6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AD8 value 0
+       DATA >0000                                    ;3ADA value 0
+       DATA >FFFF                                    ;3ADC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3ADE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AE0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AE2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AE4 value 0
+       DATA >0000                                    ;3AE6 value 0
+       DATA >FFFF                                    ;3AE8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AEA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AEC value 0
+       DATA >0000                                    ;3AEE value 0
+       DATA >0000                                    ;3AF0 value 0
+       DATA >0000                                    ;3AF2 value 0
+       DATA >FFFF                                    ;3AF4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AF6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3AF8 value 0
+       DATA >0000                                    ;3AFA value 0
+       DATA >FFFF                                    ;3AFC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3AFE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B00 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B02 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B04 value 0
+       DATA >0000                                    ;3B06 value 0
+       DATA >FFFF                                    ;3B08 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B0A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B0C value 0
+       DATA >0000                                    ;3B0E value 0
+       DATA >0000                                    ;3B10 value 0
+       DATA >0000                                    ;3B12 value 0
+       DATA >FFFF                                    ;3B14 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B16 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B18 value 0
+       DATA >0000                                    ;3B1A value 0
+       DATA >FFFF                                    ;3B1C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B1E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B20 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B22 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B24 value 0
+       DATA >0000                                    ;3B26 value 0
+       DATA >FFFF                                    ;3B28 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B2A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B2C value 0
+       DATA >0000                                    ;3B2E value 0
+       DATA >0000                                    ;3B30 value 0
+       DATA >0000                                    ;3B32 value 0
+       DATA >FFFF                                    ;3B34 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B36 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B38 value 0
+       DATA >0000                                    ;3B3A value 0
+       DATA >FFFF                                    ;3B3C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B3E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B40 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B42 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B44 value 0
+       DATA >0000                                    ;3B46 value 0
+       DATA >FFFF                                    ;3B48 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B4A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B4C value 0
+       DATA >0000                                    ;3B4E value 0
+       DATA >0000                                    ;3B50 value 0
+       DATA >0000                                    ;3B52 value 0
+       DATA >FFFF                                    ;3B54 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B56 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B58 value 0
+       DATA >0000                                    ;3B5A value 0
+       DATA >FFFF                                    ;3B5C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B5E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B60 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B62 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B64 value 0
+       DATA >0000                                    ;3B66 value 0
+       DATA >FFFF                                    ;3B68 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B6A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B6C value 0
+       DATA >0000                                    ;3B6E value 0
+       DATA >0000                                    ;3B70 value 0
+       DATA >0000                                    ;3B72 value 0
+       DATA >FFFF                                    ;3B74 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B76 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B78 value 0
+       DATA >0000                                    ;3B7A value 0
+       DATA >FFFF                                    ;3B7C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B7E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B80 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B82 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B84 value 0
+       DATA >0000                                    ;3B86 value 0
+       DATA >FFFF                                    ;3B88 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B8A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B8C value 0
+       DATA >0000                                    ;3B8E value 0
+       DATA >0000                                    ;3B90 value 0
+       DATA >0000                                    ;3B92 value 0
+       DATA >FFFF                                    ;3B94 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B96 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3B98 value 0
+       DATA >0000                                    ;3B9A value 0
+       DATA >FFFF                                    ;3B9C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3B9E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BA0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BA2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BA4 value 0
+       DATA >0000                                    ;3BA6 value 0
+       DATA >FFFF                                    ;3BA8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BAA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BAC value 0
+       DATA >0000                                    ;3BAE value 0
+       DATA >0000                                    ;3BB0 value 0
+       DATA >0000                                    ;3BB2 value 0
+       DATA >FFFF                                    ;3BB4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BB6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BB8 value 0
+       DATA >0000                                    ;3BBA value 0
+       DATA >FFFF                                    ;3BBC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BBE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BC0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BC2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BC4 value 0
+       DATA >0000                                    ;3BC6 value 0
+       DATA >FFFF                                    ;3BC8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BCA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BCC value 0
+       DATA >0000                                    ;3BCE value 0
+       DATA >0000                                    ;3BD0 value 0
+       DATA >0000                                    ;3BD2 value 0
+       DATA >FFFF                                    ;3BD4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BD6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BD8 value 0
+       DATA >0000                                    ;3BDA value 0
+       DATA >FFFF                                    ;3BDC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BDE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BE0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BE2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BE4 value 0
+       DATA >0000                                    ;3BE6 value 0
+       DATA >FFFF                                    ;3BE8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BEA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BEC value 0
+       DATA >0000                                    ;3BEE value 0
+       DATA >0000                                    ;3BF0 value 0
+       DATA >0000                                    ;3BF2 value 0
+       DATA >FFFF                                    ;3BF4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BF6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3BF8 value 0
+       DATA >0000                                    ;3BFA value 0
+       DATA >FFFF                                    ;3BFC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3BFE value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C00 value 0
+       DATA >0000                                    ;3C02 value 0
+       DATA >FFFF                                    ;3C04 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C06 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C08 value 0
+       DATA >0000                                    ;3C0A value 0
+       DATA >FFFF                                    ;3C0C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C0E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C10 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C12 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C14 value 0
+       DATA >0000                                    ;3C16 value 0
+       DATA >FFFF                                    ;3C18 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C1A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C1C value 0
+       DATA >0000                                    ;3C1E value 0
+       DATA >0000                                    ;3C20 value 0
+       DATA >0000                                    ;3C22 value 0
+       DATA >FFFF                                    ;3C24 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C26 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C28 value 0
+       DATA >0000                                    ;3C2A value 0
+       DATA >FFFF                                    ;3C2C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C2E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C30 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C32 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C34 value 0
+       DATA >0000                                    ;3C36 value 0
+       DATA >FFFF                                    ;3C38 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C3A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C3C value 0
+       DATA >0000                                    ;3C3E value 0
+       DATA >0000                                    ;3C40 value 0
+       DATA >0000                                    ;3C42 value 0
+       DATA >FFFF                                    ;3C44 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C46 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C48 value 0
+       DATA >0000                                    ;3C4A value 0
+       DATA >FFFF                                    ;3C4C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C4E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C50 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C52 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C54 value 0
+       DATA >0000                                    ;3C56 value 0
+       DATA >FFFF                                    ;3C58 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C5A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C5C value 0
+       DATA >0000                                    ;3C5E value 0
+       DATA >0000                                    ;3C60 value 0
+       DATA >0000                                    ;3C62 value 0
+       DATA >FFFF                                    ;3C64 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C66 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C68 value 0
+       DATA >0000                                    ;3C6A value 0
+       DATA >FFFF                                    ;3C6C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C6E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C70 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C72 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C74 value 0
+       DATA >0030                                    ;3C76 value 48
+       DATA >FFFF                                    ;3C78 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C7A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C7C value 0
+       DATA >0000                                    ;3C7E value 0
+       DATA >0000                                    ;3C80 value 0
+       DATA >0000                                    ;3C82 value 0
+       DATA >FFFF                                    ;3C84 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C86 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C88 value 0
+       DATA >0000                                    ;3C8A value 0
+       DATA >FFFF                                    ;3C8C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C8E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C90 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C92 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C94 value 0
+       DATA >0000                                    ;3C96 value 0
+       DATA >FFFF                                    ;3C98 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3C9A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3C9C value 0
+       DATA >0000                                    ;3C9E value 0
+       DATA >0000                                    ;3CA0 value 0
+       DATA >0000                                    ;3CA2 value 0
+       DATA >FFFF                                    ;3CA4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CA6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CA8 value 0
+       DATA >0000                                    ;3CAA value 0
+       DATA >FFFF                                    ;3CAC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CAE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CB0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CB2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CB4 value 0
+       DATA >0000                                    ;3CB6 value 0
+       DATA >FFFF                                    ;3CB8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CBA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CBC value 0
+       DATA >0000                                    ;3CBE value 0
+       DATA >0000                                    ;3CC0 value 0
+       DATA >0000                                    ;3CC2 value 0
+       DATA >FFFF                                    ;3CC4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CC6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CC8 value 0
+       DATA >0000                                    ;3CCA value 0
+       DATA >FFFF                                    ;3CCC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CCE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CD0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CD2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CD4 value 0
+       DATA >0000                                    ;3CD6 value 0
+       DATA >FFFF                                    ;3CD8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CDA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CDC value 0
+       DATA >0000                                    ;3CDE value 0
+       DATA >0000                                    ;3CE0 value 0
+       DATA >0000                                    ;3CE2 value 0
+       DATA >FFFF                                    ;3CE4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CE6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CE8 value 0
+       DATA >0000                                    ;3CEA value 0
+       DATA >FFFF                                    ;3CEC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CEE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CF0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CF2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CF4 value 0
+       DATA >0000                                    ;3CF6 value 0
+       DATA >FFFF                                    ;3CF8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3CFA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3CFC value 0
+       DATA >0000                                    ;3CFE value 0
+       DATA >0000                                    ;3D00 value 0
+       DATA >0000                                    ;3D02 value 0
+       DATA >FFFF                                    ;3D04 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D06 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D08 value 0
+       DATA >0000                                    ;3D0A value 0
+       DATA >FFFF                                    ;3D0C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D0E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D10 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D12 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D14 value 0
+       DATA >0000                                    ;3D16 value 0
+       DATA >FFFF                                    ;3D18 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D1A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D1C value 0
+       DATA >0000                                    ;3D1E value 0
+       DATA >0000                                    ;3D20 value 0
+       DATA >0000                                    ;3D22 value 0
+       DATA >FFFF                                    ;3D24 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D26 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D28 value 0
+       DATA >0000                                    ;3D2A value 0
+       DATA >FFFF                                    ;3D2C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D2E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D30 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D32 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D34 value 0
+       DATA >0000                                    ;3D36 value 0
+       DATA >FFFF                                    ;3D38 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D3A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D3C value 0
+       DATA >0000                                    ;3D3E value 0
+       DATA >0000                                    ;3D40 value 0
+       DATA >0000                                    ;3D42 value 0
+       DATA >FFFF                                    ;3D44 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D46 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D48 value 0
+       DATA >0000                                    ;3D4A value 0
+       DATA >FFFF                                    ;3D4C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D4E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D50 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D52 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D54 value 0
+       DATA >0000                                    ;3D56 value 0
+       DATA >FFFF                                    ;3D58 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D5A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D5C value 0
+       DATA >0000                                    ;3D5E value 0
+       DATA >0000                                    ;3D60 value 0
+       DATA >0000                                    ;3D62 value 0
+       DATA >FFFF                                    ;3D64 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D66 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D68 value 0
+       DATA >0000                                    ;3D6A value 0
+       DATA >FFFF                                    ;3D6C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D6E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D70 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D72 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D74 value 0
+       DATA >0000                                    ;3D76 value 0
+       DATA >FFFF                                    ;3D78 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D7A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D7C value 0
+       DATA >0000                                    ;3D7E value 0
+       DATA >0000                                    ;3D80 value 0
+       DATA >0000                                    ;3D82 value 0
+       DATA >FFFF                                    ;3D84 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D86 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D88 value 0
+       DATA >0000                                    ;3D8A value 0
+       DATA >FFFF                                    ;3D8C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D8E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D90 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D92 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D94 value 0
+       DATA >0000                                    ;3D96 value 0
+       DATA >FFFF                                    ;3D98 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3D9A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3D9C value 0
+       DATA >0000                                    ;3D9E value 0
+       DATA >0000                                    ;3DA0 value 0
+       DATA >0000                                    ;3DA2 value 0
+       DATA >FFFF                                    ;3DA4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DA6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DA8 value 0
+       DATA >0000                                    ;3DAA value 0
+       DATA >FFFF                                    ;3DAC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DAE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DB0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DB2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DB4 value 0
+       DATA >0000                                    ;3DB6 value 0
+       DATA >FFFF                                    ;3DB8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DBA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DBC value 0
+       DATA >0000                                    ;3DBE value 0
+       DATA >0000                                    ;3DC0 value 0
+       DATA >0000                                    ;3DC2 value 0
+       DATA >FFFF                                    ;3DC4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DC6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DC8 value 0
+       DATA >0000                                    ;3DCA value 0
+       DATA >FFFF                                    ;3DCC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DCE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DD0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DD2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DD4 value 0
+       DATA >0000                                    ;3DD6 value 0
+       DATA >FFFF                                    ;3DD8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DDA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DDC value 0
+       DATA >0000                                    ;3DDE value 0
+       DATA >0000                                    ;3DE0 value 0
+       DATA >0000                                    ;3DE2 value 0
+       DATA >FFFF                                    ;3DE4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DE6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DE8 value 0
+       DATA >0000                                    ;3DEA value 0
+       DATA >FFFF                                    ;3DEC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DEE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DF0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DF2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DF4 value 0
+       DATA >0000                                    ;3DF6 value 0
+       DATA >FFFF                                    ;3DF8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3DFA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3DFC value 0
+       DATA >0000                                    ;3DFE value 0
+       DATA >FFFF                                    ;3E00 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E02 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E04 value 0
+       DATA >0000                                    ;3E06 value 0
+       DATA >FFFF                                    ;3E08 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E0A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E0C value 0
+       DATA >0000                                    ;3E0E value 0
+       DATA >0000                                    ;3E10 value 0
+       DATA >0000                                    ;3E12 value 0
+       DATA >FFFF                                    ;3E14 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E16 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E18 value 0
+       DATA >0000                                    ;3E1A value 0
+       DATA >FFFF                                    ;3E1C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E1E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E20 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E22 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E24 value 0
+       DATA >0000                                    ;3E26 value 0
+       DATA >FFFF                                    ;3E28 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E2A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E2C value 0
+       DATA >0000                                    ;3E2E value 0
+       DATA >0000                                    ;3E30 value 0
+       DATA >0000                                    ;3E32 value 0
+       DATA >FFFF                                    ;3E34 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E36 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E38 value 0
+       DATA >0000                                    ;3E3A value 0
+       DATA >FFFF                                    ;3E3C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E3E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E40 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E42 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E44 value 0
+       DATA >0000                                    ;3E46 value 0
+       DATA >FFFF                                    ;3E48 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E4A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E4C value 0
+       DATA >0000                                    ;3E4E value 0
+       DATA >0000                                    ;3E50 value 0
+       DATA >0000                                    ;3E52 value 0
+       DATA >FFFF                                    ;3E54 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E56 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E58 value 0
+       DATA >0000                                    ;3E5A value 0
+       DATA >FFFF                                    ;3E5C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E5E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E60 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E62 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E64 value 0
+       DATA >0000                                    ;3E66 value 0
+       DATA >FFFF                                    ;3E68 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E6A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E6C value 0
+       DATA >0000                                    ;3E6E value 0
+       DATA >0000                                    ;3E70 value 0
+       DATA >0000                                    ;3E72 value 0
+       DATA >FFFF                                    ;3E74 value >FFFF, bytes 255 and 255
+       DATA >FFEF                                    ;3E76 value >FFEF, bytes 255 and 239
+       DATA >0000                                    ;3E78 value 0
+       DATA >0000                                    ;3E7A value 0
+       DATA >FFFF                                    ;3E7C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E7E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E80 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E82 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E84 value 0
+       DATA >0000                                    ;3E86 value 0
+       DATA >FFFF                                    ;3E88 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E8A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E8C value 0
+       DATA >0000                                    ;3E8E value 0
+       DATA >0000                                    ;3E90 value 0
+       DATA >0000                                    ;3E92 value 0
+       DATA >FFFF                                    ;3E94 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E96 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3E98 value 0
+       DATA >0000                                    ;3E9A value 0
+       DATA >FFFF                                    ;3E9C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3E9E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EA0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EA2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EA4 value 0
+       DATA >0000                                    ;3EA6 value 0
+       DATA >FFFF                                    ;3EA8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EAA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EAC value 0
+       DATA >0000                                    ;3EAE value 0
+       DATA >0000                                    ;3EB0 value 0
+       DATA >0000                                    ;3EB2 value 0
+       DATA >FFFF                                    ;3EB4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EB6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EB8 value 0
+       DATA >0000                                    ;3EBA value 0
+       DATA >FFFF                                    ;3EBC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EBE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EC0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EC2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EC4 value 0
+       DATA >0000                                    ;3EC6 value 0
+       DATA >FFFF                                    ;3EC8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3ECA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3ECC value 0
+       DATA >0000                                    ;3ECE value 0
+       DATA >0000                                    ;3ED0 value 0
+       DATA >0000                                    ;3ED2 value 0
+       DATA >FFFF                                    ;3ED4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3ED6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3ED8 value 0
+       DATA >0000                                    ;3EDA value 0
+       DATA >FFFF                                    ;3EDC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EDE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EE0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EE2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EE4 value 0
+       DATA >0000                                    ;3EE6 value 0
+       DATA >FFFF                                    ;3EE8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EEA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EEC value 0
+       DATA >0000                                    ;3EEE value 0
+       DATA >0000                                    ;3EF0 value 0
+       DATA >0000                                    ;3EF2 value 0
+       DATA >FFFF                                    ;3EF4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EF6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3EF8 value 0
+       DATA >0000                                    ;3EFA value 0
+       DATA >FFFF                                    ;3EFC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3EFE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F00 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F02 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F04 value 0
+       DATA >0000                                    ;3F06 value 0
+       DATA >FFFF                                    ;3F08 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F0A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F0C value 0
+       DATA >0000                                    ;3F0E value 0
+       DATA >0000                                    ;3F10 value 0
+       DATA >0000                                    ;3F12 value 0
+       DATA >FFFF                                    ;3F14 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F16 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F18 value 0
+       DATA >0000                                    ;3F1A value 0
+       DATA >FFFF                                    ;3F1C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F1E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F20 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F22 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F24 value 0
+       DATA >0000                                    ;3F26 value 0
+       DATA >FFFF                                    ;3F28 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F2A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F2C value 0
+       DATA >0000                                    ;3F2E value 0
+       DATA >0000                                    ;3F30 value 0
+       DATA >0000                                    ;3F32 value 0
+       DATA >FFFF                                    ;3F34 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F36 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F38 value 0
+       DATA >0000                                    ;3F3A value 0
+       DATA >FFFF                                    ;3F3C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F3E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F40 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F42 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F44 value 0
+       DATA >0000                                    ;3F46 value 0
+       DATA >FFFF                                    ;3F48 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F4A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F4C value 0
+       DATA >0000                                    ;3F4E value 0
+       DATA >0000                                    ;3F50 value 0
+       DATA >0000                                    ;3F52 value 0
+       DATA >FFFF                                    ;3F54 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F56 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F58 value 0
+       DATA >0000                                    ;3F5A value 0
+       DATA >FFFF                                    ;3F5C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F5E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F60 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F62 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F64 value 0
+       DATA >0000                                    ;3F66 value 0
+       DATA >FFFF                                    ;3F68 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F6A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F6C value 0
+       DATA >0000                                    ;3F6E value 0
+       DATA >0000                                    ;3F70 value 0
+       DATA >0000                                    ;3F72 value 0
+       DATA >FFFF                                    ;3F74 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F76 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F78 value 0
+       DATA >0000                                    ;3F7A value 0
+       DATA >FFFF                                    ;3F7C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F7E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F80 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F82 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F84 value 0
+       DATA >0000                                    ;3F86 value 0
+       DATA >FFFF                                    ;3F88 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F8A value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F8C value 0
+       DATA >0000                                    ;3F8E value 0
+       DATA >0000                                    ;3F90 value 0
+       DATA >0000                                    ;3F92 value 0
+       DATA >FFFF                                    ;3F94 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F96 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3F98 value 0
+       DATA >0000                                    ;3F9A value 0
+       DATA >FFFF                                    ;3F9C value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3F9E value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FA0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FA2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FA4 value 0
+       DATA >0000                                    ;3FA6 value 0
+       DATA >FFFF                                    ;3FA8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FAA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FAC value 0
+       DATA >0000                                    ;3FAE value 0
+       DATA >0000                                    ;3FB0 value 0
+       DATA >0000                                    ;3FB2 value 0
+       DATA >FFFF                                    ;3FB4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FB6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FB8 value 0
+       DATA >0000                                    ;3FBA value 0
+       DATA >FFFF                                    ;3FBC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FBE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FC0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FC2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FC4 value 0
+       DATA >0000                                    ;3FC6 value 0
+       DATA >FFFF                                    ;3FC8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FCA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FCC value 0
+       DATA >0000                                    ;3FCE value 0
+       DATA >0000                                    ;3FD0 value 0
+       DATA >0000                                    ;3FD2 value 0
+       DATA >FFFF                                    ;3FD4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FD6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FD8 value 0
+       DATA >0000                                    ;3FDA value 0
+       DATA >FFFF                                    ;3FDC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FDE value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FE0 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FE2 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FE4 value 0
+       DATA >0000                                    ;3FE6 value 0
+       DATA >FFFF                                    ;3FE8 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FEA value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FEC value 0
+       DATA >0000                                    ;3FEE value 0
+       DATA >0000                                    ;3FF0 value 0
+       DATA >0000                                    ;3FF2 value 0
+       DATA >FFFF                                    ;3FF4 value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FF6 value >FFFF, bytes 255 and 255
+       DATA >0000                                    ;3FF8 value 0
+       DATA >0000                                    ;3FFA value 0
+       DATA >FFFF                                    ;3FFC value >FFFF, bytes 255 and 255
+       DATA >FFFF                                    ;3FFE value >FFFF, bytes 255 and 255

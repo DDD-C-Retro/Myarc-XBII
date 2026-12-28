@@ -1,0 +1,236 @@
+* ======================================================================
+* Module LINPUT - LINPUT, and routines shared with INPUT and ACCEPT
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >2ECE
+*
+* Reads the prompt and the file number, and makes strings of what was typed.
+*
+* Routines:
+*   LINPUT_LINPUT_STATEMENT
+*   LINPUT_MAKE_STRING_FROM_LINE
+*   LINPUT_MAKE_STRING_VALUE
+*   LINPUT_READ_FILE_NUMBER
+*   LINPUT_CALL_FILE_ROUTINE
+*   LINPUT_PRINT_PROMPT
+*   LINPUT_PRINT_QUESTION_MARK
+*   LINPUT_READ_KEYBOARD_LINE
+*   LINPUT_SKIP_TOKEN
+*   LINPUT_SWAP_VALUE_STACK
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- LINPUT_LINPUT_STATEMENT
+* Used for: statement LINPUT
+LINPUT_LINPUT_STATEMENT
+       BL   @DISPLAYOPT_SET_SCREEN_OUTPUT            ;2ECE call DISPLAYOPT_SET_SCREEN_OUTPUT
+       CB   R8,@FILEIO_DATA_2164                     ;2ED2 compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       JNE  LINPUT_LINPUT_STATEMENT_CALL_PRINT_PROMPT ;2ED6 if not equal (or not zero), go to LINPUT_LINPUT_STATEMENT_CALL_PRINT_PROMPT
+       BL   @FILEIO_READ_FILE_NUMBER                 ;2ED8 call FILEIO_READ_FILE_NUMBER
+       ABS  @PAD_FAC                                 ;2EDC make PAD_FAC positive
+       JNE  LINPUT_LINPUT_STATEMENT_2EE8             ;2EE0 if not equal (or not zero), go to LINPUT_LINPUT_STATEMENT_2EE8
+       BL   @LINPUT_PRINT_QUESTION_MARK              ;2EE2 call LINPUT_PRINT_QUESTION_MARK
+       JMP  LINPUT_LINPUT_STATEMENT_GET_VALUE_STACK  ;2EE6 go to LINPUT_LINPUT_STATEMENT_GET_VALUE_STACK
+LINPUT_LINPUT_STATEMENT_2EE8
+       BL   @LINPUT_READ_FILE_NUMBER                 ;2EE8 call LINPUT_READ_FILE_NUMBER
+       BL   @PRINT_TEST_INTERNAL_FILE                ;2EEC call PRINT_TEST_INTERNAL_FILE
+       JEQ  LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2EF0 if equal (or zero), go to LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       JMP  LINPUT_LINPUT_STATEMENT_GET_VALUE_STACK  ;2EF2 go to LINPUT_LINPUT_STATEMENT_GET_VALUE_STACK
+LINPUT_LINPUT_STATEMENT_CALL_PRINT_PROMPT
+       BL   @LINPUT_PRINT_PROMPT                     ;2EF4 call LINPUT_PRINT_PROMPT
+LINPUT_LINPUT_STATEMENT_GET_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,@SYSDATA_VAR_608E       ;2EF8 copy PAD_VALUE_STACK to SYSDATA_VAR_608E
+       BL   @VARIABLE_FIND                           ;2EFE call VARIABLE_FIND
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;2F02 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  LINPUT_CALL_FILE_ROUTINE_ERR_IMPROPERLY_USED_NAME ;2F08 if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_ERR_IMPROPERLY_USED_NAME
+       BL   @VALUE_PUSH_FAC                          ;2F0A call VALUE_PUSH_FAC
+       MOVB @PAD_SCREEN_OUTPUT+1,R0                  ;2F0E copy byte PAD_SCREEN_OUTPUT+1 to R0
+       JNE  LINPUT_LINPUT_STATEMENT_CALL_READ_KEYBOARD_LINE ;2F12 if not equal (or not zero), go to LINPUT_LINPUT_STATEMENT_CALL_READ_KEYBOARD_LINE
+       MOVB @SYSDATA_FILE_NUMBER+1,R0                ;2F14 copy byte SYSDATA_FILE_NUMBER+1 to R0
+       JNE  LINPUT_LINPUT_STATEMENT_GET_PAB_RECORD_LENGTH ;2F18 if not equal (or not zero), go to LINPUT_LINPUT_STATEMENT_GET_PAB_RECORD_LENGTH
+       LI   R0,>0005                                 ;2F1A R0 = >0005 (5)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;2F1E call LINPUT_CALL_FILE_ROUTINE
+LINPUT_LINPUT_STATEMENT_GET_PAB_RECORD_LENGTH
+       MOVB @SYSDATA_PAB_RECORD_LENGTH+1,R2          ;2F22 copy byte SYSDATA_PAB_RECORD_LENGTH+1 to R2
+       SB   @SYSDATA_FILE_NUMBER+1,R2                ;2F26 subtract byte SYSDATA_FILE_NUMBER+1 from R2
+       SRL  R2,8                                     ;2F2A shift R2 right by 8 bits
+       MOV  R2,@PAD_FAC+6                            ;2F2C copy R2 to PAD_FAC+6
+       MOV  @SYSDATA_FILE_BUFFER,R0                  ;2F30 copy SYSDATA_FILE_BUFFER to R0
+       MOVB @SYSDATA_FILE_NUMBER+1,R1                ;2F34 copy byte SYSDATA_FILE_NUMBER+1 to R1
+       SRL  R1,8                                     ;2F38 shift R1 right by 8 bits
+       A    R1,R0                                    ;2F3A add R1 to R0
+       INC  R0                                       ;2F3C add 1 to R0
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_FILE_NUMBER+1 ;2F3E copy byte SYSDATA_CONST_0001 to SYSDATA_FILE_NUMBER+1 [>00]
+       BL   @LINPUT_MAKE_STRING_VALUE                ;2F44 call LINPUT_MAKE_STRING_VALUE
+       B    @FILEIO_FILE_ERROR_2142                  ;2F48 go to FILEIO_FILE_ERROR_2142
+LINPUT_LINPUT_STATEMENT_CALL_READ_KEYBOARD_LINE
+       BL   @LINPUT_READ_KEYBOARD_LINE               ;2F4C call LINPUT_READ_KEYBOARD_LINE
+       BL   @SCREENTEXT_READ_WHOLE_LINE              ;2F50 call SCREENTEXT_READ_WHOLE_LINE
+       BL   @BANKCALL_INDEXED                        ;2F54 call BANKCALL_INDEXED
+       DATA >1611                                    ;2F58 inline: call VDP_SCROLL_SCREEN (no bank change)
+       BL   @LINPUT_MAKE_STRING_FROM_LINE            ;2F5A call LINPUT_MAKE_STRING_FROM_LINE
+       B    @PARSE_EXPRESSION_GET_CHAT               ;2F5E go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- LINPUT_MAKE_STRING_FROM_LINE
+* Make a string of the line that was typed
+* Called from 2 places
+LINPUT_MAKE_STRING_FROM_LINE
+       MOV  @SCREENTEXT_DATA_C280,@PAD_FAC+6         ;2F62 copy SCREENTEXT_DATA_C280 to PAD_FAC+6
+       LI   R0,>7DFA                                 ;2F68 R0 = address of the text buffer
+*
+* --- LINPUT_MAKE_STRING_VALUE
+* Called from 3 places
+LINPUT_MAKE_STRING_VALUE
+       MOV  R0,@CARTVARS_INPUT_START                 ;2F6C copy R0 to CARTVARS_INPUT_START
+       DECT R10                                      ;2F70 make room on the return stack
+       MOV  R11,*R10                                 ;2F72 save the return address
+       MOV  @PAD_FAC+6,@PAD_LENGTH                   ;2F74 copy PAD_FAC+6 to PAD_LENGTH
+       BL   @STRINGFN_ALLOCATE                       ;2F7A call STRINGFN_ALLOCATE
+       MOV  @CARTVARS_INPUT_START,R0                 ;2F7E copy CARTVARS_INPUT_START to R0
+       MOV  @PAD_STRING_PTR,R1                       ;2F82 copy PAD_STRING_PTR to R1
+       MOV  @PAD_FAC+6,R2                            ;2F86 copy PAD_FAC+6 to R2
+       JEQ  LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN     ;2F8A if equal (or zero), go to LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN
+       BL   @BANKCALL_INDEXED                        ;2F8C call BANKCALL_INDEXED
+       DATA >1223                                    ;2F90 inline: call BANKCOPY_COPY_BYTES in bank 2
+LINPUT_MAKE_STRING_VALUE_CALL_ASSIGN
+       BL   @VARIABLE_ASSIGN                         ;2F92 call VARIABLE_ASSIGN
+       JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;2F96 go to LINPUT_READ_FILE_NUMBER_RETURN
+*
+* --- LINPUT_READ_FILE_NUMBER
+* Read the file number, :REC and the colon
+* Called from 2 places
+LINPUT_READ_FILE_NUMBER
+       DECT R10                                      ;2F98 make room on the return stack
+       MOV  R11,*R10                                 ;2F9A save the return address
+       MOV  R0,R0                                    ;2F9C test R0 against zero
+       JNE  LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2F9E if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       MOVB @SYSDATA_PAB_OPCODE+1,R0                 ;2FA0 copy byte SYSDATA_PAB_OPCODE+1 to R0
+       SLA  R0,7                                     ;2FA4 shift R0 left by 7 bits
+       JOC  LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2FA6 if carry is set, go to LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       BL   @OUTPUT_FINISH_OPEN_RECORD               ;2FA8 call OUTPUT_FINISH_OPEN_RECORD
+       BL   @FILEIO_READ_REC_CLAUSE                  ;2FAC call FILEIO_READ_REC_CLAUSE
+       BL   @VALUE_EXPECT_TOKEN                      ;2FB0 call VALUE_EXPECT_TOKEN
+LINPUT_DATA_2FB4
+       DATA >B593                                    ;2FB4 inline: require token >B5 (:)
+       MOVB @SYSDATA_CONST_0001,@PAD_SCREEN_OUTPUT+1 ;2FB6 copy byte SYSDATA_CONST_0001 to PAD_SCREEN_OUTPUT+1 [>00]
+LINPUT_READ_FILE_NUMBER_RETURN
+       MOV  *R10+,R11                                ;2FBC restore the return address
+       B    *R11                                     ;2FBE return to the caller
+*
+* --- LINPUT_CALL_FILE_ROUTINE
+* Call file routine R0 and report an error if there is one
+* Called from 11 places
+LINPUT_CALL_FILE_ROUTINE
+       DECT R10                                      ;2FC0 make room on the return stack
+       MOV  R11,*R10                                 ;2FC2 save the return address
+       BL   @BANKCALL_INDEXED                        ;2FC4 call BANKCALL_INDEXED
+       DATA >1203                                    ;2FC8 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;2FCA test R0 against zero
+       JNE  LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR     ;2FCC if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR
+       JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;2FCE go to LINPUT_READ_FILE_NUMBER_RETURN
+LINPUT_CALL_FILE_ROUTINE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT            ;2FD0 go to FILEIO_ERR_BAD_ARGUMENT_EXIT
+LINPUT_CALL_FILE_ROUTINE_ERR_IMPROPERLY_USED_NAME
+       LI   R0,>0903                                 ;2FD4 error number: IMPROPERLY USED NAME
+LINPUT_CALL_FILE_ROUTINE_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;2FD8 call ERROR_REPORT
+LINPUT_CALL_FILE_ROUTINE_LOOP
+       BL   @FILEIO_ERR_STRING_NUMBER_EXIT           ;2FDC call FILEIO_ERR_STRING_NUMBER_EXIT
+*
+* --- LINPUT_PRINT_PROMPT
+* Called from 2 places
+LINPUT_PRINT_PROMPT
+       DECT R10                                      ;2FE0 make room on the return stack
+       MOV  R11,*R10                                 ;2FE2 save the return address
+       MOV  @PAD_PROGRAM_PTR,@CARTVARS_PROMPT_START  ;2FE4 copy PAD_PROGRAM_PTR to CARTVARS_PROMPT_START
+       DEC  @CARTVARS_PROMPT_START                   ;2FEA subtract 1 from CARTVARS_PROMPT_START
+LINPUT_PRINT_PROMPT_LOOP
+       BL   @LINPUT_SKIP_TOKEN                       ;2FEE call LINPUT_SKIP_TOKEN
+       JEQ  LINPUT_PRINT_PROMPT_SET_PROGRAM_PTR      ;2FF2 if equal (or zero), go to LINPUT_PRINT_PROMPT_SET_PROGRAM_PTR
+       CB   R8,@PRINT_DATA_23AE                      ;2FF4 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       JNE  LINPUT_PRINT_PROMPT_LOOP                 ;2FF8 if not equal (or not zero), go to LINPUT_PRINT_PROMPT_LOOP
+       MOV  @CARTVARS_PROMPT_START,@PAD_PROGRAM_PTR  ;2FFA copy CARTVARS_PROMPT_START to PAD_PROGRAM_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;3000 call TOKEN_FETCH_NEXT
+       BL   @PARSE_EXPRESSION                        ;3004 call PARSE_EXPRESSION
+       DATA >B500                                    ;3008 inline: stop at token >B5 (:) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;300A compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  LINPUT_CALL_FILE_ROUTINE_LOOP            ;3010 if not equal (or not zero), go to LINPUT_CALL_FILE_ROUTINE_LOOP
+       BL   @OUTPUT_STRING_IN_FAC                    ;3012 call OUTPUT_STRING_IN_FAC
+       JMP  LINPUT_PRINT_PROMPT_GET_PRINT_POS        ;3016 go to LINPUT_PRINT_PROMPT_GET_PRINT_POS
+LINPUT_PRINT_PROMPT_SET_PROGRAM_PTR
+       MOV  @CARTVARS_PROMPT_START,@PAD_PROGRAM_PTR  ;3018 copy CARTVARS_PROMPT_START to PAD_PROGRAM_PTR
+       LI   R8,>B500                                 ;301E R8 = >B500
+       MOVB R8,@PAD_CHAT                             ;3022 copy byte R8 to PAD_CHAT
+LINPUT_PRINT_PROMPT_LOOP2
+       LI   R2,>0200                                 ;3026 R2 = >0200 (512)
+       LI   R0,SYSDATA_VAR_60C8+1                    ;302A R0 = address of SYSDATA_VAR_60C8+1
+       BL   @OUTPUT_TEXT                             ;302E call OUTPUT_TEXT
+LINPUT_PRINT_PROMPT_GET_PRINT_POS
+       MOV  @PAD_PRINT_POS,@CARTVARS_INPUT_START     ;3032 copy PAD_PRINT_POS to CARTVARS_INPUT_START
+       BL   @INPUT_CLEAR_FIELD                       ;3038 call INPUT_CLEAR_FIELD
+       BL   @VALUE_EXPECT_TOKEN                      ;303C call VALUE_EXPECT_TOKEN
+LINPUT_DATA_3040
+       DATA >B5FD                                    ;3040 inline: require token >B5 (:)
+       JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;3042 go to LINPUT_READ_FILE_NUMBER_RETURN
+*
+* --- LINPUT_PRINT_QUESTION_MARK
+* Print the standard prompt
+* Called from 2 places
+LINPUT_PRINT_QUESTION_MARK
+       DECT R10                                      ;3044 make room on the return stack
+       MOV  R11,*R10                                 ;3046 save the return address
+       JMP  LINPUT_PRINT_PROMPT_LOOP2                ;3048 go to LINPUT_PRINT_PROMPT_LOOP2
+*
+* --- LINPUT_READ_KEYBOARD_LINE
+* Called from 2 places
+LINPUT_READ_KEYBOARD_LINE
+       DECT R10                                      ;304A make room on the return stack
+       MOV  R11,*R10                                 ;304C save the return address
+       BL   @BANKCALL_INDEXED                        ;304E call BANKCALL_INDEXED
+       DATA >1100                                    ;3052 inline: call CARDROM_ENTER in bank 1
+       MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_6082       ;3054 copy PAD_PROGRAM_PTR to SYSDATA_VAR_6082
+       MOV  @PAD_STATEMENT_PTR,@PAD_PROGRAM_PTR      ;305A copy PAD_STATEMENT_PTR to PAD_PROGRAM_PTR
+       BL   @LINPUT_SWAP_VALUE_STACK                 ;3060 call LINPUT_SWAP_VALUE_STACK
+       BL   @LINEINPUT_READ_LINE                     ;3064 call LINEINPUT_READ_LINE
+       BL   @LINPUT_SWAP_VALUE_STACK                 ;3068 call LINPUT_SWAP_VALUE_STACK
+       MOV  @SYSDATA_VAR_6082,@PAD_PROGRAM_PTR       ;306C copy SYSDATA_VAR_6082 to PAD_PROGRAM_PTR
+       JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;3072 go to LINPUT_READ_FILE_NUMBER_RETURN
+LINPUT_READ_KEYBOARD_LINE_LOOP
+       B    @FILEIO_ERR_SYNTAX_EXIT                  ;3074 go to FILEIO_ERR_SYNTAX_EXIT
+*
+* --- LINPUT_SKIP_TOKEN
+* Step over a token and the text that belongs to it
+* Called from 1 place
+LINPUT_SKIP_TOKEN
+       DECT R10                                      ;3078 make room on the return stack
+       MOV  R11,*R10                                 ;307A save the return address
+       BL   @VALUE_TEST_STATEMENT_END                ;307C call VALUE_TEST_STATEMENT_END
+       JEQ  LINPUT_SKIP_TOKEN_30AC                   ;3080 if equal (or zero), go to LINPUT_SKIP_TOKEN_30AC
+       CB   R8,@FILEIO_DATA_22D4+1                   ;3082 compare byte R8 with FILEIO_DATA_22D4+1 [>C7]
+       JEQ  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT        ;3086 if equal (or zero), go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT
+       CB   R8,@FILEIO_DATA_2164                     ;3088 compare byte R8 with FILEIO_DATA_2164 [>FD #]
+       JNE  LINPUT_SKIP_TOKEN_309C                   ;308C if not equal (or not zero), go to LINPUT_SKIP_TOKEN_309C
+LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;308E call TOKEN_FETCH_NEXT
+       MOVB R8,R6                                    ;3092 copy byte R8 to R6
+       SRL  R6,8                                     ;3094 shift R6 right by 8 bits
+       A    R6,@PAD_PROGRAM_PTR                      ;3096 add R6 to PAD_PROGRAM_PTR
+       JMP  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2       ;309A go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2
+LINPUT_SKIP_TOKEN_309C
+       CB   R8,@FILEIO_DATA_2206+1                   ;309C compare byte R8 with FILEIO_DATA_2206+1 [>C9]
+       JNE  LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2       ;30A0 if not equal (or not zero), go to LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2
+       INCT @PAD_PROGRAM_PTR                         ;30A2 add 2 to PAD_PROGRAM_PTR
+LINPUT_SKIP_TOKEN_CALL_FETCH_NEXT2
+       BL   @TOKEN_FETCH_NEXT                        ;30A6 call TOKEN_FETCH_NEXT
+       JMP  LINPUT_READ_FILE_NUMBER_RETURN           ;30AA go to LINPUT_READ_FILE_NUMBER_RETURN
+LINPUT_SKIP_TOKEN_30AC
+       MOV  *R10+,R11                                ;30AC restore the return address
+       C    R11,R11                                  ;30AE compare R11 with R11
+       B    *R11                                     ;30B0 return to the caller
+*
+* --- LINPUT_SWAP_VALUE_STACK
+* Called from 4 places
+LINPUT_SWAP_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,R6                      ;30B2 copy PAD_VALUE_STACK to R6
+       MOV  @SYSDATA_VAR_608E,@PAD_VALUE_STACK       ;30B6 copy SYSDATA_VAR_608E to PAD_VALUE_STACK
+       MOV  R6,@SYSDATA_VAR_608E                     ;30BC copy R6 to SYSDATA_VAR_608E
+       B    *R11                                     ;30C0 return to the caller

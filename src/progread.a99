@@ -1,0 +1,92 @@
+* ======================================================================
+* Module PROGREAD - Read and write values in bank 0
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >62BC
+*
+* Reads DATA bytes, line numbers and variable values that live beside
+* the BASIC program.
+*
+* Routines:
+*   PROGREAD_NEXT_DATA_BYTE
+*   PROGREAD_NEXT_WORD
+*   PROGREAD_WRITE_FAC_TO_VARIABLE
+*   PROGREAD_READ_VARIABLE_TO_FAC
+*   PROGREAD_COLLECT_NAME
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PROGREAD_NEXT_DATA_BYTE
+* Called from 5 places
+PROGREAD_NEXT_DATA_BYTE
+       MOV  @CARD_CRU_BASE,R12                       ;62BC copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS,4                        ;62C0 select memory bank 0
+       MOV  @PAD_DATA_PTR,R0                         ;62C4 copy PAD_DATA_PTR to R0
+       INC  @PAD_DATA_PTR                            ;62C8 add 1 to PAD_DATA_PTR
+       MOVB *R0,@PAD_DATA_CHAR                       ;62CC copy the byte at R0 to PAD_DATA_CHAR
+PROGREAD_NEXT_DATA_BYTE_62D0
+       LDCR @>7FFF,4                                 ;62D0 select memory bank 3
+       B    *R11                                     ;62D4 return to the caller
+*
+* --- PROGREAD_NEXT_WORD
+* Called from 5 places
+PROGREAD_NEXT_WORD
+       MOV  @CARD_CRU_BASE,R12                       ;62D6 copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS,4                        ;62DA select memory bank 0
+       MOV  @PAD_PROGRAM_PTR,R0                      ;62DE copy PAD_PROGRAM_PTR to R0
+       MOVB *R0+,R8                                  ;62E2 copy the byte at R0 (then step R0) to R8
+       SWPB R8                                       ;62E4 swap the two bytes of R8
+       MOVB *R0+,R8                                  ;62E6 copy the byte at R0 (then step R0) to R8
+       SWPB R8                                       ;62E8 swap the two bytes of R8
+       MOV  R8,@PAD_FAC                              ;62EA copy R8 to PAD_FAC
+       MOVB *R0+,R8                                  ;62EE copy the byte at R0 (then step R0) to R8
+       MOVB R8,@PAD_CHAT                             ;62F0 copy byte R8 to PAD_CHAT
+       MOV  R0,@PAD_PROGRAM_PTR                      ;62F4 copy R0 to PAD_PROGRAM_PTR
+       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;62F8 go to PROGREAD_NEXT_DATA_BYTE_62D0
+*
+* --- PROGREAD_WRITE_FAC_TO_VARIABLE
+* Called from 2 places
+PROGREAD_WRITE_FAC_TO_VARIABLE
+       MOV  @CARD_CRU_BASE,R12                       ;62FA copy CARD_CRU_BASE to R12
+       LDCR @>7FFD,4                                 ;62FE select memory bank 1
+       MOV  @PAD_ARG+4,R0                            ;6302 copy PAD_ARG+4 to R0
+       LI   R3,PAD_FAC                               ;6306 R3 = address of PAD_FAC
+PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP
+       MOV  *R3+,*R0+                                ;630A copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;630C copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;630E copy the value at R3 (then step R3) to the value at R0 (then step R0)
+PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2
+       MOV  *R3,*R0                                  ;6310 copy the value at R3 to the value at R0
+       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;6312 go to PROGREAD_NEXT_DATA_BYTE_62D0
+*
+* --- PROGREAD_READ_VARIABLE_TO_FAC
+* Called from 2 places
+PROGREAD_READ_VARIABLE_TO_FAC
+       MOV  @CARD_CRU_BASE,R12                       ;6314 copy CARD_CRU_BASE to R12
+       LDCR @>7FFD,4                                 ;6318 select memory bank 1
+       MOV  @PAD_FAC+4,R3                            ;631C copy PAD_FAC+4 to R3
+       LI   R0,PAD_FAC                               ;6320 R0 = address of PAD_FAC
+       MOV  *R0,R1                                   ;6324 copy the value at R0 to R1
+       COC  @SYSDATA_CONST_1000,R1                   ;6326 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
+       JNE  PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP      ;632A if not equal (or not zero), go to PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;632C copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+       JMP  PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2     ;6332 go to PROGREAD_WRITE_FAC_TO_VARIABLE_LOOP2
+*
+* --- PROGREAD_COLLECT_NAME
+* Called from 2 places
+PROGREAD_COLLECT_NAME
+       MOV  @CARD_CRU_BASE,R12                       ;6334 copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS,4                        ;6338 select memory bank 0
+       CLR  R13                                      ;633C R13 = 0
+       LI   R2,PAD_FAC+1                             ;633E R2 = address of PAD_FAC+1
+       MOV  @PAD_PROGRAM_PTR,R0                      ;6342 copy PAD_PROGRAM_PTR to R0
+PROGREAD_COLLECT_NAME_LOOP
+       MOVB R8,*R2+                                  ;6346 copy byte R8 to the value at R2 (then step R2)
+       INC  R13                                      ;6348 add 1 to R13
+       MOVB *R0+,R8                                  ;634A copy the byte at R0 (then step R0) to R8
+       MOVB R8,R8                                    ;634C test byte R8 against zero
+       JGT  PROGREAD_COLLECT_NAME_LOOP               ;634E if greater, signed, go to PROGREAD_COLLECT_NAME_LOOP
+       MOV  R0,@PAD_PROGRAM_PTR                      ;6350 copy R0 to PAD_PROGRAM_PTR
+       MOVB R8,@PAD_CHAT                             ;6354 copy byte R8 to PAD_CHAT
+       SWPB R13                                      ;6358 swap the two bytes of R13
+       MOVB R13,@PAD_FAC                             ;635A copy byte R13 to PAD_FAC
+       JMP  PROGREAD_NEXT_DATA_BYTE_62D0             ;635E go to PROGREAD_NEXT_DATA_BYTE_62D0

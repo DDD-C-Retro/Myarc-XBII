@@ -1,0 +1,208 @@
+* ======================================================================
+* Module LOADER - Load XB II from disk
+* Myarc Extended BASIC II v2.12.  Segment loader: loader, from >????
+*
+* The 128KOS file. Reads XBII1 to XBII7 from disk into the card banks
+* and cartridge RAM, then starts the interpreter.
+*
+* Routines:
+*   LOADER_SHOW_LOADING_TEXT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+       DATA >7C00,>0200,>7C00                        ;---- file header words
+       BL   @LOADER_SHOW_LOADING_TEXT                ;7C00 call LOADER_SHOW_LOADING_TEXT
+       LI   R0,>0F09                                 ;7C04 R0 = >0F09
+       BLWP @CARD_VSBR                               ;7C08 call CARD_VSBR with its own workspace
+       MOV  R1,R2                                    ;7C0C copy R1 to R2
+       AI   R1,>FF00                                 ;7C0E add >FF00 (-256) to R1
+       BLWP @CARD_VSBW                               ;7C12 call CARD_VSBW with its own workspace
+       SRL  R2,8                                     ;7C16 shift R2 right by 8 bits
+       INC  R0                                       ;7C18 add 1 to R0
+       LI   R1,LOADER_DATA_7D3A                      ;7C1A R1 = address of LOADER_DATA_7D3A
+       BLWP @CARD_VMBR                               ;7C1E call CARD_VMBR with its own workspace
+       SETO R5                                       ;7C22 R5 = >FFFF (all bits on)
+LOADER_LOOP
+       INC  R5                                       ;7C24 add 1 to R5
+       CB   *R1+,@LOADER_TEXT_IC_II_XBII+8           ;7C26 compare the byte at R1 (then step R1) with LOADER_TEXT_IC_II_XBII+8
+       JNE  LOADER_LOOP                              ;7C2A if not equal (or not zero), go to LOADER_LOOP
+       INC  R5                                       ;7C2C add 1 to R5
+       LI   R0,>0F0A                                 ;7C2E R0 = >0F0A
+       A    R5,R0                                    ;7C32 add R5 to R0
+       LI   R1,LOADER_TEXT_IC_II_XBII+9              ;7C34 R1 = address of LOADER_TEXT_IC_II_XBII+9
+       LI   R2,>0004                                 ;7C38 R2 = >0004 (4)
+       BLWP @CARD_VMBW                               ;7C3C call CARD_VMBW with its own workspace
+       MOV  R0,R5                                    ;7C40 copy R0 to R5
+       C    *R5+,*R5+                                ;7C42 compare the value at R5 (then step R5) with the value at R5 (then step R5)
+       LI   R4,>3100                                 ;7C44 R4 = >3100
+       LI   R6,LOADER_TEXT_IC_II_XBII+13             ;7C48 R6 = address of LOADER_TEXT_IC_II_XBII+13
+LOADER_LOOP2
+       MOV  R4,R1                                    ;7C4C copy R4 to R1
+       MOV  R5,R0                                    ;7C4E copy R5 to R0
+       BLWP @CARD_VSBW                               ;7C50 call CARD_VSBW with its own workspace
+       MOV  @LOADER_DATA_7CD2,@PAD_FAC12             ;7C54 copy LOADER_DATA_7CD2 to PAD_FAC12 [>0F09]
+       BLWP @CARD_DSRLNK                             ;7C5A call CARD_DSRLNK with its own workspace
+       DATA >0008                                    ;7C5E inline: argument for the call above
+       JEQ  LOADER_SET_VDP_WRITE                     ;7C60 if equal (or zero), go to LOADER_SET_VDP_WRITE
+       MOV  @CARD_CRU_BASE,R12                       ;7C62 copy CARD_CRU_BASE to R12
+       LI   R0,>0F32                                 ;7C66 R0 = >0F32
+       CLR  R1                                       ;7C6A R1 = 0
+       CLR  R2                                       ;7C6C R2 = 0
+       MOVB *R6+,R1                                  ;7C6E copy the byte at R6 (then step R6) to R1
+       MOVB *R6+,R2                                  ;7C70 copy the byte at R6 (then step R6) to R2
+       MOVB *R6+,R3                                  ;7C72 copy the byte at R6 (then step R6) to R3
+       SRL  R3,8                                     ;7C74 shift R3 right by 8 bits
+       LDCR @CARD_BANK_BITS(R3),4                    ;7C76 select memory bank given by R3
+       BLWP @CARD_VMBR                               ;7C7A call CARD_VMBR with its own workspace
+       LDCR @CARD_BANK_BITS,4                        ;7C7E select memory bank 0
+       AI   R4,>0100                                 ;7C82 add >0100 (256) to R4
+       CI   R4,>3800                                 ;7C86 compare R4 with >3800
+       JNE  LOADER_LOOP2                             ;7C8A if not equal (or not zero), go to LOADER_LOOP2
+       LDCR @>7FFF,4                                 ;7C8C select memory bank 3
+       B    @STARTUP_ENTRY                           ;7C90 go to STARTUP_ENTRY
+LOADER_SET_VDP_WRITE
+       LI   R0,>0100                                 ;7C94 R0 = >0100 (256)
+       LI   R1,LOADER_TEXT_CAN                       ;7C98 R1 = address of LOADER_TEXT_CAN
+       LI   R2,>001B                                 ;7C9C R2 = >001B (27)
+       BLWP @CARD_VMBW                               ;7CA0 call CARD_VMBW with its own workspace
+       MOVB R4,@CONSOLE_VDP_WRITE                    ;7CA4 write R4 to video memory
+       LI   R0,>0F01                                 ;7CA8 R0 = >0F01
+       CLR  R1                                       ;7CAC R1 = 0
+       BLWP @CARD_VSBW                               ;7CAE call CARD_VSBW with its own workspace
+LOADER_LOOP3
+       LWPI PAD_GPL_WORKSPACE                        ;7CB2 use workspace PAD_GPL_WORKSPACE
+       LIMI >0003                                    ;7CB6 allow interrupts
+       LIMI >0000                                    ;7CBA turn interrupts off
+       BL   @CONSOLE_KEY_SCAN                        ;7CBE call CONSOLE_KEY_SCAN
+       LWPI PAD_XB_WORKSPACE                         ;7CC2 use workspace PAD_XB_WORKSPACE
+       MOVB @PAD_GPL_STATUS,R1                       ;7CC6 copy byte PAD_GPL_STATUS to R1
+       JEQ  LOADER_LOOP3                             ;7CCA if equal (or zero), go to LOADER_LOOP3
+       BL   @LOADER_SHOW_LOADING_TEXT                ;7CCC call LOADER_SHOW_LOADING_TEXT
+       JMP  LOADER_LOOP2                             ;7CD0 go to LOADER_LOOP2
+LOADER_DATA_7CD2
+       DATA >0F09                                    ;7CD2 constant, bytes 15 and 9
+LOADER_TEXT_CAN
+       TEXT '     CAN'                               ;7CD4 text
+       DATA >2754                                    ;7CDC constant, bytes 39 and 84
+LOADER_TEXT_ACCESS_FILE_XBII_LOADING
+       TEXT ' ACCESS FILE XBII   LOADING EXTENDED BAS' ;7CDE text
+LOADER_TEXT_IC_II_XBII
+       TEXT 'IC II   .XBII#'                         ;7D06 text
+       DATA >1D01                                    ;7D14 constant, bytes 29 and 1
+       DATA >2020                                    ;7D16 constant, bytes 32 and 32
+       DATA >0220                                    ;7D18 constant 544
+       DATA >2003                                    ;7D1A constant, bytes 32 and 3
+       DATA >A020                                    ;7D1C constant, bytes 160 and 32
+       DATA >03C0                                    ;7D1E constant 960
+       DATA >2003                                    ;7D20 constant, bytes 32 and 3
+       DATA >E020                                    ;7D22 constant, bytes 224 and 32
+       DATA >0360                                    ;7D24 constant 864
+       DATA >1C00                                    ;7D26 constant, bytes 28 and 0
+*
+* --- LOADER_SHOW_LOADING_TEXT
+* Show the loading text on the screen
+* Called from 2 places
+LOADER_SHOW_LOADING_TEXT
+       LI   R0,>0100                                 ;7D28 R0 = >0100 (256)
+       LI   R1,LOADER_TEXT_ACCESS_FILE_XBII_LOADING+17 ;7D2C R1 = address of LOADER_TEXT_ACCESS_FILE_XBII_LOADING+17
+       LI   R2,>001F                                 ;7D30 R2 = >001F (31)
+       BLWP @CARD_VMBW                               ;7D34 call CARD_VMBW with its own workspace
+       B    *R11                                     ;7D38 return to the caller
+LOADER_DATA_7D3A
+       DATA >F0F0                                    ;7D3A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D3C constant, bytes 240 and 240
+       DATA >F02E                                    ;7D3E constant, bytes 240 and 46
+       DATA >0F0F                                    ;7D40 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D42 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D44 constant, bytes 15 and 15
+       DATA >D80F                                    ;7D46 constant, bytes 216 and 15
+       DATA >F0F0                                    ;7D48 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D4A constant, bytes 240 and 240
+       DATA >F1F0                                    ;7D4C constant, bytes 241 and 240
+       DATA >F0E3                                    ;7D4E constant, bytes 240 and 227
+       DATA >0F0F                                    ;7D50 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D52 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D54 constant, bytes 15 and 15
+       DATA >D42F                                    ;7D56 constant, bytes 212 and 47
+       DATA >F0F0                                    ;7D58 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D5A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D5C constant, bytes 240 and 240
+       DATA >D0BB                                    ;7D5E constant, bytes 208 and 187
+       DATA >0F0F                                    ;7D60 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D62 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D64 constant, bytes 15 and 15
+       DATA >C30F                                    ;7D66 constant, bytes 195 and 15
+       DATA >F0F0                                    ;7D68 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D6A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D6C constant, bytes 240 and 240
+       DATA >D0BA                                    ;7D6E constant, bytes 208 and 186
+       DATA >0F0F                                    ;7D70 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D72 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D74 constant, bytes 15 and 15
+       DATA >C92F                                    ;7D76 constant, bytes 201 and 47
+       DATA >F0F0                                    ;7D78 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D7A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D7C constant, bytes 240 and 240
+       DATA >F0BE                                    ;7D7E constant, bytes 240 and 190
+       DATA >0F0F                                    ;7D80 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D82 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D84 constant, bytes 15 and 15
+       DATA >900F                                    ;7D86 constant, bytes 144 and 15
+       DATA >F0F0                                    ;7D88 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D8A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D8C constant, bytes 240 and 240
+       DATA >F0B8                                    ;7D8E constant, bytes 240 and 184
+       DATA >0F0F                                    ;7D90 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D92 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7D94 constant, bytes 15 and 15
+       DATA >552F                                    ;7D96 constant, bytes 85 and 47
+       DATA >F0F0                                    ;7D98 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D9A constant, bytes 240 and 240
+       DATA >F0F0                                    ;7D9C constant, bytes 240 and 240
+       DATA >F023                                    ;7D9E constant, bytes 240 and 35
+       DATA >0F0F                                    ;7DA0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DA2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DA4 constant, bytes 15 and 15
+       DATA >522F                                    ;7DA6 constant, bytes 82 and 47
+       DATA >F0F0                                    ;7DA8 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DAA constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DAC constant, bytes 240 and 240
+       DATA >D0E4                                    ;7DAE constant, bytes 208 and 228
+       DATA >0F0F                                    ;7DB0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DB2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DB4 constant, bytes 15 and 15
+       DATA >9E0F                                    ;7DB6 constant, bytes 158 and 15
+       DATA >F0F0                                    ;7DB8 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DBA constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DBC constant, bytes 240 and 240
+       DATA >F02A                                    ;7DBE constant, bytes 240 and 42
+       DATA >0F0F                                    ;7DC0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DC2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DC4 constant, bytes 15 and 15
+       DATA >D30F                                    ;7DC6 constant, bytes 211 and 15
+       DATA >F0F0                                    ;7DC8 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DCA constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DCC constant, bytes 240 and 240
+       DATA >F033                                    ;7DCE constant, bytes 240 and 51
+       DATA >0F0F                                    ;7DD0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DD2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DD4 constant, bytes 15 and 15
+       DATA >540F                                    ;7DD6 constant, bytes 84 and 15
+       DATA >F0F0                                    ;7DD8 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DDA constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DDC constant, bytes 240 and 240
+       DATA >F02F                                    ;7DDE constant, bytes 240 and 47
+       DATA >0F0F                                    ;7DE0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DE2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DE4 constant, bytes 15 and 15
+       DATA >C42F                                    ;7DE6 constant, bytes 196 and 47
+       DATA >F0F0                                    ;7DE8 constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DEA constant, bytes 240 and 240
+       DATA >F0F0                                    ;7DEC constant, bytes 240 and 240
+       DATA >D027                                    ;7DEE constant, bytes 208 and 39
+       DATA >0F0F                                    ;7DF0 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DF2 constant, bytes 15 and 15
+       DATA >0F0F                                    ;7DF4 constant, bytes 15 and 15
+       DATA >C80F                                    ;7DF6 constant, bytes 200 and 15
+       BYTE >F0                                      ;7DF8 byte value 240

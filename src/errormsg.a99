@@ -1,0 +1,273 @@
+* ======================================================================
+* Module ERRORMSG - Error message table
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >B4A2
+*
+* A table indexed by the internal error code, then the messages. Each
+* message is stored as the error number shown to the user followed by
+* its text.
+*
+* Routines:
+*   ERRORMSG_INDEX
+*   ERRORMSG_MSG_UNRECOGNIZED_CHARACTER
+*   ERRORMSG_MSG_STRING_NUMBER_MISMATCH
+*   ERRORMSG_MSG_OPTION_BASE_ERROR
+*   ERRORMSG_MSG_MEMORY_FULL
+*   ERRORMSG_MSG_SUBPROGRAM_NOT_FOUNDMK
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- ERRORMSG_INDEX
+ERRORMSG_INDEX
+       DATA ERRORMSG_TEXT_ILE_ERRORC+9               ;B4A2 internal error >00
+       DATA ERRORMSG_TEXT_ILE_ERRORC+9               ;B4A4 internal error >01
+       DATA ERRORMSG_TEXT_WARNING+9                  ;B4A6 internal error >02
+       DATA ERRORMSG_TEXT_UMERIC_OVERFLOW+15         ;B4A8 internal error >03
+       DATA ERRORMSG_TEXT_YNTAX_ERROR+11             ;B4AA internal error >04
+       DATA ERRORMSG_TEXT_LLEGAL_AFTER_SUBPROGRAM+23 ;B4AC internal error >05
+       DATA ERRORMSG_TEXT_NMATCHED_QUOTES+15         ;B4AE internal error >06
+       DATA ERRORMSG_MSG_STRING_NUMBER_MISMATCH      ;B4B0 internal error >07
+       DATA ERRORMSG_MSG_OPTION_BASE_ERROR           ;B4B2 internal error >08
+       DATA ERRORMSG_TEXT_OPTION_BASE_ERROR+17       ;B4B4 internal error >09
+       DATA ERRORMSG_TEXT_MPROPERLY_USED_NAME_STR+19 ;B4B6 internal error >0A
+       DATA ERRORMSG_MSG_MEMORY_FULL                 ;B4B8 internal error >0B
+       DATA ERRORMSG_TEXT_MEMORY_FULL+11             ;B4BA internal error >0C
+       DATA ERRORMSG_TEXT_TACK_OVERFLOW+13           ;B4BC internal error >0D
+       DATA ERRORMSG_TEXT_EXT_WITHOUT_FOR+15         ;B4BE internal error >0E
+       DATA ERRORMSG_TEXT_OR_NEXT_NESTING+15         ;B4C0 internal error >0F
+       DATA ERRORMSG_TEXT_UST_BE_IN_SUBPROGRAM0+20   ;B4C2 internal error >10
+       DATA ERRORMSG_TEXT_RECURSIVE_SUBPROGRAM_CAL+25 ;B4C4 internal error >11
+       DATA ERRORMSG_TEXT_ISSING_SUBEND3+13          ;B4C6 internal error >12
+       DATA ERRORMSG_TEXT_ETURN_WITHOUT_GOSUB6+19    ;B4C8 internal error >13
+       DATA ERRORMSG_TEXT_TRING_TRUNCATED9+15        ;B4CA internal error >14
+       DATA ERRORMSG_TEXT_ILE_ERRORC+9               ;B4CC internal error >15
+       DATA ERRORMSG_TEXT_AD_SUBSCRIPT+12            ;B4CE internal error >16
+       DATA ERRORMSG_TEXT_LINE_NOT_FOUND+14          ;B4D0 internal error >17
+       DATA ERRORMSG_TEXT_BAD_LINE_NUMBER+15         ;B4D2 internal error >18
+       DATA ERRORMSG_TEXT_INE_TOO_LONGC+12           ;B4D4 internal error >19
+       DATA ERRORMSG_TEXT_T_CONTINUEE+10             ;B4D6 internal error >1A
+       DATA ERRORMSG_TEXT_COMMAND_ILLEGAL_IN_PROGR+26 ;B4D8 internal error >1B
+       DATA ERRORMSG_TEXT_ONLY_LEGAL_IN_A_PROGRAMJ+23 ;B4DA internal error >1C
+       DATA ERRORMSG_TEXT_AD_ARGUMENTN+11            ;B4DC internal error >1D
+       DATA ERRORMSG_TEXT_O_PROGRAM_PRESENTO+17      ;B4DE internal error >1E
+       DATA ERRORMSG_TEXT_AD_VALUEQ+8                ;B4E0 internal error >1F
+       DATA ERRORMSG_TEXT_INCORRECT_ARGUMENT_LISTS+23 ;B4E2 internal error >20
+       DATA ERRORMSG_TEXT_NPUT_ERRORT+10             ;B4E4 internal error >21
+       DATA ERRORMSG_TEXT_INDOW_TOO_SMALLM+15        ;B4E6 internal error >22
+       DATA ERRORMSG_TEXT_ILE_ERRORC+9               ;B4E8 internal error >23
+       DATA ERRORMSG_TEXT_NDEX_OUT_OF_RANGE+17       ;B4EA internal error >24
+       DATA ERRORMSG_MSG_SUBPROGRAM_NOT_FOUNDMK      ;B4EC internal error >25
+       DATA ERRORMSG_TEXT_NAME_NOT_IN_TABLEV+17      ;B4EE internal error >26
+       DATA ERRORMSG_TEXT_DATA_ERRORA+10             ;B4F0 internal error >27
+       DATA ERRORMSG_MSG_UNRECOGNIZED_CHARACTER      ;B4F2 internal error >28
+       DATA ERRORMSG_TEXT_WARNING+9                  ;B4F4 internal error >29
+       DATA ERRORMSG_TEXT_ETURN_WITHOUT_GOSUB6+19    ;B4F6 internal error >2A
+       DATA ERRORMSG_TEXT_AD_ARGUMENTN+11            ;B4F8 internal error >2B
+       DATA ERRORMSG_TEXT_INCORRECT_ARGUMENT_LISTS+23 ;B4FA internal error >2C
+       DATA ERRORMSG_TEXT_NDEX_OUT_OF_RANGE+17       ;B4FC internal error >2D
+       DATA ERRORMSG_TEXT_AD_SUBSCRIPT+12            ;B4FE internal error >2E
+       DATA ERRORMSG_TEXT_ILE_ERRORC+9               ;B500 internal error >2F
+       DATA ERRORMSG_TEXT_PROTECTION_VIOLATIOND+20   ;B502 internal error >30
+       DATA ERRORMSG_TEXT_ASCII_TO_INTEGERE+16       ;B504 internal error >31
+       DATA ERRORMSG_TEXT_INTEGER_OVERFLOWF+16       ;B506 internal error >32
+       DATA ERRORMSG_TEXT_INVALID_FILE_NAMEG+17      ;B508 internal error >33
+       DATA ERRORMSG_TEXT_RGUMENT_NOT_NUMERICH+19    ;B50A internal error >34
+       DATA ERRORMSG_TEXT_ISSING_ARGUMENTI+15        ;B50C internal error >35
+       DATA ERRORMSG_TEXT_OO_MANY_ARGUMENTSJ+17      ;B50E internal error >36
+       DATA ERRORMSG_TEXT_TRING_TOO_LONGK+14         ;B510 internal error >37
+       DATA ERRORMSG_TEXT_GRAPHICS_MODE_ERRORL+19    ;B512 internal error >38
+       DATA ERRORMSG_TEXT_LLEGAL_TAGS+10             ;B514 internal error >39
+       DATA ERRORMSG_TEXT_UNRESOLVED_REFERENCET+20   ;B516 internal error >3A
+       DATA ERRORMSG_TEXT_NVALID_ERROR_NUMBERO+19    ;B518 internal error >3B
+       DATA ERRORMSG_TEXT_EMORY_OVERFLOWP+14         ;B51A internal error >3C
+       DATA ERRORMSG_TEXT_CHECKSUM_ERRORQ+14         ;B51C internal error >3D
+       DATA ERRORMSG_TEXT_DUPLICATE_DEFR+13          ;B51E internal error >3E
+       DATA >012A                                    ;B520 constant 298
+ERRORMSG_DATA_B522
+       DATA >0249                                    ;B522 constant 585
+ERRORMSG_DATA_B524
+       DATA >4E09                                    ;B524 constant, bytes 78 and 9
+ERRORMSG_TEXT_WARNING
+       TEXT '* WARNING'                              ;B526 text
+       BYTE >0A                                      ;B52F byte value 10
+       DATA >104E                                    ;B530 constant, bytes 16 and 78
+ERRORMSG_TEXT_UMERIC_OVERFLOW
+       TEXT 'UMERIC OVERFLOW'                        ;B532 text
+       BYTE >0E                                      ;B541 byte value 14
+       DATA >0C53                                    ;B542 constant, bytes 12 and 83
+ERRORMSG_TEXT_YNTAX_ERROR
+       TEXT 'YNTAX ERROR'                            ;B544 text
+       BYTE >10                                      ;B54F byte value 16
+       DATA >1849                                    ;B550 constant, bytes 24 and 73
+ERRORMSG_TEXT_LLEGAL_AFTER_SUBPROGRAM
+       TEXT 'LLEGAL AFTER SUBPROGRAM'                ;B552 text
+       BYTE >11                                      ;B569 byte value 17
+       DATA >1055                                    ;B56A constant, bytes 16 and 85
+ERRORMSG_TEXT_NMATCHED_QUOTES
+       TEXT 'NMATCHED QUOTES'                        ;B56C text
+       BYTE >13                                      ;B57B byte value 19
+       DATA >0D4E                                    ;B57C constant, bytes 13 and 78
+       TEXT 'AME TOO LONG'                           ;B57E text
+*
+* --- ERRORMSG_MSG_UNRECOGNIZED_CHARACTER
+ERRORMSG_MSG_UNRECOGNIZED_CHARACTER
+       DATA >1416                                    ;B58A constant, bytes 20 and 22
+       TEXT 'UNRECOGNIZED CHARACTER'                 ;B58C text
+*
+* --- ERRORMSG_MSG_STRING_NUMBER_MISMATCH
+ERRORMSG_MSG_STRING_NUMBER_MISMATCH
+       DATA >1816                                    ;B5A2 constant, bytes 24 and 22
+       TEXT 'STRING-NUMBER MISMATCH'                 ;B5A4 text
+*
+* --- ERRORMSG_MSG_OPTION_BASE_ERROR
+ERRORMSG_MSG_OPTION_BASE_ERROR
+       DATA >1911                                    ;B5BA constant, bytes 25 and 17
+ERRORMSG_TEXT_OPTION_BASE_ERROR
+       TEXT 'OPTION BASE ERROR'                      ;B5BC text
+       BYTE >1C                                      ;B5CD byte value 28
+       DATA >1449                                    ;B5CE constant, bytes 20 and 73
+ERRORMSG_TEXT_MPROPERLY_USED_NAME_STR
+       TEXT 'MPROPERLY USED NAME$'                   ;B5D0 text
+       DATA >0B49                                    ;B5E4 constant, bytes 11 and 73
+       TEXT 'MAGE ERROR'                             ;B5E6 text
+*
+* --- ERRORMSG_MSG_MEMORY_FULL
+ERRORMSG_MSG_MEMORY_FULL
+       DATA >270B                                    ;B5F0 constant, bytes 39 and 11
+ERRORMSG_TEXT_MEMORY_FULL
+       TEXT 'MEMORY FULL('                           ;B5F2 text
+       DATA >0E53                                    ;B5FE constant, bytes 14 and 83
+ERRORMSG_TEXT_TACK_OVERFLOW
+       TEXT 'TACK OVERFLOW+'                         ;B600 text
+       DATA >104E                                    ;B60E constant, bytes 16 and 78
+ERRORMSG_TEXT_EXT_WITHOUT_FOR
+       TEXT 'EXT WITHOUT FOR,'                       ;B610 text
+       DATA >1046                                    ;B620 constant, bytes 16 and 70
+ERRORMSG_TEXT_OR_NEXT_NESTING
+       TEXT 'OR-NEXT NESTING/'                       ;B622 text
+       DATA >154D                                    ;B632 constant, bytes 21 and 77
+ERRORMSG_TEXT_UST_BE_IN_SUBPROGRAM0
+       TEXT 'UST BE IN SUBPROGRAM0'                  ;B634 text
+       BYTE >19                                      ;B649 byte value 25
+ERRORMSG_TEXT_RECURSIVE_SUBPROGRAM_CAL
+       TEXT 'RECURSIVE SUBPROGRAM CALL1'             ;B64A text
+       DATA >0E4D                                    ;B664 constant, bytes 14 and 77
+ERRORMSG_TEXT_ISSING_SUBEND3
+       TEXT 'ISSING SUBEND3'                         ;B666 text
+       DATA >1452                                    ;B674 constant, bytes 20 and 82
+ERRORMSG_TEXT_ETURN_WITHOUT_GOSUB6
+       TEXT 'ETURN WITHOUT GOSUB6'                   ;B676 text
+       DATA >1053                                    ;B68A constant, bytes 16 and 83
+ERRORMSG_TEXT_TRING_TRUNCATED9
+       TEXT 'TRING TRUNCATED9'                       ;B68C text
+       DATA >0D42                                    ;B69C constant, bytes 13 and 66
+ERRORMSG_TEXT_AD_SUBSCRIPT
+       TEXT 'AD SUBSCRIPT<'                          ;B69E text
+       BYTE >0E                                      ;B6AB byte value 14
+ERRORMSG_TEXT_LINE_NOT_FOUND
+       TEXT 'LINE NOT FOUND='                        ;B6AC text
+       BYTE >0F                                      ;B6BB byte value 15
+ERRORMSG_TEXT_BAD_LINE_NUMBER
+       TEXT 'BAD LINE NUMBER>'                       ;B6BC text
+       DATA >0D4C                                    ;B6CC constant, bytes 13 and 76
+ERRORMSG_TEXT_INE_TOO_LONGC
+       TEXT 'INE TOO LONGC'                          ;B6CE text
+       BYTE >0E                                      ;B6DB byte value 14
+       DATA >4341                                    ;B6DC constant, bytes 67 and 65
+       DATA >4E27                                    ;B6DE constant, bytes 78 and 39
+ERRORMSG_TEXT_T_CONTINUEE
+       TEXT 'T CONTINUEE'                            ;B6E0 text
+       BYTE >1A                                      ;B6EB byte value 26
+ERRORMSG_TEXT_COMMAND_ILLEGAL_IN_PROGR
+       TEXT 'COMMAND ILLEGAL IN PROGRAMF'            ;B6EC text
+       BYTE >17                                      ;B707 byte value 23
+ERRORMSG_TEXT_ONLY_LEGAL_IN_A_PROGRAMJ
+       TEXT 'ONLY LEGAL IN A PROGRAMJ'               ;B708 text
+       DATA >0C42                                    ;B720 constant, bytes 12 and 66
+ERRORMSG_TEXT_AD_ARGUMENTN
+       TEXT 'AD ARGUMENTN'                           ;B722 text
+       DATA >124E                                    ;B72E constant, bytes 18 and 78
+ERRORMSG_TEXT_O_PROGRAM_PRESENTO
+       TEXT 'O PROGRAM PRESENTO'                     ;B730 text
+       DATA >0942                                    ;B742 constant, bytes 9 and 66
+ERRORMSG_TEXT_AD_VALUEQ
+       TEXT 'AD VALUEQ'                              ;B744 text
+       BYTE >17                                      ;B74D byte value 23
+ERRORMSG_TEXT_INCORRECT_ARGUMENT_LISTS
+       TEXT 'INCORRECT ARGUMENT LISTS'               ;B74E text
+       DATA >0B49                                    ;B766 constant, bytes 11 and 73
+ERRORMSG_TEXT_NPUT_ERRORT
+       TEXT 'NPUT ERRORT'                            ;B768 text
+       BYTE >0A                                      ;B773 byte value 10
+ERRORMSG_TEXT_DATA_ERRORA
+       TEXT 'DATA ERRORa'                            ;B774 text
+       BYTE >14                                      ;B77F byte value 20
+ERRORMSG_TEXT_PROTECTION_VIOLATIOND
+       TEXT 'PROTECTION VIOLATIONd'                  ;B780 text
+       BYTE >10                                      ;B795 byte value 16
+ERRORMSG_TEXT_ASCII_TO_INTEGERE
+       TEXT 'ASCII TO INTEGERe'                      ;B796 text
+       BYTE >10                                      ;B7A7 byte value 16
+ERRORMSG_TEXT_INTEGER_OVERFLOWF
+       TEXT 'INTEGER OVERFLOWf'                      ;B7A8 text
+       BYTE >11                                      ;B7B9 byte value 17
+ERRORMSG_TEXT_INVALID_FILE_NAMEG
+       TEXT 'INVALID FILE NAMEg'                     ;B7BA text
+       DATA >1441                                    ;B7CC constant, bytes 20 and 65
+ERRORMSG_TEXT_RGUMENT_NOT_NUMERICH
+       TEXT 'RGUMENT NOT NUMERICh'                   ;B7CE text
+       DATA >104D                                    ;B7E2 constant, bytes 16 and 77
+ERRORMSG_TEXT_ISSING_ARGUMENTI
+       TEXT 'ISSING ARGUMENTi'                       ;B7E4 text
+       DATA >1254                                    ;B7F4 constant, bytes 18 and 84
+ERRORMSG_TEXT_OO_MANY_ARGUMENTSJ
+       TEXT 'OO MANY ARGUMENTSj'                     ;B7F6 text
+       DATA >0F53                                    ;B808 constant, bytes 15 and 83
+ERRORMSG_TEXT_TRING_TOO_LONGK
+       TEXT 'TRING TOO LONGk'                        ;B80A text
+       BYTE >13                                      ;B819 byte value 19
+ERRORMSG_TEXT_GRAPHICS_MODE_ERRORL
+       TEXT 'GRAPHICS MODE ERRORl'                   ;B81A text
+       DATA >1057                                    ;B82E constant, bytes 16 and 87
+ERRORMSG_TEXT_INDOW_TOO_SMALLM
+       TEXT 'INDOW TOO SMALLm'                       ;B830 text
+       DATA >0A46                                    ;B840 constant, bytes 10 and 70
+ERRORMSG_TEXT_ILE_ERRORC
+       TEXT 'ILE ERRORc'                             ;B842 text
+       DATA >1449                                    ;B84C constant, bytes 20 and 73
+ERRORMSG_TEXT_NVALID_ERROR_NUMBERO
+       TEXT 'NVALID ERROR NUMBERo'                   ;B84E text
+       DATA >0F4D                                    ;B862 constant, bytes 15 and 77
+ERRORMSG_TEXT_EMORY_OVERFLOWP
+       TEXT 'EMORY OVERFLOWp'                        ;B864 text
+       BYTE >0E                                      ;B873 byte value 14
+ERRORMSG_TEXT_CHECKSUM_ERRORQ
+       TEXT 'CHECKSUM ERRORq'                        ;B874 text
+       BYTE >0D                                      ;B883 byte value 13
+ERRORMSG_TEXT_DUPLICATE_DEFR
+       TEXT 'DUPLICATE DEFr'                         ;B884 text
+       DATA >0B49                                    ;B892 constant, bytes 11 and 73
+ERRORMSG_TEXT_LLEGAL_TAGS
+       TEXT 'LLEGAL TAGs'                            ;B894 text
+       BYTE >14                                      ;B89F byte value 20
+ERRORMSG_TEXT_UNRESOLVED_REFERENCET
+       TEXT 'UNRESOLVED REFERENCEt'                  ;B8A0 text
+       BYTE >11                                      ;B8B5 byte value 17
+ERRORMSG_TEXT_NAME_NOT_IN_TABLEV
+       TEXT 'NAME NOT IN TABLEv'                     ;B8B6 text
+       DATA >1249                                    ;B8C8 constant, bytes 18 and 73
+ERRORMSG_TEXT_NDEX_OUT_OF_RANGE
+       TEXT 'NDEX OUT OF RANGE'                      ;B8CA text
+       BYTE >82                                      ;B8DB byte value 130
+ERRORMSG_DATA_B8DC
+       DATA >0949                                    ;B8DC constant, bytes 9 and 73
+       TEXT '/O ERROR'                               ;B8DE text
+*
+* --- ERRORMSG_MSG_SUBPROGRAM_NOT_FOUNDMK
+ERRORMSG_MSG_SUBPROGRAM_NOT_FOUNDMK
+       DATA >8714                                    ;B8E6 constant, bytes 135 and 20
+       TEXT 'SUBPROGRAM NOT FOUND'                   ;B8E8 text
+ERRORMSG_DATA_B8FC
+       DATA >0018                                    ;B8FC constant 24
+ERRORMSG_DATA_B8FE
+       DATA >6D6B                                    ;B8FE constant, bytes 109 and 107

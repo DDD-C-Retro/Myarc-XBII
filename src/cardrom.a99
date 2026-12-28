@@ -1,0 +1,39 @@
+* ======================================================================
+* Module CARDROM - Enter the memory card EPROM
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >3FCE
+*
+* Turns the console device ROM off and the Myarc card ROM on, then jumps
+* into the card ROM.
+*
+* Routines:
+*   CARDROM_ENTER
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- CARDROM_ENTER
+* Used for: call index >01, call index >02, call index >00
+* Called from 13 places
+CARDROM_ENTER
+       MOV  R12,R11                                  ;3FCE copy R12 to R11
+       LI   R12,>1F00                                ;3FD0 R12 = >1F00
+       SBZ  0                                        ;3FD4 turn CRU bit 0 off
+       MOV  @CARD_CRU_BASE,R12                       ;3FD6 copy CARD_CRU_BASE to R12
+       SBO  -1                                       ;3FDA turn CRU bit -1 on
+       B    @>4010                                   ;3FDC go to >4010
+       DATA >FFFF                                    ;3FE0 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3FE2 constant, bytes 255 and 255
+       DATA >0000                                    ;3FE4 constant 0
+       DATA >0000                                    ;3FE6 constant 0
+       DATA >FFFF                                    ;3FE8 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3FEA constant, bytes 255 and 255
+       DATA >0000                                    ;3FEC constant 0
+       DATA >0000                                    ;3FEE constant 0
+       DATA >0000                                    ;3FF0 constant 0
+       DATA >0000                                    ;3FF2 constant 0
+       DATA >FFFF                                    ;3FF4 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3FF6 constant, bytes 255 and 255
+       DATA >0000                                    ;3FF8 constant 0
+       DATA >0000                                    ;3FFA constant 0
+       DATA >FFFF                                    ;3FFC constant, bytes 255 and 255
+       DATA >FFFF                                    ;3FFE constant, bytes 255 and 255

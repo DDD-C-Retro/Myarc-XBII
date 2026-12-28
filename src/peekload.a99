@@ -1,0 +1,249 @@
+* ======================================================================
+* Module PEEKLOAD - CALL INIT, LOAD, PEEK, PEEKV, POKEV and ERR
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >ED7E
+*
+* Checks the arguments and does the work, partly through the cartridge RAM.
+*
+* Routines:
+*   PEEKLOAD_ERR_BAD_VALUE
+*   PEEKLOAD_CALL_INIT
+*   PEEKLOAD_CALL_LOAD
+*   PEEKLOAD_CALL_PEEKV
+*   PEEKLOAD_CALL_PEEK
+*   PEEKLOAD_CALL_POKEV
+*   PEEKLOAD_CALL_ERR
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PEEKLOAD_ERR_BAD_VALUE
+* Report BAD VALUE
+* Called from 1 place
+PEEKLOAD_ERR_BAD_VALUE
+       LI   R0,>1E03                                 ;ED7E error number: BAD VALUE
+       JMP  MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR ;ED82 go to MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR
+*
+* --- PEEKLOAD_CALL_INIT
+* CALL INIT
+PEEKLOAD_CALL_INIT
+       BL   @BANKCALL_INDEXED                        ;ED84 call BANKCALL_INDEXED
+       DATA >101A                                    ;ED88 inline: call LOWMEM_LOAD_LOW_MEMORY in bank 0
+       JMP  PEEKLOAD_CALL_LOAD_GO_TO_EXPRESSION_GET_CHAT ;ED8A go to PEEKLOAD_CALL_LOAD_GO_TO_EXPRESSION_GET_CHAT
+*
+* --- PEEKLOAD_CALL_LOAD
+* CALL LOAD: a file name, or an address and values
+PEEKLOAD_CALL_LOAD
+       BL   @STRINGFN_READ_FIRST_STRING_ARG          ;ED8C call STRINGFN_READ_FIRST_STRING_ARG
+       JEQ  PEEKLOAD_CALL_LOAD_CALL_CLEAR_FILE_RECORD ;ED90 if equal (or zero), go to PEEKLOAD_CALL_LOAD_CALL_CLEAR_FILE_RECORD
+       B    @PEEKLOAD_CALL_PEEK_EE84                 ;ED92 go to PEEKLOAD_CALL_PEEK_EE84
+PEEKLOAD_CALL_LOAD_ED96
+       BL   @LINKLOAD_RESTORE_INTERRUPT_HOOK         ;ED96 call LINKLOAD_RESTORE_INTERRUPT_HOOK
+       BL   @VALUE_EXPECT_TOKEN                      ;ED9A call VALUE_EXPECT_TOKEN
+       DATA >B600                                    ;ED9E inline: require token >B6 ())
+PEEKLOAD_CALL_LOAD_GO_TO_EXPRESSION_GET_CHAT
+       CLR  R0                                       ;EDA0 R0 = 0
+       B    @PARSE_EXPRESSION_GET_CHAT               ;EDA2 go to PARSE_EXPRESSION_GET_CHAT
+PEEKLOAD_CALL_LOAD_CALL_CLEAR_FILE_RECORD
+       BL   @PROGFILE_CLEAR_FILE_RECORD              ;EDA6 call PROGFILE_CLEAR_FILE_RECORD
+       LI   R0,>5000                                 ;EDAA R0 = >5000
+       MOVB R0,@SYSDATA_PAB_RECORD_LENGTH            ;EDAE copy byte R0 to SYSDATA_PAB_RECORD_LENGTH
+       LI   R0,>0400                                 ;EDB2 R0 = >0400
+       MOVB R0,@SYSDATA_PAB_OPCODE+1                 ;EDB6 copy byte R0 to SYSDATA_PAB_OPCODE+1
+       LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ;EDBA R1 = address of SYSDATA_PAB_NAME_LENGTH+1
+       MOV  @PAD_FAC+6,R2                            ;EDBE copy PAD_FAC+6 to R2
+       SWPB R2                                       ;EDC2 swap the two bytes of R2
+       MOVB R2,*R1+                                  ;EDC4 copy byte R2 to the value at R1 (then step R1)
+       MOV  @PAD_FAC+6,R2                            ;EDC6 copy PAD_FAC+6 to R2
+       MOV  @PAD_FAC+4,R0                            ;EDCA copy PAD_FAC+4 to R0
+       BL   @BANKCALL_INDEXED                        ;EDCE call BANKCALL_INDEXED
+       DATA >1223                                    ;EDD2 inline: call BANKCOPY_COPY_BYTES in bank 2
+       MOV  @PAD_FAC+6,R2                            ;EDD4 copy PAD_FAC+6 to R2
+       AI   R2,>000A                                 ;EDD8 add >000A (10) to R2
+       MOV  R2,@SYSDATA_VAR_60E6                     ;EDDC copy R2 to SYSDATA_VAR_60E6
+       LI   R0,>2006                                 ;EDE0 R0 = >2006
+       BL   @BANKCALL_INDEXED                        ;EDE4 call BANKCALL_INDEXED
+       DATA >1024                                    ;EDE8 inline: call BANKCOPY_READ_WORD in bank 0
+       CI   R1,>AA55                                 ;EDEA compare R1 with >AA55
+       JEQ  PEEKLOAD_CALL_LOAD_EDF6                  ;EDEE if equal (or zero), go to PEEKLOAD_CALL_LOAD_EDF6
+       BL   @BANKCALL_INDEXED                        ;EDF0 call BANKCALL_INDEXED
+       DATA >101A                                    ;EDF4 inline: call LOWMEM_LOAD_LOW_MEMORY in bank 0
+PEEKLOAD_CALL_LOAD_EDF6
+       BL   @BANKCALL_INDEXED                        ;EDF6 call BANKCALL_INDEXED
+       DATA >1018                                    ;EDFA inline: call OBJLOAD_LOAD_FILE in bank 0
+PEEKLOAD_CALL_LOAD_EDFC
+       SWPB @CARTVARS_FILE_ERROR_CODE                ;EDFC swap the two bytes of CARTVARS_FILE_ERROR_CODE
+       MOV  R0,R0                                    ;EE00 test R0 against zero
+       JNE  MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR ;EE02 if not equal (or not zero), go to MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR
+       CB   @PAD_CHAT,@STRINGFN_DATA_EB86            ;EE04 compare byte PAD_CHAT with STRINGFN_DATA_EB86 [>B3]
+       JNE  PEEKLOAD_CALL_LOAD_ED96                  ;EE0A if not equal (or not zero), go to PEEKLOAD_CALL_LOAD_ED96
+       BL   @STRINGFN_READ_NEXT_ARG                  ;EE0C call STRINGFN_READ_NEXT_ARG
+       JNE  PEEKLOAD_CALL_PEEK_EE84                  ;EE10 if not equal (or not zero), go to PEEKLOAD_CALL_PEEK_EE84
+       MOV  @PAD_FAC+6,R0                            ;EE12 copy PAD_FAC+6 to R0
+       JEQ  PEEKLOAD_ERR_BAD_VALUE                   ;EE16 if equal (or zero), go to PEEKLOAD_ERR_BAD_VALUE
+PEEKLOAD_CALL_LOAD_LOOP
+       JMP  PEEKLOAD_CALL_LOAD_CALL_CLEAR_FILE_RECORD ;EE18 go to PEEKLOAD_CALL_LOAD_CALL_CLEAR_FILE_RECORD
+*
+* --- PEEKLOAD_CALL_PEEKV
+* CALL PEEKV
+PEEKLOAD_CALL_PEEKV
+       SETO @CARTVARS_USE_VIDEO_MEMORY               ;EE1A CARTVARS_USE_VIDEO_MEMORY = >FFFF (all bits on)
+       JMP  PEEKLOAD_CALL_PEEK_CALL_READ_FIRST_STRING_ARG2 ;EE1E go to PEEKLOAD_CALL_PEEK_CALL_READ_FIRST_STRING_ARG2
+*
+* --- PEEKLOAD_CALL_PEEK
+* CALL PEEK
+PEEKLOAD_CALL_PEEK
+       CLR  @CARTVARS_USE_VIDEO_MEMORY               ;EE20 CARTVARS_USE_VIDEO_MEMORY = 0
+PEEKLOAD_CALL_PEEK_CALL_READ_FIRST_STRING_ARG2
+       BL   @STRINGFN_READ_FIRST_STRING_ARG          ;EE24 call STRINGFN_READ_FIRST_STRING_ARG
+       JEQ  PEEKLOAD_ERR_BAD_VALUE                   ;EE28 if equal (or zero), go to PEEKLOAD_ERR_BAD_VALUE
+       BL   @MISCFN_FAC_TO_INTEGER                   ;EE2A call MISCFN_FAC_TO_INTEGER
+       MOV  @PAD_FAC,@CARTVARS_PEEK_ADDRESS          ;EE2E copy PAD_FAC to CARTVARS_PEEK_ADDRESS
+PEEKLOAD_CALL_PEEK_LOOP2
+       BL   @VALUE_EXPECT_TOKEN                      ;EE34 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;EE38 inline: require token >B3 (,)
+       BL   @VARIABLE_FIND                           ;EE3A call VARIABLE_FIND
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;EE3E compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  PEEKLOAD_ERR_BAD_VALUE                   ;EE44 if equal (or zero), go to PEEKLOAD_ERR_BAD_VALUE
+       BL   @VALUE_PUSH_FAC                          ;EE46 call VALUE_PUSH_FAC
+       MOV  @CARTVARS_PEEK_ADDRESS,R0                ;EE4A copy CARTVARS_PEEK_ADDRESS to R0
+       INC  @CARTVARS_PEEK_ADDRESS                   ;EE4E add 1 to CARTVARS_PEEK_ADDRESS
+       MOV  @CARTVARS_USE_VIDEO_MEMORY,R1            ;EE52 copy CARTVARS_USE_VIDEO_MEMORY to R1
+       JNE  PEEKLOAD_CALL_PEEK_CALL_READ_BYTE        ;EE56 if not equal (or not zero), go to PEEKLOAD_CALL_PEEK_CALL_READ_BYTE
+       BL   @LINKLOAD_TEST_ADDRESS_PROTECTED         ;EE58 call LINKLOAD_TEST_ADDRESS_PROTECTED
+       JEQ  PEEKLOAD_CALL_PEEK_GET_TYPE_INTEGER      ;EE5C if equal (or zero), go to PEEKLOAD_CALL_PEEK_GET_TYPE_INTEGER
+       BL   @BANKCALL_INDEXED                        ;EE5E call BANKCALL_INDEXED
+       DATA >1025                                    ;EE62 inline: call BANKCOPY_READ_BYTE in bank 0
+PEEKLOAD_CALL_PEEK_GET_TYPE_INTEGER
+       SRL  R1,8                                     ;EE64 shift R1 right by 8 bits
+       LI   R0,PAD_FAC                               ;EE66 R0 = address of PAD_FAC
+       MOV  R1,*R0+                                  ;EE6A copy R1 to the value at R0 (then step R0)
+       MOV  @SYSDATA_TYPE_INTEGER,*R0                ;EE6C copy SYSDATA_TYPE_INTEGER to the value at R0 [>6400]
+       BL   @VARIABLE_ASSIGN                         ;EE70 call VARIABLE_ASSIGN
+       CB   R8,@STRINGFN_DATA_EB86                   ;EE74 compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
+       JEQ  PEEKLOAD_CALL_PEEK_LOOP2                 ;EE78 if equal (or zero), go to PEEKLOAD_CALL_PEEK_LOOP2
+       JMP  PEEKLOAD_CALL_LOAD_ED96                  ;EE7A go to PEEKLOAD_CALL_LOAD_ED96
+PEEKLOAD_CALL_PEEK_CALL_READ_BYTE
+       BL   @BANKCALL_INDEXED                        ;EE7C call BANKCALL_INDEXED
+       DATA >1613                                    ;EE80 inline: call VDP_READ_BYTE (no bank change)
+       JMP  PEEKLOAD_CALL_PEEK_GET_TYPE_INTEGER      ;EE82 go to PEEKLOAD_CALL_PEEK_GET_TYPE_INTEGER
+PEEKLOAD_CALL_PEEK_EE84
+       CLR  @CARTVARS_USE_VIDEO_MEMORY               ;EE84 CARTVARS_USE_VIDEO_MEMORY = 0
+       JMP  PEEKLOAD_CALL_POKEV_CALL_FAC_TO_INTEGER  ;EE88 go to PEEKLOAD_CALL_POKEV_CALL_FAC_TO_INTEGER
+*
+* --- PEEKLOAD_CALL_POKEV
+* CALL POKEV
+PEEKLOAD_CALL_POKEV
+       SETO @CARTVARS_USE_VIDEO_MEMORY               ;EE8A CARTVARS_USE_VIDEO_MEMORY = >FFFF (all bits on)
+       BL   @STRINGFN_READ_FIRST_STRING_ARG          ;EE8E call STRINGFN_READ_FIRST_STRING_ARG
+       JEQ  PEEKLOAD_CALL_POKEV_CALL_ERR_SYNTAX_EXIT ;EE92 if equal (or zero), go to PEEKLOAD_CALL_POKEV_CALL_ERR_SYNTAX_EXIT
+PEEKLOAD_CALL_POKEV_CALL_FAC_TO_INTEGER
+       BL   @MISCFN_FAC_TO_INTEGER                   ;EE94 call MISCFN_FAC_TO_INTEGER
+       MOV  @PAD_FAC,@CARTVARS_PEEK_ADDRESS          ;EE98 copy PAD_FAC to CARTVARS_PEEK_ADDRESS
+PEEKLOAD_CALL_POKEV_LOOP3
+       BL   @STRINGFN_READ_NEXT_ARG                  ;EE9E call STRINGFN_READ_NEXT_ARG
+       JEQ  PEEKLOAD_CALL_POKEV_GET_FAC2             ;EEA2 if equal (or zero), go to PEEKLOAD_CALL_POKEV_GET_FAC2
+       BL   @MISCFN_FAC_TO_INTEGER                   ;EEA4 call MISCFN_FAC_TO_INTEGER
+PEEKLOAD_CALL_POKEV_GET_FAC
+       MOV  @CARTVARS_PEEK_ADDRESS,R0                ;EEA8 copy CARTVARS_PEEK_ADDRESS to R0
+       INC  @CARTVARS_PEEK_ADDRESS                   ;EEAC add 1 to CARTVARS_PEEK_ADDRESS
+       MOVB @PAD_FAC+1,R1                            ;EEB0 copy byte PAD_FAC+1 to R1
+       MOV  @CARTVARS_USE_VIDEO_MEMORY,R2            ;EEB4 copy CARTVARS_USE_VIDEO_MEMORY to R2
+       JNE  PEEKLOAD_CALL_POKEV_CALL_WRITE_BYTE      ;EEB8 if not equal (or not zero), go to PEEKLOAD_CALL_POKEV_CALL_WRITE_BYTE
+       BL   @LINKLOAD_TEST_ADDRESS_PROTECTED         ;EEBA call LINKLOAD_TEST_ADDRESS_PROTECTED
+       JEQ  PEEKLOAD_CALL_POKEV_EEC6                 ;EEBE if equal (or zero), go to PEEKLOAD_CALL_POKEV_EEC6
+       BL   @BANKCALL_INDEXED                        ;EEC0 call BANKCALL_INDEXED
+       DATA >1026                                    ;EEC4 inline: call BANKCOPY_WRITE_BYTE in bank 0
+PEEKLOAD_CALL_POKEV_EEC6
+       CB   R8,@STRINGFN_DATA_EB86                   ;EEC6 compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
+       JEQ  PEEKLOAD_CALL_POKEV_LOOP3                ;EECA if equal (or zero), go to PEEKLOAD_CALL_POKEV_LOOP3
+       B    @PEEKLOAD_CALL_LOAD_ED96                 ;EECC go to PEEKLOAD_CALL_LOAD_ED96
+PEEKLOAD_CALL_POKEV_CALL_WRITE_BYTE
+       BL   @BANKCALL_INDEXED                        ;EED0 call BANKCALL_INDEXED
+       DATA >1612                                    ;EED4 inline: call VDP_WRITE_BYTE (no bank change)
+       JMP  PEEKLOAD_CALL_POKEV_EEC6                 ;EED6 go to PEEKLOAD_CALL_POKEV_EEC6
+PEEKLOAD_CALL_POKEV_GET_FAC2
+       MOV  @PAD_FAC+6,R0                            ;EED8 copy PAD_FAC+6 to R0
+       JEQ  PEEKLOAD_CALL_POKEV_CALL_READ_NEXT_ARG   ;EEDC if equal (or zero), go to PEEKLOAD_CALL_POKEV_CALL_READ_NEXT_ARG
+       MOV  @CARTVARS_USE_VIDEO_MEMORY,R0            ;EEDE copy CARTVARS_USE_VIDEO_MEMORY to R0
+       JEQ  PEEKLOAD_CALL_LOAD_LOOP                  ;EEE2 if equal (or zero), go to PEEKLOAD_CALL_LOAD_LOOP
+PEEKLOAD_CALL_POKEV_CALL_ERR_SYNTAX_EXIT
+       BL   @MISCFN_ERR_SYNTAX_EXIT                  ;EEE4 call MISCFN_ERR_SYNTAX_EXIT
+PEEKLOAD_CALL_POKEV_CALL_READ_NEXT_ARG
+       BL   @STRINGFN_READ_NEXT_ARG                  ;EEE8 call STRINGFN_READ_NEXT_ARG
+       JMP  PEEKLOAD_CALL_POKEV_CALL_FAC_TO_INTEGER  ;EEEC go to PEEKLOAD_CALL_POKEV_CALL_FAC_TO_INTEGER
+*
+* --- PEEKLOAD_CALL_ERR
+* CALL ERR
+PEEKLOAD_CALL_ERR
+       MOV  @PAD_VALUE_STACK,R6                      ;EEEE copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@OPERATOR_DATA_DB7A+1         ;EEF2 compare the byte at R6+2 with OPERATOR_DATA_DB7A+1 [>69 'i']
+       JEQ  PEEKLOAD_CALL_ERR_EXPECT_OPEN_PAREN      ;EEF8 if equal (or zero), go to PEEKLOAD_CALL_ERR_EXPECT_OPEN_PAREN
+       LI   R0,PAD_FAC                               ;EEFA R0 = address of PAD_FAC
+       CLR  *R0+                                     ;EEFE the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;EF00 the value at R0 = 0
+       MOVB @OPERATOR_DATA_DB7A+1,*R0                ;EF02 copy byte OPERATOR_DATA_DB7A+1 to the value at R0 [>69 'i']
+       INCT R0                                       ;EF06 add 2 to R0
+       CLR  *R0+                                     ;EF08 the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;EF0A the value at R0 = 0
+       BL   @VALUE_PUSH_FAC                          ;EF0C call VALUE_PUSH_FAC
+PEEKLOAD_CALL_ERR_EXPECT_OPEN_PAREN
+       CLR  @PAD_LINE_NUMBER                         ;EF10 PAD_LINE_NUMBER = 0
+       BL   @VALUE_EXPECT_TOKEN                      ;EF14 call VALUE_EXPECT_TOKEN
+       DATA >B700                                    ;EF18 inline: require token >B7 (()
+PEEKLOAD_CALL_ERR_LOOP4
+       BL   @VARIABLE_FIND                           ;EF1A call VARIABLE_FIND
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;EF1E compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  PEEKLOAD_CALL_ERR_CALL_ERR_STRING_NUMBER_EXIT ;EF24 if equal (or zero), go to PEEKLOAD_CALL_ERR_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @VALUE_PUSH_FAC                          ;EF26 call VALUE_PUSH_FAC
+       INC  @PAD_LINE_NUMBER                         ;EF2A add 1 to PAD_LINE_NUMBER
+       CB   R8,@STRINGFN_DATA_EB86                   ;EF2E compare byte R8 with STRINGFN_DATA_EB86 [>B3 ,]
+       JNE  PEEKLOAD_CALL_ERR_EXPECT_CLOSE_PAREN     ;EF32 if not equal (or not zero), go to PEEKLOAD_CALL_ERR_EXPECT_CLOSE_PAREN
+       BL   @VALUE_EXPECT_TOKEN                      ;EF34 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;EF38 inline: require token >B3 (,)
+       JMP  PEEKLOAD_CALL_ERR_LOOP4                  ;EF3A go to PEEKLOAD_CALL_ERR_LOOP4
+PEEKLOAD_CALL_ERR_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @MISCFN_ERR_STRING_NUMBER_EXIT           ;EF3C call MISCFN_ERR_STRING_NUMBER_EXIT
+PEEKLOAD_CALL_ERR_EXPECT_CLOSE_PAREN
+       BL   @VALUE_EXPECT_TOKEN                      ;EF40 call VALUE_EXPECT_TOKEN
+       DATA >B600                                    ;EF44 inline: require token >B6 ())
+       C    @SYSDATA_CONST_0002,@PAD_LINE_NUMBER     ;EF46 compare SYSDATA_CONST_0002 with PAD_LINE_NUMBER [>0002]
+       JEQ  PEEKLOAD_CALL_ERR_GET_VALUE_STACK2       ;EF4C if equal (or zero), go to PEEKLOAD_CALL_ERR_GET_VALUE_STACK2
+       LI   R2,PAD_FAC                               ;EF4E R2 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R6                      ;EF52 copy PAD_VALUE_STACK to R6
+       CLR  R1                                       ;EF56 R1 = 0
+       MOV  @>FFE6(R6),R0                            ;EF58 copy the field at R6-26 to R0
+       JEQ  PEEKLOAD_CALL_ERR_GET_TYPE_INTEGER2      ;EF5C if equal (or zero), go to PEEKLOAD_CALL_ERR_GET_TYPE_INTEGER2
+       BL   @BANKCALL_INDEXED                        ;EF5E call BANKCALL_INDEXED
+       DATA >1024                                    ;EF62 inline: call BANKCOPY_READ_WORD in bank 0
+PEEKLOAD_CALL_ERR_GET_TYPE_INTEGER2
+       MOV  R1,*R2+                                  ;EF64 copy R1 to the value at R2 (then step R2)
+       MOV  @SYSDATA_TYPE_INTEGER,*R2                ;EF66 copy SYSDATA_TYPE_INTEGER to the value at R2 [>6400]
+       BL   @VARIABLE_ASSIGN                         ;EF6A call VARIABLE_ASSIGN
+       LI   R1,PAD_FAC                               ;EF6E R1 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R6                      ;EF72 copy PAD_VALUE_STACK to R6
+       MOVB @>FFE9(R6),R0                            ;EF76 copy the byte at R6-23 to R0
+       SRL  R0,8                                     ;EF7A shift R0 right by 8 bits
+       MOV  R0,*R1+                                  ;EF7C copy R0 to the value at R1 (then step R1)
+       MOV  @SYSDATA_TYPE_INTEGER,*R1                ;EF7E copy SYSDATA_TYPE_INTEGER to the value at R1 [>6400]
+       BL   @VARIABLE_ASSIGN                         ;EF82 call VARIABLE_ASSIGN
+PEEKLOAD_CALL_ERR_GET_VALUE_STACK2
+       LI   R1,PAD_FAC                               ;EF86 R1 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R6                      ;EF8A copy PAD_VALUE_STACK to R6
+       MOVB @>FFF3(R6),R0                            ;EF8E copy the byte at R6-13 to R0
+       JLT  PEEKLOAD_CALL_ERR_EFBC                   ;EF92 if less, signed, go to PEEKLOAD_CALL_ERR_EFBC
+       SRL  R0,8                                     ;EF94 shift R0 right by 8 bits
+PEEKLOAD_CALL_ERR_LOOP5
+       MOV  R0,*R1+                                  ;EF96 copy R0 to the value at R1 (then step R1)
+       MOV  @SYSDATA_TYPE_INTEGER,*R1                ;EF98 copy SYSDATA_TYPE_INTEGER to the value at R1 [>6400]
+       BL   @VARIABLE_ASSIGN                         ;EF9C call VARIABLE_ASSIGN
+       LI   R1,PAD_FAC                               ;EFA0 R1 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R6                      ;EFA4 copy PAD_VALUE_STACK to R6
+       MOVB @>FFF8(R6),R0                            ;EFA8 copy the byte at R6-8 to R0
+       SRL  R0,8                                     ;EFAC shift R0 right by 8 bits
+       MOV  R0,*R1+                                  ;EFAE copy R0 to the value at R1 (then step R1)
+       MOV  @SYSDATA_TYPE_INTEGER,*R1                ;EFB0 copy SYSDATA_TYPE_INTEGER to the value at R1 [>6400]
+       BL   @VARIABLE_ASSIGN                         ;EFB4 call VARIABLE_ASSIGN
+       B    @PARSE_EXPRESSION_GET_CHAT               ;EFB8 go to PARSE_EXPRESSION_GET_CHAT
+PEEKLOAD_CALL_ERR_EFBC
+       SETO R0                                       ;EFBC R0 = >FFFF (all bits on)
+       JMP  PEEKLOAD_CALL_ERR_LOOP5                  ;EFBE go to PEEKLOAD_CALL_ERR_LOOP5

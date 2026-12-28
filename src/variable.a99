@@ -1,0 +1,449 @@
+* ======================================================================
+* Module VARIABLE - Find variables and assign values
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >CB44
+*
+* Looks up a variable, works out array subscripts and stores a value
+* with any type conversion needed.
+*
+* Routines:
+*   VARIABLE_GET_VALUE_ADDRESS
+*   VARIABLE_FIND_ARRAY_ELEMENT
+*   VARIABLE_FIND
+*   VARIABLE_COPY_TOP_TO_ARG
+*   VARIABLE_ASSIGN
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- VARIABLE_GET_VALUE_ADDRESS
+* Turn the list entry in FAC into the address of the value
+* Called from 2 places
+VARIABLE_GET_VALUE_ADDRESS
+       DECT R10                                      ;CB44 make room on the return stack
+       MOV  R11,*R10                                 ;CB46 save the return address
+       MOV  @PAD_FAC,R1                              ;CB48 copy PAD_FAC to R1
+       JLT  VARIABLE_FIND_ARRAY_ELEMENT              ;CB4C if less, signed, go to VARIABLE_FIND_ARRAY_ELEMENT
+       MOV  R1,R4                                    ;CB4E copy R1 to R4
+       COC  @SYSDATA_CONST_0800,R4                   ;CB50 test that all bits of SYSDATA_CONST_0800 are on in R4 [>0800]
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE2 ;CB54 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE2
+       ANDI R4,>0300                                 ;CB56 keep only bits >0300 of R4
+       JEQ  VARIABLE_GET_VALUE_ADDRESS_GET_FAC       ;CB5A if equal (or zero), go to VARIABLE_GET_VALUE_ADDRESS_GET_FAC
+       COC  @SYSDATA_CONST_2000,R4                   ;CB5C test that all bits of SYSDATA_CONST_2000 are on in R4 [>2000]
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE ;CB60 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;CB62 copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+VARIABLE_GET_VALUE_ADDRESS_GET_FAC
+       MOVB @PAD_FAC+1,R4                            ;CB68 copy byte PAD_FAC+1 to R4
+       SRL  R4,8                                     ;CB6C shift R4 right by 8 bits
+       A    R4,@PAD_FAC+4                            ;CB6E add R4 to PAD_FAC+4
+VARIABLE_GET_VALUE_ADDRESS_RETURN
+       MOV  *R10+,R11                                ;CB72 restore the return address
+       B    *R11                                     ;CB74 return to the caller
+VARIABLE_GET_VALUE_ADDRESS_LOOP
+       BL   @TOKEN_FETCH_NEXT                        ;CB76 call TOKEN_FETCH_NEXT
+       MOV  @PAD_FAC+4,@PAD_FAC+6                    ;CB7A copy PAD_FAC+4 to PAD_FAC+6
+       JMP  VARIABLE_GET_VALUE_ADDRESS_RETURN        ;CB80 go to VARIABLE_GET_VALUE_ADDRESS_RETURN
+*
+* --- VARIABLE_FIND_ARRAY_ELEMENT
+* Called from 1 place
+VARIABLE_FIND_ARRAY_ELEMENT
+       LI   R0,>0903                                 ;CB82 error number: IMPROPERLY USED NAME
+       BL   @ERROR_REPORT                            ;CB86 call ERROR_REPORT
+VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE
+       MOV  @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;CB8A copy SYSDATA_TYPE_STRING to PAD_FAC+2 [>6500]
+       JMP  VARIABLE_GET_VALUE_ADDRESS_GET_FAC       ;CB90 go to VARIABLE_GET_VALUE_ADDRESS_GET_FAC
+VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE2
+       ANDI R4,>0700                                 ;CB92 keep only bits >0700 of R4
+       SWPB R4                                       ;CB96 swap the two bytes of R4
+       MOV  R4,@PAD_FAC+2                            ;CB98 copy R4 to PAD_FAC+2
+       MOV  @PAD_FAC,R0                              ;CB9C copy PAD_FAC to R0
+       ANDI R0,>007F                                 ;CBA0 keep only bits >007F of R0
+       A    R0,@PAD_FAC+4                            ;CBA4 add R0 to PAD_FAC+4
+       CLR  R2                                       ;CBA8 R2 = 0
+       MOV  R2,@PAD_FAC+6                            ;CBAA copy R2 to PAD_FAC+6
+VARIABLE_FIND_ARRAY_ELEMENT_LOOP
+       BL   @TOKEN_FETCH_NEXT                        ;CBAE call TOKEN_FETCH_NEXT
+       CB   R8,@SUBPROGRAM_DATA_E240                 ;CBB2 compare byte R8 with SUBPROGRAM_DATA_E240 [>B3 ,]
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_LOOP         ;CBB6 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_LOOP
+       CB   R8,@SYSCALL_DATA_E586                    ;CBB8 compare byte R8 with SYSCALL_DATA_E586 [>B6 )]
+       JEQ  VARIABLE_GET_VALUE_ADDRESS_LOOP          ;CBBC if equal (or zero), go to VARIABLE_GET_VALUE_ADDRESS_LOOP
+VARIABLE_FIND_ARRAY_ELEMENT_LOOP2
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;CBBE call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+       DATA >B770                                    ;CBC2 inline: argument for the call above
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CBC4 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JHE  VARIABLE_FIND_ARRAY_ELEMENT_ERR_STRING_NUMBER_MISMATCH ;CBCA if higher or same, unsigned, go to VARIABLE_FIND_ARRAY_ELEMENT_ERR_STRING_NUMBER_MISMATCH
+       BL   @CONVERT_FAC_TO_INTEGER                  ;CBCC call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R4                        ;CBD0 copy byte PAD_FAC_ERROR to R4
+       JNE  VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT ;CBD4 if not equal (or not zero), go to VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT
+       MOV  @PAD_FAC,R5                              ;CBD6 copy PAD_FAC to R5
+       BL   @VALUE_POP_TO_FAC                        ;CBDA call VALUE_POP_TO_FAC
+       MOV  @PAD_FAC,R0                              ;CBDE copy PAD_FAC to R0
+       COC  @SYSDATA_CONST_0080,R0                   ;CBE2 test that all bits of SYSDATA_CONST_0080 are on in R0 [>0080]
+       JNE  VARIABLE_FIND_ARRAY_ELEMENT_GET_FAC      ;CBE6 if not equal (or not zero), go to VARIABLE_FIND_ARRAY_ELEMENT_GET_FAC
+       SZC  @SYSDATA_CONST_0080,@PAD_FAC             ;CBE8 turn off bits of SYSDATA_CONST_0080 in PAD_FAC [>0080]
+       MOV  @PAD_FAC+4,R0                            ;CBEE copy PAD_FAC+4 to R0
+       BL   @BANKCALL_INDEXED                        ;CBF2 call BANKCALL_INDEXED
+       DATA >1124                                    ;CBF6 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+4                            ;CBF8 copy R1 to PAD_FAC+4
+VARIABLE_FIND_ARRAY_ELEMENT_GET_FAC
+       MOV  @PAD_FAC+4,R0                            ;CBFC copy PAD_FAC+4 to R0
+       BL   @BANKCALL_INDEXED                        ;CC00 call BANKCALL_INDEXED
+       DATA >1124                                    ;CC04 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,R2                                    ;CC06 copy R1 to R2
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_CC0C         ;CC08 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_CC0C
+       DEC  R2                                       ;CC0A subtract 1 from R2
+VARIABLE_FIND_ARRAY_ELEMENT_CC0C
+       C    R5,R2                                    ;CC0C compare R5 with R2
+       JH   VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT ;CC0E if higher, unsigned, go to VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT
+       MOV  @CARTVARS_OPTION_BASE,R4                 ;CC10 copy CARTVARS_OPTION_BASE to R4
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_CC1C         ;CC14 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_CC1C
+       DEC  R5                                       ;CC16 subtract 1 from R5
+       JLT  VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT ;CC18 if less, signed, go to VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_STEP_FAC     ;CC1A go to VARIABLE_FIND_ARRAY_ELEMENT_STEP_FAC
+VARIABLE_FIND_ARRAY_ELEMENT_CC1C
+       INC  R1                                       ;CC1C add 1 to R1
+VARIABLE_FIND_ARRAY_ELEMENT_STEP_FAC
+       MPY  @PAD_FAC+6,R1                            ;CC1E multiply PAD_FAC+6 by R1
+       A    R5,R2                                    ;CC22 add R5 to R2
+       INCT @PAD_FAC+4                               ;CC24 add 2 to PAD_FAC+4
+       DEC  @PAD_FAC+2                               ;CC28 subtract 1 from PAD_FAC+2
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_EXPECT_CLOSE_PAREN ;CC2C if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_EXPECT_CLOSE_PAREN
+       CB   R8,@SUBPROGRAM_DATA_E240                 ;CC2E compare byte R8 with SUBPROGRAM_DATA_E240 [>B3 ,]
+       JNE  VARIABLE_FIND_ARRAY_ELEMENT_ERR_SYNTAX_ERROR ;CC32 if not equal (or not zero), go to VARIABLE_FIND_ARRAY_ELEMENT_ERR_SYNTAX_ERROR
+       MOV  R2,@PAD_FAC+6                            ;CC34 copy R2 to PAD_FAC+6
+       BL   @TOKEN_FETCH_NEXT                        ;CC38 call TOKEN_FETCH_NEXT
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_LOOP2        ;CC3C go to VARIABLE_FIND_ARRAY_ELEMENT_LOOP2
+VARIABLE_FIND_ARRAY_ELEMENT_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;CC3E error number: SYNTAX ERROR
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_RAISE_ERROR  ;CC42 go to VARIABLE_FIND_ARRAY_ELEMENT_RAISE_ERROR
+VARIABLE_FIND_ARRAY_ELEMENT_EXPECT_CLOSE_PAREN
+       BL   @VALUE_EXPECT_TOKEN                      ;CC44 call VALUE_EXPECT_TOKEN
+       DATA >B600                                    ;CC48 inline: require token >B6 ())
+       MOVB @PAD_FAC,R1                              ;CC4A copy byte PAD_FAC to R1
+       COC  @SYSDATA_CONST_2000,R1                   ;CC4E test that all bits of SYSDATA_CONST_2000 are on in R1 [>2000]
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE3 ;CC52 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE3
+       COC  @SYSDATA_CONST_1000,R1                   ;CC54 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
+       JEQ  VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE4 ;CC58 if equal (or zero), go to VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE4
+       CLR  @PAD_FAC+2                               ;CC5A PAD_FAC+2 = 0
+       SLA  R2,3                                     ;CC5E shift R2 left by 3 bits
+VARIABLE_FIND_ARRAY_ELEMENT_LOOP3
+       MOV  @PAD_FAC+4,@PAD_FAC+6                    ;CC60 copy PAD_FAC+4 to PAD_FAC+6
+VARIABLE_FIND_ARRAY_ELEMENT_LOOP4
+       A    R2,@PAD_FAC+4                            ;CC66 add R2 to PAD_FAC+4
+       JMP  VARIABLE_GET_VALUE_ADDRESS_RETURN        ;CC6A go to VARIABLE_GET_VALUE_ADDRESS_RETURN
+VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE3
+       MOV  @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;CC6C copy SYSDATA_TYPE_STRING to PAD_FAC+2 [>6500]
+       SLA  R2,1                                     ;CC72 shift R2 left by 1 bit
+       CLR  @PAD_FAC+6                               ;CC74 PAD_FAC+6 = 0
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_LOOP4        ;CC78 go to VARIABLE_FIND_ARRAY_ELEMENT_LOOP4
+VARIABLE_FIND_ARRAY_ELEMENT_SET_FAC_TYPE4
+       MOV  @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;CC7A copy SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>6400]
+       SLA  R2,1                                     ;CC80 shift R2 left by 1 bit
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_LOOP3        ;CC82 go to VARIABLE_FIND_ARRAY_ELEMENT_LOOP3
+VARIABLE_FIND_ARRAY_ELEMENT_ERR_BAD_SUBSCRIPT
+       LI   R0,>1403                                 ;CC84 error number: BAD SUBSCRIPT
+       JMP  VARIABLE_FIND_ARRAY_ELEMENT_RAISE_ERROR  ;CC88 go to VARIABLE_FIND_ARRAY_ELEMENT_RAISE_ERROR
+VARIABLE_FIND_ARRAY_ELEMENT_ERR_STRING_NUMBER_MISMATCH
+       LI   R0,>0703                                 ;CC8A error number: STRING-NUMBER MISMATCH
+VARIABLE_FIND_ARRAY_ELEMENT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;CC8E call ERROR_REPORT
+*
+* --- VARIABLE_FIND
+* Called from 17 places
+VARIABLE_FIND
+       DECT R10                                      ;CC92 make room on the return stack
+       MOV  R11,*R10                                 ;CC94 save the return address
+       BL   @PROGREAD_COLLECT_NAME                   ;CC96 call PROGREAD_COLLECT_NAME
+       BL   @BANKCALL_INDEXED                        ;CC9A call BANKCALL_INDEXED
+       DATA >1107                                    ;CC9E inline: call NAMEFIND_VARIABLE in bank 1
+       MOV  R0,R0                                    ;CCA0 was it found?
+       JNE  VARIABLE_FIND_ARRAY_ELEMENT_ERR_SYNTAX_ERROR ;CCA2 if not, report SYNTAX ERROR
+       MOVB @PAD_FAC,R1                              ;CCA4 copy byte PAD_FAC to R1
+       JLT  VARIABLE_FIND_CALL_FIND_ARRAY_ELEMENT    ;CCA8 if it is on, go to VARIABLE_FIND_CALL_FIND_ARRAY_ELEMENT
+       BL   @VARIABLE_GET_VALUE_ADDRESS              ;CCAA find the value of the special name
+       MOVB @PAD_FAC,R1                              ;CCAE copy byte PAD_FAC to R1
+       COC  @SYSDATA_CONST_0800,R1                   ;CCB2 is it an array?
+       JEQ  VARIABLE_FIND_CCD0                       ;CCB6 if so, go to VARIABLE_FIND_CCD0
+       COC  @SYSDATA_CONST_2000,R1                   ;CCB8 is it a string?
+       JEQ  VARIABLE_FIND_CALL_TO_FAC                ;CCBC if equal (or zero), go to VARIABLE_FIND_CALL_TO_FAC
+VARIABLE_FIND_LOOP
+       CLR  R0                                       ;CCBE R0 = 0: one value
+VARIABLE_FIND_RETURN
+       MOV  *R10+,R11                                ;CCC0 restore the return address
+       B    *R11                                     ;CCC2 return to the caller
+VARIABLE_FIND_CALL_TO_FAC
+       BL   @BANKCALL_INDEXED                        ;CCC4 call BANKCALL_INDEXED
+       DATA >1108                                    ;CCC8 inline: call FETCHVAL_TO_FAC in bank 1
+       JMP  VARIABLE_FIND_LOOP                       ;CCCA go to VARIABLE_FIND_LOOP
+VARIABLE_FIND_CALL_FIND_ARRAY_ELEMENT
+       BL   @VARIABLE_FIND_ARRAY_ELEMENT             ;CCCC call VARIABLE_FIND_ARRAY_ELEMENT
+VARIABLE_FIND_CCD0
+       COC  @SYSDATA_CONST_2000,R1                   ;CCD0 is it a string array?
+       JNE  VARIABLE_FIND_CCE8                       ;CCD4 if not, go to VARIABLE_FIND_CCE8
+       BL   @BANKCALL_INDEXED                        ;CCD6 call BANKCALL_INDEXED
+       DATA >1108                                    ;CCDA inline: call FETCHVAL_TO_FAC in bank 1
+       MOV  @PAD_FAC+4,R0                            ;CCDC R0 = address of the text
+       JEQ  VARIABLE_FIND_LOOP                       ;CCE0 if it is empty, it is one element
+       C    R0,@PAD_FAC+6                            ;CCE2 are address and length the same?
+       JNE  VARIABLE_FIND_LOOP                       ;CCE6 if not, it is one element
+VARIABLE_FIND_CCE8
+       SETO R0                                       ;CCE8 R0 = >FFFF: an array
+       JMP  VARIABLE_FIND_RETURN                     ;CCEA go to VARIABLE_FIND_RETURN
+VARIABLE_FIND_CALL_COLLECT_NAME
+       BL   @PROGREAD_COLLECT_NAME                   ;CCEC call PROGREAD_COLLECT_NAME
+       BL   @BANKCALL_INDEXED                        ;CCF0 call BANKCALL_INDEXED
+       DATA >1107                                    ;CCF4 inline: call NAMEFIND_VARIABLE in bank 1
+       MOV  R0,R0                                    ;CCF6 was it found?
+       JNE  VARIABLE_FIND_ARRAY_ELEMENT_ERR_SYNTAX_ERROR ;CCF8 if not, report SYNTAX ERROR
+       MOVB @PAD_FAC,R1                              ;CCFA copy byte PAD_FAC to R1
+       JLT  VARIABLE_FIND_CD0E                       ;CCFE if it is on, call the function
+       BL   @VARIABLE_GET_VALUE_ADDRESS              ;CD00 find the value of the special name
+       BL   @BANKCALL_INDEXED                        ;CD04 call BANKCALL_INDEXED
+       DATA >1108                                    ;CD08 inline: call FETCHVAL_TO_FAC in bank 1
+       B    @PARSE_EXPRESSION_GET_CHAT               ;CD0A go to PARSE_EXPRESSION_GET_CHAT
+VARIABLE_FIND_CD0E
+       B    @VARIABLE_ASSIGN_CE38                    ;CD0E go to VARIABLE_ASSIGN_CE38
+*
+* --- VARIABLE_COPY_TOP_TO_ARG
+* Called from 1 place
+VARIABLE_COPY_TOP_TO_ARG
+       DECT R10                                      ;CD12 make room on the return stack
+       MOV  R11,*R10                                 ;CD14 save the return address
+       MOV  @PAD_VALUE_STACK,R3                      ;CD16 copy PAD_VALUE_STACK to R3
+       LI   R0,PAD_ARG                               ;CD1A R0 = address of PAD_ARG
+       MOV  *R3+,*R0+                                ;CD1E copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CD20 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CD22 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CD24 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       AI   R3,>FFF0                                 ;CD26 add >FFF0 (-16) to R3
+       MOV  R3,@PAD_VALUE_STACK                      ;CD2A copy R3 to PAD_VALUE_STACK
+       MOV  @PAD_ARG,R1                              ;CD2E copy PAD_ARG to R1
+       COC  @SYSDATA_CONST_1000,R1                   ;CD32 test that all bits of SYSDATA_CONST_1000 are on in R1 [>1000]
+       JEQ  VARIABLE_ASSIGN_GET_ARG                  ;CD36 if equal (or zero), go to VARIABLE_ASSIGN_GET_ARG
+       JMP  VARIABLE_ASSIGN_CALL_WRITE_FAC_TO_VARIABLE ;CD38 go to VARIABLE_ASSIGN_CALL_WRITE_FAC_TO_VARIABLE
+*
+* --- VARIABLE_ASSIGN
+* Called from 22 places
+VARIABLE_ASSIGN
+       DECT R10                                      ;CD3A make room on the return stack
+       MOV  R11,*R10                                 ;CD3C save the return address
+       CLR  @PAD_FAC_ERROR                           ;CD3E PAD_FAC_ERROR = 0
+       BL   @VALUE_POP_TO_ARG                        ;CD42 call VALUE_POP_TO_ARG
+       CB   @PAD_ARG+2,@SYSDATA_TYPE_STRING          ;CD46 compare byte PAD_ARG+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  VARIABLE_ASSIGN_CHECK_FAC_TYPE           ;CD4C if equal (or zero), go to VARIABLE_ASSIGN_CHECK_FAC_TYPE
+       MOVB @PAD_ARG,R6                              ;CD4E copy byte PAD_ARG to R6
+       ANDI R6,>3000                                 ;CD52 keep only bits >3000 of R6
+       JEQ  VARIABLE_ASSIGN_CHECK_FAC_TYPE2          ;CD56 if equal (or zero), go to VARIABLE_ASSIGN_CHECK_FAC_TYPE2
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;CD58 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JL   VARIABLE_ASSIGN_CALL_FAC_TO_INTEGER      ;CD5E if lower, unsigned, go to VARIABLE_ASSIGN_CALL_FAC_TO_INTEGER
+       JEQ  VARIABLE_ASSIGN_GET_ARG                  ;CD60 if equal (or zero), go to VARIABLE_ASSIGN_GET_ARG
+       JMP  VARIABLE_ASSIGN_CD78                     ;CD62 go to VARIABLE_ASSIGN_CD78
+VARIABLE_ASSIGN_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CD64 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  VARIABLE_ASSIGN_GET_ARG2                 ;CD6A if equal (or zero), go to VARIABLE_ASSIGN_GET_ARG2
+       JMP  VARIABLE_ASSIGN_CD78                     ;CD6C go to VARIABLE_ASSIGN_CD78
+VARIABLE_ASSIGN_CHECK_FAC_TYPE2
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;CD6E compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JL   VARIABLE_ASSIGN_CALL_WRITE_FAC_TO_VARIABLE ;CD74 if lower, unsigned, go to VARIABLE_ASSIGN_CALL_WRITE_FAC_TO_VARIABLE
+       JEQ  VARIABLE_ASSIGN_CALL_FAC_TO_REAL         ;CD76 if equal (or zero), go to VARIABLE_ASSIGN_CALL_FAC_TO_REAL
+VARIABLE_ASSIGN_CD78
+       LI   R0,>0703                                 ;CD78 error number: STRING-NUMBER MISMATCH
+VARIABLE_ASSIGN_RETURN
+       MOV  *R10+,R11                                ;CD7C restore the return address
+       B    *R11                                     ;CD7E return to the caller
+VARIABLE_ASSIGN_CALL_FAC_TO_INTEGER
+       BL   @CONVERT_FAC_TO_INTEGER                  ;CD80 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;CD84 copy byte PAD_FAC_ERROR to R0
+       JEQ  VARIABLE_ASSIGN_GET_ARG                  ;CD88 if equal (or zero), go to VARIABLE_ASSIGN_GET_ARG
+       BL   @ERROR_WARNING                           ;CD8A call ERROR_WARNING
+       DATA >2900                                    ;CD8E inline: argument for the call above
+VARIABLE_ASSIGN_GET_ARG
+       MOV  @PAD_ARG+4,R0                            ;CD90 copy PAD_ARG+4 to R0
+       MOV  @PAD_FAC,R1                              ;CD94 copy PAD_FAC to R1
+       BL   @BANKCALL_INDEXED                        ;CD98 call BANKCALL_INDEXED
+       DATA >1127                                    ;CD9C inline: call BANKCOPY_WRITE_WORD in bank 1
+       JMP  VARIABLE_ASSIGN_CDA8                     ;CD9E go to VARIABLE_ASSIGN_CDA8
+VARIABLE_ASSIGN_CALL_FAC_TO_REAL
+       BL   @CONVERT_FAC_TO_REAL                     ;CDA0 call CONVERT_FAC_TO_REAL
+VARIABLE_ASSIGN_CALL_WRITE_FAC_TO_VARIABLE
+       BL   @PROGREAD_WRITE_FAC_TO_VARIABLE          ;CDA4 call PROGREAD_WRITE_FAC_TO_VARIABLE
+VARIABLE_ASSIGN_CDA8
+       CLR  R0                                       ;CDA8 R0 = 0
+       JMP  VARIABLE_ASSIGN_RETURN                   ;CDAA go to VARIABLE_ASSIGN_RETURN
+VARIABLE_ASSIGN_GET_ARG2
+       MOV  @PAD_ARG,R0                              ;CDAC R0 = address of the variable
+       BL   @BANKCALL_INDEXED                        ;CDB0 call BANKCALL_INDEXED
+       DATA >1124                                    ;CDB4 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,R0                                    ;CDB6 is there any?
+       JEQ  VARIABLE_ASSIGN_CHECK_FAC                ;CDB8 if not, go to VARIABLE_ASSIGN_CHECK_FAC
+       AI   R0,>FFFC                                 ;CDBA R0 = address of its owner word
+       CLR  R1                                       ;CDBE no owner
+       BL   @BANKCALL_INDEXED                        ;CDC0 call BANKCALL_INDEXED
+       DATA >1227                                    ;CDC4 inline: call BANKCOPY_WRITE_WORD in bank 2
+VARIABLE_ASSIGN_CHECK_FAC
+       C    @PAD_FAC,@SYSDATA_CONST_001C             ;CDC6 is the new value a temporary string?
+       JEQ  VARIABLE_ASSIGN_GET_ARG3                 ;CDCC if so, the variable can take it over
+       MOV  @PAD_FAC+6,@PAD_LENGTH                   ;CDCE it belongs to a variable: make a copy
+       BL   @VALUE_PUSH_FAC                          ;CDD4 call VALUE_PUSH_FAC
+       BL   @BANKCALL_INDEXED                        ;CDD8 call BANKCALL_INDEXED
+       DATA >120A                                    ;CDDC inline: call STRINGMEM_ALLOCATE in bank 2
+       BL   @VALUE_POP_TO_FAC                        ;CDDE call VALUE_POP_TO_FAC
+       MOV  @PAD_FAC,R0                              ;CDE2 R0 = address of the other variable
+       BL   @BANKCALL_INDEXED                        ;CDE6 call BANKCALL_INDEXED
+       DATA >1124                                    ;CDEA inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+4                            ;CDEC copy R1 to PAD_FAC+4
+       MOV  @PAD_FAC+4,R0                            ;CDF0 copy PAD_FAC+4 to R0
+       JEQ  VARIABLE_ASSIGN_SET_FAC                  ;CDF4 if it is empty, there is nothing to copy
+       MOV  @PAD_STRING_PTR,R1                       ;CDF6 R1 = address to copy to
+       JEQ  VARIABLE_ASSIGN_SET_FAC                  ;CDFA if it is empty, there is nothing to copy
+       MOV  @PAD_FAC+6,R2                            ;CDFC R2 = length
+       BL   @BANKCALL_INDEXED                        ;CE00 call BANKCALL_INDEXED
+       DATA >1223                                    ;CE04 inline: call BANKCOPY_COPY_BYTES in bank 2
+VARIABLE_ASSIGN_SET_FAC
+       MOV  @PAD_STRING_PTR,@PAD_FAC+4               ;CE06 FAC+4 = address of the copy
+VARIABLE_ASSIGN_GET_ARG3
+       MOV  @PAD_ARG,R0                              ;CE0C R0 = address of the variable
+       MOV  @PAD_FAC+4,R1                            ;CE10 R1 = address of the text
+       BL   @BANKCALL_INDEXED                        ;CE14 call BANKCALL_INDEXED
+       DATA >1127                                    ;CE18 inline: call BANKCOPY_WRITE_WORD in bank 1
+       MOV  @PAD_FAC+4,R0                            ;CE1A R0 = address of the text
+       JEQ  VARIABLE_ASSIGN_CE2E                     ;CE1E if it is empty, it has no owner word
+       AI   R0,>FFFC                                 ;CE20 R0 = address of the owner word
+       MOV  @PAD_ARG,R1                              ;CE24 R1 = address of the variable
+       BL   @BANKCALL_INDEXED                        ;CE28 call BANKCALL_INDEXED
+       DATA >1227                                    ;CE2C inline: call BANKCOPY_WRITE_WORD in bank 2
+VARIABLE_ASSIGN_CE2E
+       CLR  R0                                       ;CE2E no error
+       MOV  *R10+,R11                                ;CE30 restore the return address
+       B    *R11                                     ;CE32 return to the caller
+VARIABLE_DATA_CE34
+       DATA >0000                                    ;CE34 constant 0
+VARIABLE_DATA_CE36
+       DATA >0000                                    ;CE36 constant 0
+VARIABLE_ASSIGN_CE38
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;CE38 call FLAGTEST_PROGRAM_RUNNING
+       JEQ  VARIABLE_ASSIGN_CE4C                     ;CE3C if equal (or zero), go to VARIABLE_ASSIGN_CE4C
+       LI   R0,>1B03                                 ;CE3E error number: ONLY LEGAL IN A PROGRAM
+VARIABLE_ASSIGN_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;CE42 call ERROR_REPORT
+VARIABLE_ASSIGN_ERR_RECURSIVE_SUBPROGRAM_CALL
+       LI   R0,>1003                                 ;CE46 error number: RECURSIVE SUBPROGRAM CALL
+       JMP  VARIABLE_ASSIGN_RAISE_ERROR              ;CE4A go to VARIABLE_ASSIGN_RAISE_ERROR
+VARIABLE_ASSIGN_CE4C
+       MOV  @CARTVARS_VAR_79B0,R0                    ;CE4C copy CARTVARS_VAR_79B0 to R0
+       JEQ  VARIABLE_ASSIGN_SET_FAC_TYPE             ;CE50 if equal (or zero), go to VARIABLE_ASSIGN_SET_FAC_TYPE
+       MOV  @PAD_VALUE_STACK,R6                      ;CE52 copy PAD_VALUE_STACK to R6
+       AI   R6,>0008                                 ;CE56 add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CE5A copy R6 to PAD_VALUE_STACK
+       MOV  @CARTVARS_VAR_79B0,*R6+                  ;CE5E copy CARTVARS_VAR_79B0 to the value at R6 (then step R6)
+       MOVB @NUMBERING_DATA_C90A+1,*R6+              ;CE62 copy byte NUMBERING_DATA_C90A+1 to the value at R6 (then step R6) [>6E 'n']
+       INC  R6                                       ;CE66 add 1 to R6
+       MOV  @VARIABLE_DATA_CE34,*R6+                 ;CE68 copy VARIABLE_DATA_CE34 to the value at R6 (then step R6)
+       MOV  @VARIABLE_DATA_CE36,*R6                  ;CE6C copy VARIABLE_DATA_CE36 to the value at R6
+VARIABLE_ASSIGN_SET_FAC_TYPE
+       MOVB @NUMBERING_DATA_C90C,@PAD_FAC+2          ;CE70 copy byte NUMBERING_DATA_C90C to PAD_FAC+2 [>6F]
+       MOV  @PAD_FAC,R0                              ;CE76 copy PAD_FAC to R0
+       COC  @SYSDATA_CONST_0080,R0                   ;CE7A test that all bits of SYSDATA_CONST_0080 are on in R0 [>0080]
+       JEQ  VARIABLE_ASSIGN_ERR_RECURSIVE_SUBPROGRAM_CALL ;CE7E if equal (or zero), go to VARIABLE_ASSIGN_ERR_RECURSIVE_SUBPROGRAM_CALL
+       ANDI R0,>007F                                 ;CE80 keep only bits >007F of R0
+       A    @PAD_FAC+4,R0                            ;CE84 add PAD_FAC+4 to R0
+       MOV  R0,@PAD_FAC+4                            ;CE88 copy R0 to PAD_FAC+4
+       BL   @BANKCALL_INDEXED                        ;CE8C call BANKCALL_INDEXED
+       DATA >1124                                    ;CE90 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+6                            ;CE92 copy R1 to PAD_FAC+6
+       JEQ  VARIABLE_ASSIGN_CALL_PUSH_FAC2           ;CE96 if equal (or zero), go to VARIABLE_ASSIGN_CALL_PUSH_FAC2
+       BL   @VALUE_PUSH_FAC                          ;CE98 call VALUE_PUSH_FAC
+       MOV  @PAD_VALUE_STACK,@VARIABLE_DATA_CE34     ;CE9C copy PAD_VALUE_STACK to VARIABLE_DATA_CE34
+       MOV  @PAD_FAC+4,R0                            ;CEA2 copy PAD_FAC+4 to R0
+       BL   @SUBPROGRAM_GET_REFERENCED_VARIABLE      ;CEA6 call SUBPROGRAM_GET_REFERENCED_VARIABLE
+       BL   @VALUE_PUSH_FAC                          ;CEAA call VALUE_PUSH_FAC
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CEAE compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  VARIABLE_ASSIGN_CALL_PUSH_FAC            ;CEB4 if equal (or zero), go to VARIABLE_ASSIGN_CALL_PUSH_FAC
+       BL   @BANKCALL_INDEXED                        ;CEB6 call BANKCALL_INDEXED
+       DATA >1108                                    ;CEBA inline: call FETCHVAL_TO_FAC in bank 1
+VARIABLE_ASSIGN_CALL_PUSH_FAC
+       BL   @VALUE_PUSH_FAC                          ;CEBC call VALUE_PUSH_FAC
+       BL   @VALUE_EXPECT_TOKEN                      ;CEC0 call VALUE_EXPECT_TOKEN
+       DATA >B700                                    ;CEC4 inline: require token >B7 (()
+       INC  @CARTVARS_VAR_79B0                       ;CEC6 add 1 to CARTVARS_VAR_79B0
+       BL   @PARSE_EXPRESSION                        ;CECA call PARSE_EXPRESSION
+       DATA >B600                                    ;CECE inline: stop at token >B6 ()) or lower priority
+       DEC  @CARTVARS_VAR_79B0                       ;CED0 subtract 1 from CARTVARS_VAR_79B0
+       BL   @VALUE_EXPECT_TOKEN                      ;CED4 call VALUE_EXPECT_TOKEN
+       DATA >B600                                    ;CED8 inline: require token >B6 ())
+       MOV  @VARIABLE_DATA_CE34,R6                   ;CEDA copy VARIABLE_DATA_CE34 to R6
+       AI   R6,>0008                                 ;CEDE add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CEE2 copy R6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;CEE6 call VARIABLE_ASSIGN
+       A    @VARIABLE_ASSIGN_SET_VALUE_STACK+2,@PAD_VALUE_STACK ;CEEA add VARIABLE_ASSIGN_SET_VALUE_STACK+2 to PAD_VALUE_STACK
+VARIABLE_ASSIGN_LOOP
+       LI   R0,PAD_FAC+2                             ;CEF0 R0 = address of PAD_FAC+2
+       MOVB @NUMBERING_DATA_C90A,*R0                 ;CEF4 copy byte NUMBERING_DATA_C90A to the value at R0 [>6D 'm']
+       INCT R0                                       ;CEF8 add 2 to R0
+       MOV  @PAD_PROGRAM_PTR,*R0+                    ;CEFA copy PAD_PROGRAM_PTR to the value at R0 (then step R0)
+       MOV  @PAD_LINE_PTR,*R0                        ;CEFE copy PAD_LINE_PTR to the value at R0
+       BL   @VALUE_PUSH_FAC                          ;CF02 call VALUE_PUSH_FAC
+       MOV  @PAD_VALUE_STACK,@VARIABLE_DATA_CE36     ;CF06 copy PAD_VALUE_STACK to VARIABLE_DATA_CE36
+       MOV  @VARIABLE_DATA_CE34,R6                   ;CF0C copy VARIABLE_DATA_CE34 to R6
+       MOV  @>0004(R6),R0                            ;CF10 copy the field at R6+4 to R0
+       INCT R0                                       ;CF14 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;CF16 call BANKCALL_INDEXED
+       DATA >1124                                    ;CF1A inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_LINE_PTR                         ;CF1C copy R1 to PAD_LINE_PTR
+       INCT R0                                       ;CF20 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;CF22 call BANKCALL_INDEXED
+       DATA >1124                                    ;CF26 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_PROGRAM_PTR                      ;CF28 copy R1 to PAD_PROGRAM_PTR
+       INC  @CARTVARS_VAR_79B0                       ;CF2C add 1 to CARTVARS_VAR_79B0
+       BL   @TOKEN_FETCH_NEXT                        ;CF30 call TOKEN_FETCH_NEXT
+       BL   @PARSE_EXPRESSION                        ;CF34 call PARSE_EXPRESSION
+       DATA >8300                                    ;CF38 inline: stop at token >83 (!) or lower priority
+       JMP  VARIABLE_ASSIGN_CF52                     ;CF3A go to VARIABLE_ASSIGN_CF52
+VARIABLE_ASSIGN_CALL_PUSH_FAC2
+       BL   @VALUE_PUSH_FAC                          ;CF3C call VALUE_PUSH_FAC
+       MOV  @PAD_VALUE_STACK,R6                      ;CF40 copy PAD_VALUE_STACK to R6
+       MOV  R6,@VARIABLE_DATA_CE34                   ;CF44 copy R6 to VARIABLE_DATA_CE34
+       AI   R6,>0010                                 ;CF48 add >0010 (16) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CF4C copy R6 to PAD_VALUE_STACK
+       JMP  VARIABLE_ASSIGN_LOOP                     ;CF50 go to VARIABLE_ASSIGN_LOOP
+VARIABLE_ASSIGN_CF52
+       MOV  @VARIABLE_DATA_CE34,R6                   ;CF52 copy VARIABLE_DATA_CE34 to R6
+       MOV  @>0006(R6),R1                            ;CF56 copy the field at R6+6 to R1
+       JEQ  VARIABLE_ASSIGN_SET_PROGRAM_PTR          ;CF5A if equal (or zero), go to VARIABLE_ASSIGN_SET_PROGRAM_PTR
+       BL   @VALUE_PUSH_FAC                          ;CF5C call VALUE_PUSH_FAC
+VARIABLE_ASSIGN_SET_VALUE_STACK
+       AI   R6,>0010                                 ;CF60 add >0010 (16) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CF64 copy R6 to PAD_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;CF68 call VALUE_POP_TO_FAC
+       MOV  @VARIABLE_DATA_CE34,R6                   ;CF6C copy VARIABLE_DATA_CE34 to R6
+       AI   R6,>0008                                 ;CF70 add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CF74 copy R6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;CF78 call VARIABLE_ASSIGN
+       MOV  R0,R0                                    ;CF7C test R0 against zero
+       JNE  VARIABLE_ASSIGN_ERR_SYNTAX_ERROR         ;CF7E if not equal (or not zero), go to VARIABLE_ASSIGN_ERR_SYNTAX_ERROR
+       MOV  @VARIABLE_DATA_CE36,R6                   ;CF80 copy VARIABLE_DATA_CE36 to R6
+       AI   R6,>0008                                 ;CF84 add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CF88 copy R6 to PAD_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;CF8C call VALUE_POP_TO_FAC
+VARIABLE_ASSIGN_SET_PROGRAM_PTR
+       MOV  @VARIABLE_DATA_CE36,R6                   ;CF90 copy VARIABLE_DATA_CE36 to R6
+       AI   R6,>0004                                 ;CF94 add >0004 (4) to R6
+       MOV  *R6+,@PAD_PROGRAM_PTR                    ;CF98 copy the value at R6 (then step R6) to PAD_PROGRAM_PTR
+       MOV  *R6,@PAD_LINE_PTR                        ;CF9C copy the value at R6 to PAD_LINE_PTR
+       MOV  @VARIABLE_DATA_CE34,R6                   ;CFA0 copy VARIABLE_DATA_CE34 to R6
+       AI   R6,>FFF8                                 ;CFA4 add >FFF8 (-8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CFA8 copy R6 to PAD_VALUE_STACK
+       DEC  @CARTVARS_VAR_79B0                       ;CFAC subtract 1 from CARTVARS_VAR_79B0
+       JNE  VARIABLE_ASSIGN_SET_VALUE_STACK2         ;CFB0 if not equal (or not zero), go to VARIABLE_ASSIGN_SET_VALUE_STACK2
+VARIABLE_ASSIGN_LOOP2
+       DEC  @PAD_PROGRAM_PTR                         ;CFB2 subtract 1 from PAD_PROGRAM_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;CFB6 call TOKEN_FETCH_NEXT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;CFBA go to PARSE_EXPRESSION_GET_CHAT
+VARIABLE_ASSIGN_SET_VALUE_STACK2
+       MOV  @>0004(R6),@VARIABLE_DATA_CE34           ;CFBE copy the field at R6+4 to VARIABLE_DATA_CE34
+       MOV  @>0006(R6),@VARIABLE_DATA_CE36           ;CFC4 copy the field at R6+6 to VARIABLE_DATA_CE36
+       AI   R6,>FFF8                                 ;CFCA add >FFF8 (-8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;CFCE copy R6 to PAD_VALUE_STACK
+       JMP  VARIABLE_ASSIGN_LOOP2                    ;CFD2 go to VARIABLE_ASSIGN_LOOP2
+VARIABLE_ASSIGN_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;CFD4 error number: SYNTAX ERROR
+       BL   @ERROR_REPORT                            ;CFD8 call ERROR_REPORT

@@ -1,0 +1,265 @@
+* ======================================================================
+* Module RANDOM - RND and RANDOMIZE
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >F1FC
+*
+* Random number generator and its seed.
+*
+* Routines:
+*   RANDOM_NEXT_RANDOM_BYTE
+*   RANDOM_SET_STANDARD_SEED
+*   RANDOM_RND_FUNCTION
+*   RANDOM_RANDOMIZE_STATEMENT
+*   RANDOM_ADD_RANDOM_DIGITS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- RANDOM_NEXT_RANDOM_BYTE
+* Called from 2 places
+RANDOM_NEXT_RANDOM_BYTE
+       MOV  *R9+,@PAD_GPL_WORKSPACE                  ;F1FC pop from the data stack to PAD_GPL_WORKSPACE
+       LWPI PAD_GPL_WORKSPACE                        ;F200 use workspace PAD_GPL_WORKSPACE
+       LI   R4,>6FE5                                 ;F204 R4 = >6FE5
+       MPY  @PAD_RANDOM_SEED,R4                      ;F208 multiply PAD_RANDOM_SEED by R4
+       AI   R5,>7AB9                                 ;F20C add >7AB9 to R5
+       MOV  R5,@PAD_RANDOM_SEED                      ;F210 copy R5 to PAD_RANDOM_SEED
+       MOV  R0,R6                                    ;F214 copy R0 to R6
+       INC  R6                                       ;F216 add 1 to R6
+       CLR  R4                                       ;F218 R4 = 0
+       SWPB R5                                       ;F21A swap the two bytes of R5
+       DIV  R6,R4                                    ;F21C divide by R6: value in R4
+       SWPB R5                                       ;F21E swap the two bytes of R5
+       MOVB R5,@PAD_RANDOM_BYTE                      ;F220 copy byte R5 to PAD_RANDOM_BYTE
+       CLR  R0                                       ;F224 R0 = 0
+       LWPI PAD_XB_WORKSPACE                         ;F226 use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;F22A return to the caller
+*
+* --- RANDOM_SET_STANDARD_SEED
+* Give the random generator its standard start value
+* Called from 2 places
+RANDOM_SET_STANDARD_SEED
+       DECT R10                                      ;F22C make room on the return stack
+       MOV  R11,*R10                                 ;F22E save the return address
+       LI   R3,RANDOM_DATA_F244                      ;F230 R3 = address of RANDOM_DATA_F244
+       LI   R2,>0010                                 ;F234 R2 = >0010 (16)
+       LI   R0,CARTVARS_RANDOM_SEED                  ;F238 R0 = address of CARTVARS_RANDOM_SEED
+       BL   @MOVE_COPY_LOOP                          ;F23C call MOVE_COPY_LOOP
+       MOV  *R10+,R11                                ;F240 restore the return address
+       B    *R11                                     ;F242 return to the caller
+RANDOM_DATA_F244
+       DATA >4203                                    ;F244 constant, bytes 66 and 3
+       DATA >2315                                    ;F246 constant, bytes 35 and 21
+       DATA >0000                                    ;F248 constant 0
+       DATA >0000                                    ;F24A constant 0
+       DATA >4302                                    ;F24C constant, bytes 67 and 2
+       DATA >3E2A                                    ;F24E constant, bytes 62 and 42
+       DATA >1700                                    ;F250 constant, bytes 23 and 0
+       DATA >0000                                    ;F252 constant 0
+*
+* --- RANDOM_RND_FUNCTION
+* Used for: function RND
+RANDOM_RND_FUNCTION
+       BL   @MOVE_CONSTANT_TO_FAC                    ;F254 call MOVE_CONSTANT_TO_FAC
+       DATA >7AEC                                    ;F258 inline: argument for the call above
+       CLR  R0                                       ;F25A R0 = 0
+       MOVB R0,@PAD_FAC+5                            ;F25C copy byte R0 to PAD_FAC+5
+       CLR  @PAD_FAC+6                               ;F260 PAD_FAC+6 = 0
+       BL   @VALUE_PUSH_FAC                          ;F264 call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F268 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F38A                         ;F26C inline: argument for the call above
+       BL   @ARITH_CALL                              ;F26E call ARITH_CALL
+       DATA >0300                                    ;F272 inline: operation 3 (multiply)
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F274 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F39A                         ;F278 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F27A call ARITH_CALL
+       DATA >0100                                    ;F27E inline: operation 1 (add)
+       BL   @VALUE_PUSH_FAC                          ;F280 call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F284 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3AA                         ;F288 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F28A call ARITH_CALL
+       DATA >0300                                    ;F28E inline: operation 3 (multiply)
+       BL   @MATHTOOL_INTEGER_PART                   ;F290 call MATHTOOL_INTEGER_PART
+       BL   @VALUE_PUSH_FAC                          ;F294 call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F298 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3A2                         ;F29C inline: argument for the call above
+       BL   @ARITH_CALL                              ;F29E call ARITH_CALL
+       DATA >0300                                    ;F2A2 inline: operation 3 (multiply)
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F2A4 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       BL   @ARITH_CALL                              ;F2AA call ARITH_CALL
+       DATA >0C00                                    ;F2AE inline: operation 12 (subtract from stack value)
+       LI   R3,PAD_FAC                               ;F2B0 R3 = address of PAD_FAC
+       LI   R0,CARTVARS_RANDOM_SEED_2                ;F2B4 R0 = address of CARTVARS_RANDOM_SEED_2
+       BL   @MOVE_EIGHT_BYTES                        ;F2B8 call MOVE_EIGHT_BYTES
+       BL   @VALUE_PUSH_FAC                          ;F2BC call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_FAC                    ;F2C0 call MOVE_CONSTANT_TO_FAC
+       DATA >7AE4                                    ;F2C4 inline: argument for the call above
+       CLR  R0                                       ;F2C6 R0 = 0
+       MOVB R0,@PAD_FAC+5                            ;F2C8 copy byte R0 to PAD_FAC+5
+       CLR  @PAD_FAC+6                               ;F2CC PAD_FAC+6 = 0
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F2D0 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F38A                         ;F2D4 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F2D6 call ARITH_CALL
+       DATA >0300                                    ;F2DA inline: operation 3 (multiply)
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F2DC add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @VALUE_PUSH_FAC                          ;F2E2 call VALUE_PUSH_FAC
+       S    @RANDOM_DATA_F498,@PAD_VALUE_STACK       ;F2E6 subtract RANDOM_DATA_F498 from PAD_VALUE_STACK [>0018]
+       BL   @VALUE_POP_TO_FAC                        ;F2EC call VALUE_POP_TO_FAC
+       A    @SYSDATA_CONST_0020,@PAD_VALUE_STACK     ;F2F0 add SYSDATA_CONST_0020 to PAD_VALUE_STACK [>0020]
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F2F6 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_RND_FUNCTION_F382                 ;F2FA inline: argument for the call above
+       BL   @ARITH_CALL                              ;F2FC call ARITH_CALL
+       DATA >0300                                    ;F300 inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F302 call ARITH_CALL
+       DATA >0B00                                    ;F306 inline: operation 11 (add stack value)
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F308 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F392                         ;F30C inline: argument for the call above
+       BL   @ARITH_CALL                              ;F30E call ARITH_CALL
+       DATA >0100                                    ;F312 inline: operation 1 (add)
+       BL   @ARITH_CALL                              ;F314 call ARITH_CALL
+       DATA >0B00                                    ;F318 inline: operation 11 (add stack value)
+       S    @RANDOM_DATA_F496,@PAD_VALUE_STACK       ;F31A subtract RANDOM_DATA_F496 from PAD_VALUE_STACK [>0010]
+       BL   @VALUE_PUSH_FAC                          ;F320 call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F324 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3AA                         ;F328 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F32A call ARITH_CALL
+       DATA >0300                                    ;F32E inline: operation 3 (multiply)
+       BL   @MATHTOOL_INTEGER_PART                   ;F330 call MATHTOOL_INTEGER_PART
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F334 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3A2                         ;F338 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F33A call ARITH_CALL
+       DATA >0300                                    ;F33E inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F340 call ARITH_CALL
+       DATA >0C00                                    ;F344 inline: operation 12 (subtract from stack value)
+       LI   R3,PAD_FAC                               ;F346 R3 = address of PAD_FAC
+       LI   R0,CARTVARS_RANDOM_SEED                  ;F34A R0 = address of CARTVARS_RANDOM_SEED
+       BL   @MOVE_EIGHT_BYTES                        ;F34E call MOVE_EIGHT_BYTES
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F352 call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3AA                         ;F356 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F358 call ARITH_CALL
+       DATA >0300                                    ;F35C inline: operation 3 (multiply)
+       BL   @VALUE_PUSH_FAC                          ;F35E call VALUE_PUSH_FAC
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F362 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @VALUE_POP_TO_FAC                        ;F368 call VALUE_POP_TO_FAC
+       BL   @ARITH_CALL                              ;F36C call ARITH_CALL
+       DATA >0300                                    ;F370 inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F372 call ARITH_CALL
+       DATA >0300                                    ;F376 inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F378 call ARITH_CALL
+       DATA >0B00                                    ;F37C inline: operation 11 (add stack value)
+       B    @PARSE_EXPRESSION_GET_CHAT               ;F37E go to PARSE_EXPRESSION_GET_CHAT
+RANDOM_RND_FUNCTION_F382
+       SZC  R1,R12                                   ;F382 turn off bits of R1 in R12
+       XOR  *R9,R13                                  ;F384 exclusive-or the value at R9 into R13
+       SZCB R0,R8                                    ;F386 turn off bits of byte R0 in R8
+       DATA >0000                                    ;F388 constant 0
+RANDOM_DATA_F38A
+       DATA >422A                                    ;F38A constant, bytes 66 and 42
+       DATA >0815                                    ;F38C constant, bytes 8 and 21
+       DATA >0000                                    ;F38E constant 0
+       DATA >0000                                    ;F390 constant 0
+RANDOM_DATA_F392
+       DATA >4302                                    ;F392 constant, bytes 67 and 2
+       DATA >0B20                                    ;F394 constant, bytes 11 and 32
+       DATA >3000                                    ;F396 constant, bytes 48 and 0
+       DATA >0000                                    ;F398 constant 0
+RANDOM_DATA_F39A
+       DATA >4306                                    ;F39A constant, bytes 67 and 6
+       DATA >3605                                    ;F39C constant, bytes 54 and 5
+       DATA >1300                                    ;F39E constant, bytes 19 and 0
+       DATA >0000                                    ;F3A0 constant 0
+RANDOM_DATA_F3A2
+       DATA >430A                                    ;F3A2 constant, bytes 67 and 10
+       DATA >0000                                    ;F3A4 constant 0
+       DATA >0000                                    ;F3A6 constant 0
+       DATA >0000                                    ;F3A8 constant 0
+RANDOM_DATA_F3AA
+       DATA >3C0A                                    ;F3AA constant, bytes 60 and 10
+       DATA >0000                                    ;F3AC constant 0
+       DATA >0000                                    ;F3AE constant 0
+       DATA >0000                                    ;F3B0 constant 0
+*
+* --- RANDOM_RANDOMIZE_STATEMENT
+* Used for: statement RANDOMIZE
+RANDOM_RANDOMIZE_STATEMENT
+       BL   @VALUE_TEST_STATEMENT_END                ;F3B2 call VALUE_TEST_STATEMENT_END
+       JEQ  RANDOM_RANDOMIZE_STATEMENT_SET_FAC       ;F3B6 if equal (or zero), go to RANDOM_RANDOMIZE_STATEMENT_SET_FAC
+       BL   @PARSE_EXPRESSION                        ;F3B8 call PARSE_EXPRESSION
+       DATA >8300                                    ;F3BC inline: stop at token >83 (!) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;F3BE compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH ;F3C4 if equal (or zero), go to RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
+       MOV  @PAD_FAC,R0                              ;F3C6 copy PAD_FAC to R0
+       JEQ  RANDOM_RANDOMIZE_STATEMENT_F41C          ;F3CA if equal (or zero), go to RANDOM_RANDOMIZE_STATEMENT_F41C
+       LI   R0,>4600                                 ;F3CC R0 = >4600
+       MOV  R0,@PAD_FAC                              ;F3D0 copy R0 to PAD_FAC
+       BL   @VALUE_PUSH_FAC                          ;F3D4 call VALUE_PUSH_FAC
+       LI   R3,RANDOM_DATA_F3AA                      ;F3D8 R3 = address of RANDOM_DATA_F3AA
+       LI   R0,PAD_ARG                               ;F3DC R0 = address of PAD_ARG
+       BL   @MOVE_EIGHT_BYTES                        ;F3E0 call MOVE_EIGHT_BYTES
+       BL   @ARITH_CALL                              ;F3E4 call ARITH_CALL
+       DATA >0300                                    ;F3E8 inline: operation 3 (multiply)
+       BL   @MATHTOOL_INTEGER_PART                   ;F3EA call MATHTOOL_INTEGER_PART
+       LI   R3,PAD_FAC                               ;F3EE R3 = address of PAD_FAC
+       LI   R0,CARTVARS_RANDOM_SEED                  ;F3F2 R0 = address of CARTVARS_RANDOM_SEED
+       BL   @MOVE_EIGHT_BYTES                        ;F3F6 call MOVE_EIGHT_BYTES
+       BL   @MOVE_CONSTANT_TO_ARG                    ;F3FA call MOVE_CONSTANT_TO_ARG
+       DATA RANDOM_DATA_F3A2                         ;F3FE inline: argument for the call above
+       BL   @ARITH_CALL                              ;F400 call ARITH_CALL
+       DATA >0300                                    ;F404 inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F406 call ARITH_CALL
+       DATA >0C00                                    ;F40A inline: operation 12 (subtract from stack value)
+       LI   R3,PAD_FAC                               ;F40C R3 = address of PAD_FAC
+       LI   R0,CARTVARS_RANDOM_SEED_2                ;F410 R0 = address of CARTVARS_RANDOM_SEED_2
+       BL   @MOVE_EIGHT_BYTES                        ;F414 call MOVE_EIGHT_BYTES
+RANDOM_RANDOMIZE_STATEMENT_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;F418 go to PARSE_EXPRESSION_GET_CHAT
+RANDOM_RANDOMIZE_STATEMENT_F41C
+       CLR  @CARTVARS_RANDOM_SEED                    ;F41C CARTVARS_RANDOM_SEED = 0
+       CLR  @CARTVARS_RANDOM_SEED_2                  ;F420 CARTVARS_RANDOM_SEED_2 = 0
+       JMP  RANDOM_RANDOMIZE_STATEMENT_LOOP          ;F424 go to RANDOM_RANDOMIZE_STATEMENT_LOOP
+RANDOM_RANDOMIZE_STATEMENT_SET_FAC
+       LI   R0,>4201                                 ;F426 R0 = >4201
+       MOV  R0,@PAD_FAC                              ;F42A copy R0 to PAD_FAC
+       CLR  @PAD_FAC+4                               ;F42E PAD_FAC+4 = 0
+       BL   @RANDOM_ADD_RANDOM_DIGITS                ;F432 call RANDOM_ADD_RANDOM_DIGITS
+       DATA >7AEC                                    ;F436 inline: argument for the call above
+       BL   @RANDOM_ADD_RANDOM_DIGITS                ;F438 call RANDOM_ADD_RANDOM_DIGITS
+       DATA >7AE4                                    ;F43C inline: argument for the call above
+       JMP  RANDOM_RANDOMIZE_STATEMENT_LOOP          ;F43E go to RANDOM_RANDOMIZE_STATEMENT_LOOP
+*
+* --- RANDOM_ADD_RANDOM_DIGITS
+* Put random digits into FAC and copy it to the address after the call
+* Called from 2 places
+RANDOM_ADD_RANDOM_DIGITS
+       MOV  *R11+,@PAD_FAC+8                         ;F440 copy the value at R11 (then step R11) to PAD_FAC+8
+       DECT R10                                      ;F444 make room on the return stack
+       MOV  R11,*R10                                 ;F446 save the return address
+       LI   R0,>0063                                 ;F448 R0 = >0063 (99)
+       DECT R9                                       ;F44C make room on the data stack
+       MOV  R0,*R9                                   ;F44E push R0 on the data stack
+       BL   @RANDOM_NEXT_RANDOM_BYTE                 ;F450 call RANDOM_NEXT_RANDOM_BYTE
+       MOVB @PAD_RANDOM_BYTE,R0                      ;F454 copy byte PAD_RANDOM_BYTE to R0
+       SRL  R2,2                                     ;F458 shift R2 right by 2 bits
+       MOVB R0,@PAD_FAC+2                            ;F45A copy byte R0 to PAD_FAC+2
+       LI   R0,>0063                                 ;F45E R0 = >0063 (99)
+       DECT R9                                       ;F462 make room on the data stack
+       MOV  R0,*R9                                   ;F464 push R0 on the data stack
+       BL   @RANDOM_NEXT_RANDOM_BYTE                 ;F466 call RANDOM_NEXT_RANDOM_BYTE
+       MOVB @PAD_RANDOM_BYTE,R0                      ;F46A copy byte PAD_RANDOM_BYTE to R0
+       SRL  R0,2                                     ;F46E shift R0 right by 2 bits
+       MOVB R0,@PAD_FAC+3                            ;F470 copy byte R0 to PAD_FAC+3
+       LI   R3,PAD_FAC                               ;F474 R3 = address of PAD_FAC
+       MOV  @PAD_FAC+8,R0                            ;F478 copy PAD_FAC+8 to R0
+       BL   @MOVE_EIGHT_BYTES                        ;F47C call MOVE_EIGHT_BYTES
+       MOV  *R10+,R11                                ;F480 restore the return address
+       B    *R11                                     ;F482 return to the caller
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;F484 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH ;F48A if equal (or zero), go to RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
+       B    *R11                                     ;F48C return to the caller
+RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
+       LI   R0,>0703                                 ;F48E error number: STRING-NUMBER MISMATCH
+       BL   @ERROR_REPORT                            ;F492 call ERROR_REPORT
+RANDOM_DATA_F496
+       DATA >0010                                    ;F496 constant 16
+RANDOM_DATA_F498
+       DATA >0018                                    ;F498 constant 24
+       DATA >0006                                    ;F49A constant 6

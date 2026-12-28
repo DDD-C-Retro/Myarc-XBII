@@ -1,0 +1,128 @@
+* ======================================================================
+* Module ROMTEXT - String search and console ROM text helpers
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6578
+*
+* Small routines used by POS, VAL and other string functions.
+*
+* Routines:
+*   ROMTEXT_FIND_SUBSTRING
+*   ROMTEXT_REMOVE_SPACES
+*   ROMTEXT_COMPARE_TEXTS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- ROMTEXT_FIND_SUBSTRING
+* Used for: call index >1E
+* Called from 1 place
+ROMTEXT_FIND_SUBSTRING
+       DECT R10                                      ;6578 make room on the return stack
+       MOV  R11,*R10                                 ;657A save the return address
+       MOV  @PAD_FAC_ERROR,R5                        ;657C copy PAD_FAC_ERROR to R5
+       MOV  @PAD_FAC+4,R0                            ;6580 copy PAD_FAC+4 to R0
+       MOV  @PAD_FAC+6,R1                            ;6584 copy PAD_FAC+6 to R1
+       MOV  @PAD_ARG+4,R2                            ;6588 copy PAD_ARG+4 to R2
+       MOV  @PAD_ARG+6,R3                            ;658C copy PAD_ARG+6 to R3
+       MOV  R5,R4                                    ;6590 copy R5 to R4
+       JEQ  ROMTEXT_FIND_SUBSTRING_65A6              ;6592 if equal (or zero), go to ROMTEXT_FIND_SUBSTRING_65A6
+       DEC  R5                                       ;6594 subtract 1 from R5
+       S    R5,R3                                    ;6596 subtract R5 from R3
+       A    R5,R2                                    ;6598 add R5 to R2
+       INC  R5                                       ;659A add 1 to R5
+ROMTEXT_FIND_SUBSTRING_LOOP
+       CB   *R2+,*R0                                 ;659C compare the byte at R2 (then step R2) with the value at R0
+       JEQ  ROMTEXT_FIND_SUBSTRING_65B0              ;659E if equal (or zero), go to ROMTEXT_FIND_SUBSTRING_65B0
+ROMTEXT_FIND_SUBSTRING_LOOP2
+       INC  R5                                       ;65A0 add 1 to R5
+       DEC  R3                                       ;65A2 subtract 1 from R3
+       JNE  ROMTEXT_FIND_SUBSTRING_LOOP              ;65A4 if not equal (or not zero), go to ROMTEXT_FIND_SUBSTRING_LOOP
+ROMTEXT_FIND_SUBSTRING_65A6
+       CLR  R5                                       ;65A6 R5 = 0
+ROMTEXT_FIND_SUBSTRING_LOOP3
+       MOV  R5,@PAD_FAC                              ;65A8 copy R5 to PAD_FAC
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;65AC go to BANKRETURN_TO_PREVIOUS_BANK
+ROMTEXT_FIND_SUBSTRING_65B0
+       MOV  R2,R4                                    ;65B0 copy R2 to R4
+       MOV  R3,R6                                    ;65B2 copy R3 to R6
+       INC  R0                                       ;65B4 add 1 to R0
+ROMTEXT_FIND_SUBSTRING_LOOP4
+       DEC  R1                                       ;65B6 subtract 1 from R1
+       JEQ  ROMTEXT_FIND_SUBSTRING_LOOP3             ;65B8 if equal (or zero), go to ROMTEXT_FIND_SUBSTRING_LOOP3
+       DEC  R3                                       ;65BA subtract 1 from R3
+       JEQ  ROMTEXT_FIND_SUBSTRING_65A6              ;65BC if equal (or zero), go to ROMTEXT_FIND_SUBSTRING_65A6
+       CB   *R2+,*R0+                                ;65BE compare the byte at R2 (then step R2) with the value at R0 (then step R0)
+       JEQ  ROMTEXT_FIND_SUBSTRING_LOOP4             ;65C0 if equal (or zero), go to ROMTEXT_FIND_SUBSTRING_LOOP4
+       MOV  R6,R3                                    ;65C2 copy R6 to R3
+       MOV  R4,R2                                    ;65C4 copy R4 to R2
+       MOV  @PAD_FAC+4,R0                            ;65C6 copy PAD_FAC+4 to R0
+       MOV  @PAD_FAC+6,R1                            ;65CA copy PAD_FAC+6 to R1
+       JMP  ROMTEXT_FIND_SUBSTRING_LOOP2             ;65CE go to ROMTEXT_FIND_SUBSTRING_LOOP2
+*
+* --- ROMTEXT_REMOVE_SPACES
+* Copy a string without its spaces, for VAL (call index >1F)
+* Used for: call index >1F
+* Called from 2 places
+ROMTEXT_REMOVE_SPACES
+       DECT R10                                      ;65D0 make room on the return stack
+       MOV  R11,*R10                                 ;65D2 save the return address
+       LI   R0,CARTVARS_ARGUMENTS                    ;65D4 R0 = address of CARTVARS_ARGUMENTS
+       MOV  R0,@PAD_FAC12                            ;65D8 copy R0 to PAD_FAC12
+       MOV  R0,R7                                    ;65DC copy R0 to R7
+       MOV  @PAD_FAC+6,R2                            ;65DE copy PAD_FAC+6 to R2
+       MOV  @PAD_FAC+4,R3                            ;65E2 copy PAD_FAC+4 to R3
+       CLR  R4                                       ;65E6 R4 = 0
+ROMTEXT_REMOVE_SPACES_LOOP
+       CB   *R3,@SYSDATA_SCREEN_BLANK+1              ;65E8 compare the byte at R3 with SYSDATA_SCREEN_BLANK+1
+       JEQ  ROMTEXT_REMOVE_SPACES_6600               ;65EC if equal (or zero), go to ROMTEXT_REMOVE_SPACES_6600
+       MOVB *R3+,*R0+                                ;65EE copy the byte at R3 (then step R3) to the value at R0 (then step R0)
+       INC  R4                                       ;65F0 add 1 to R4
+ROMTEXT_REMOVE_SPACES_LOOP2
+       DEC  R2                                       ;65F2 subtract 1 from R2
+       JNE  ROMTEXT_REMOVE_SPACES_LOOP               ;65F4 if not equal (or not zero), go to ROMTEXT_REMOVE_SPACES_LOOP
+       MOV  R4,@PAD_FAC+6                            ;65F6 copy R4 to PAD_FAC+6
+       A    R4,R7                                    ;65FA add R4 to R7
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;65FC go to BANKRETURN_TO_PREVIOUS_BANK
+ROMTEXT_REMOVE_SPACES_6600
+       INC  R3                                       ;6600 add 1 to R3
+       JMP  ROMTEXT_REMOVE_SPACES_LOOP2              ;6602 go to ROMTEXT_REMOVE_SPACES_LOOP2
+       MOV  *R9+,@PAD_GPL_WORKSPACE+2                ;6604 pop from the data stack to PAD_GPL_WORKSPACE+2
+       MOV  *R9+,@PAD_GPL_WORKSPACE+4                ;6608 pop from the data stack to PAD_GPL_WORKSPACE+4
+       LWPI PAD_GPL_WORKSPACE                        ;660C use workspace PAD_GPL_WORKSPACE
+       MOVB *R1,R3                                   ;6610 copy the byte at R1 to R3
+       SRL  R3,8                                     ;6612 shift R3 right by 8 bits
+       INC  R3                                       ;6614 add 1 to R3
+ROMTEXT_REMOVE_SPACES_LOOP3
+       MOVB *R1+,*R2+                                ;6616 copy the byte at R1 (then step R1) to the value at R2 (then step R2)
+       DEC  R3                                       ;6618 subtract 1 from R3
+       JNE  ROMTEXT_REMOVE_SPACES_LOOP3              ;661A if not equal (or not zero), go to ROMTEXT_REMOVE_SPACES_LOOP3
+       LWPI PAD_XB_WORKSPACE                         ;661C use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;6620 return to the caller
+*
+* --- ROMTEXT_COMPARE_TEXTS
+* R0 = 0 if two texts with length bytes are the same
+* Called from 4 places
+ROMTEXT_COMPARE_TEXTS
+       MOV  *R9+,@PAD_GPL_WORKSPACE+2                ;6622 pop from the data stack to PAD_GPL_WORKSPACE+2
+       MOV  *R9+,@PAD_GPL_WORKSPACE+6                ;6626 pop from the data stack to PAD_GPL_WORKSPACE+6
+       LWPI PAD_GPL_WORKSPACE                        ;662A use workspace PAD_GPL_WORKSPACE
+       SETO R0                                       ;662E R0 = >FFFF (all bits on)
+       MOVB *R1+,R2                                  ;6630 copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;6632 shift R2 right by 8 bits
+       MOVB *R3+,R4                                  ;6634 copy the byte at R3 (then step R3) to R4
+       SRL  R4,8                                     ;6636 shift R4 right by 8 bits
+       MOV  R4,R5                                    ;6638 copy R4 to R5
+       S    R2,R4                                    ;663A subtract R2 from R4
+       JNE  ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE  ;663C if not equal (or not zero), go to ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE
+       MOV  R5,R5                                    ;663E test R5 against zero
+       JEQ  ROMTEXT_COMPARE_TEXTS_664A               ;6640 if equal (or zero), go to ROMTEXT_COMPARE_TEXTS_664A
+ROMTEXT_COMPARE_TEXTS_LOOP
+       CB   *R1+,*R3+                                ;6642 compare the byte at R1 (then step R1) with the value at R3 (then step R3)
+       JNE  ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE  ;6644 if not equal (or not zero), go to ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE
+       DEC  R5                                       ;6646 subtract 1 from R5
+       JNE  ROMTEXT_COMPARE_TEXTS_LOOP               ;6648 if not equal (or not zero), go to ROMTEXT_COMPARE_TEXTS_LOOP
+ROMTEXT_COMPARE_TEXTS_664A
+       CLR  R0                                       ;664A R0 = 0
+ROMTEXT_COMPARE_TEXTS_GET_GPL_WORKSPACE
+       LWPI PAD_XB_WORKSPACE                         ;664C use workspace PAD_XB_WORKSPACE
+       MOV  @PAD_GPL_WORKSPACE,R0                    ;6650 copy PAD_GPL_WORKSPACE to R0
+       B    *R11                                     ;6654 return to the caller

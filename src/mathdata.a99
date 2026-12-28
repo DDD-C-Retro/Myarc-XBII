@@ -1,0 +1,220 @@
+* ======================================================================
+* Module MATHDATA - Constants of the math functions
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >FC8C
+*
+* Values such as pi / 2 and the coefficients of the polynomials, as 8 byte
+* numbers.
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+MATHDATA_DATA_FC8C
+       DATA >4101                                    ;FC8C constant, bytes 65 and 1
+       DATA >1B00                                    ;FC8E constant, bytes 27 and 0
+       DATA >0000                                    ;FC90 constant 0
+       DATA >0000                                    ;FC92 constant 0
+MATHDATA_DATA_FC94
+       DATA >3F32                                    ;FC94 constant, bytes 63 and 50
+       DATA >0000                                    ;FC96 constant 0
+       DATA >0000                                    ;FC98 constant 0
+       DATA >0000                                    ;FC9A constant 0
+MATHDATA_DATA_FC9C
+       DATA >4003                                    ;FC9C constant, bytes 64 and 3
+       DATA >1016                                    ;FC9E constant, bytes 16 and 22
+       DATA >4D42                                    ;FCA0 constant, bytes 77 and 66
+       DATA >0145                                    ;FCA2 constant 325
+MATHDATA_TEXT_0
+       TEXT '?+*^0'                                  ;FCA4 text
+       BYTE >13                                      ;FCA9 byte value 19
+       DATA >0319                                    ;FCAA constant 793
+MATHDATA_DATA_FCAC
+       DATA >4002                                    ;FCAC constant, bytes 64 and 2
+       DATA >1E19                                    ;FCAE constant, bytes 30 and 25
+       DATA >5509                                    ;FCB0 constant, bytes 85 and 9
+       DATA >1D5E                                    ;FCB2 constant, bytes 29 and 94
+MATHDATA_DATA_FCB4
+       DATA >4001                                    ;FCB4 constant, bytes 64 and 1
+MATHDATA_DATA_FCB6
+       DATA >3907                                    ;FCB6 constant, bytes 57 and 7
+MATHDATA_TEXT_C_B
+       TEXT '` C_??B'                                ;FCB8 text
+       BYTE >13                                      ;FCBF byte value 19
+       DATA >4D17                                    ;FCC0 constant, bytes 77 and 23
+MATHDATA_TEXT_C_N5B
+       TEXT 'C:?N5b'                                 ;FCC2 text
+       DATA >1021                                    ;FCC8 constant, bytes 16 and 33
+MATHDATA_TEXT_A
+       TEXT 'a-?)*'                                  ;FCCA text
+       BYTE >0D                                      ;FCCF byte value 13
+       DATA >3817                                    ;FCD0 constant, bytes 56 and 23
+       DATA >490A                                    ;FCD2 constant, bytes 73 and 10
+MATHDATA_DATA_FCD4
+       DATA >4002                                    ;FCD4 constant, bytes 64 and 2
+       DATA >292A                                    ;FCD6 constant, bytes 41 and 42
+       DATA >0D38                                    ;FCD8 constant, bytes 13 and 56
+       DATA >1749                                    ;FCDA constant, bytes 23 and 73
+MATHDATA_DATA_FCDC
+       DATA >3F3A                                    ;FCDC constant, bytes 63 and 58
+       DATA >5116                                    ;FCDE constant, bytes 81 and 22
+       DATA >5A00                                    ;FCE0 constant, bytes 90 and 0
+       DATA >0000                                    ;FCE2 constant 0
+       TEXT '?4CW2'                                  ;FCE4 text
+       BYTE >00                                      ;FCE9 byte value 0
+       DATA >0000                                    ;FCEA constant 0
+       DATA >3E3A                                    ;FCEC constant, bytes 62 and 58
+       DATA >5114                                    ;FCEE constant, bytes 81 and 20
+       DATA >0000                                    ;FCF0 constant 0
+       DATA >0000                                    ;FCF2 constant 0
+       DATA >8000                                    ;FCF4 constant, bytes 128 and 0
+MATHDATA_DATA_FCF6
+       DATA >4001                                    ;FCF6 constant, bytes 64 and 1
+       DATA >0000                                    ;FCF8 constant 0
+       DATA >0000                                    ;FCFA constant 0
+       DATA >0000                                    ;FCFC constant 0
+       DATA >3F09                                    ;FCFE constant, bytes 63 and 9
+       DATA >6363                                    ;FD00 constant, bytes 99 and 99
+       DATA >5000                                    ;FD02 constant, bytes 80 and 0
+       DATA >0000                                    ;FD04 constant 0
+       DATA >8000                                    ;FD06 constant, bytes 128 and 0
+MATHDATA_DATA_FD08
+       DATA >4012                                    ;FD08 constant, bytes 64 and 18
+       DATA >1F17                                    ;FD0A constant, bytes 31 and 23
+       DATA >3C0F                                    ;FD0C constant, bytes 60 and 15
+       DATA >5C4B                                    ;FD0E constant, bytes 92 and 75
+       DATA >4108                                    ;FD10 constant, bytes 65 and 8
+       DATA >1F28                                    ;FD12 constant, bytes 31 and 40
+       DATA >4315                                    ;FD14 constant, bytes 67 and 21
+       DATA >1D25                                    ;FD16 constant, bytes 29 and 37
+       DATA >4133                                    ;FD18 constant, bytes 65 and 51
+       DATA >4E09                                    ;FD1A constant, bytes 78 and 9
+       DATA >135B                                    ;FD1C constant, bytes 19 and 91
+       DATA >333E                                    ;FD1E constant, bytes 51 and 62
+       DATA >8000                                    ;FD20 constant, bytes 128 and 0
+MATHDATA_DATA_FD22
+       DATA >4001                                    ;FD22 constant, bytes 64 and 1
+       DATA >0000                                    ;FD24 constant 0
+       DATA >0000                                    ;FD26 constant 0
+       DATA >0000                                    ;FD28 constant 0
+       DATA >4101                                    ;FD2A constant, bytes 65 and 1
+       TEXT ';%)4$'                                  ;FD2C text
+       BYTE >03                                      ;FD31 byte value 3
+       DATA >411B                                    ;FD32 constant, bytes 65 and 27
+       DATA >091F                                    ;FD34 constant, bytes 9 and 31
+       DATA >4528                                    ;FD36 constant, bytes 69 and 40
+       DATA >5510                                    ;FD38 constant, bytes 85 and 16
+       TEXT 'A,a?#9(:'                               ;FD3A text
+       DATA >8000                                    ;FD42 constant, bytes 128 and 0
+MATHDATA_DATA_FD44
+       DATA >3F23                                    ;FD44 constant, bytes 63 and 35
+       DATA >4305                                    ;FD46 constant, bytes 67 and 5
+       DATA >0A1E                                    ;FD48 constant, bytes 10 and 30
+       DATA >582C                                    ;FD4A constant, bytes 88 and 44
+       DATA >BFF5                                    ;FD4C constant, bytes 191 and 245
+       DATA >621E                                    ;FD4E constant, bytes 98 and 30
+       DATA >211F                                    ;FD50 constant, bytes 33 and 31
+       TEXT '$X@?M6R'                                ;FD52 text
+       BYTE >1C                                      ;FD59 byte value 28
+       DATA >5611                                    ;FD5A constant, bytes 86 and 17
+       DATA >BEFF                                    ;FD5C constant, bytes 190 and 255
+       DATA >0853                                    ;FD5E constant, bytes 8 and 83
+       DATA >4716                                    ;FD60 constant, bytes 71 and 22
+       TEXT '#:@9^IQ&,,'                             ;FD62 text
+       DATA >8000                                    ;FD6C constant, bytes 128 and 0
+MATHDATA_DATA_FD6E
+       DATA >4001                                    ;FD6E constant, bytes 64 and 1
+       DATA >0000                                    ;FD70 constant 0
+       DATA >0000                                    ;FD72 constant 0
+       DATA >0000                                    ;FD74 constant 0
+       DATA >BFF3                                    ;FD76 constant, bytes 191 and 243
+       DATA >0D19                                    ;FD78 constant, bytes 13 and 25
+       TEXT 'aHX.@/-'                                ;FD7A text
+       BYTE >12                                      ;FD81 byte value 18
+       DATA >1624                                    ;FD82 constant, bytes 22 and 36
+       DATA >023D                                    ;FD84 constant 573
+       DATA >BFC0                                    ;FD86 constant, bytes 191 and 192
+       DATA >0740                                    ;FD88 constant, bytes 7 and 64
+       DATA >3A07                                    ;FD8A constant, bytes 58 and 7
+       DATA >3438                                    ;FD8C constant, bytes 52 and 56
+       DATA >401C                                    ;FD8E constant, bytes 64 and 28
+       DATA >6124                                    ;FD90 constant, bytes 97 and 36
+       DATA >5A45                                    ;FD92 constant, bytes 90 and 69
+       DATA >1616                                    ;FD94 constant, bytes 22 and 22
+       DATA >8000                                    ;FD96 constant, bytes 128 and 0
+MATHDATA_DATA_FD98
+       DATA >C4FA                                    ;FD98 constant, bytes 196 and 250
+       DATA >2C3E                                    ;FD9A constant, bytes 44 and 62
+       DATA >0D43                                    ;FD9C constant, bytes 13 and 67
+       DATA >3100                                    ;FD9E constant, bytes 49 and 0
+       DATA >C4FA                                    ;FDA0 constant, bytes 196 and 250
+       DATA >2C49                                    ;FDA2 constant, bytes 44 and 73
+       DATA >1000                                    ;FDA4 constant, bytes 16 and 0
+       DATA >0000                                    ;FDA6 constant 0
+       DATA >3C05                                    ;FDA8 constant, bytes 60 and 5
+MATHDATA_DATA_FDAA
+       DATA >4452                                    ;FDAA constant, bytes 68 and 82
+       DATA >0321                                    ;FDAC constant 801
+       DATA >1A58                                    ;FDAE constant, bytes 26 and 88
+       DATA >C2FD                                    ;FDB0 constant, bytes 194 and 253
+       DATA >3B58                                    ;FDB2 constant, bytes 59 and 88
+       DATA >090B                                    ;FDB4 constant, bytes 9 and 11
+       DATA >461F                                    ;FDB6 constant, bytes 70 and 31
+       DATA >3E01                                    ;FDB8 constant, bytes 62 and 1
+       DATA >3C2C                                    ;FDBA constant, bytes 60 and 44
+       DATA >0B44                                    ;FDBC constant, bytes 11 and 68
+       DATA >2E62                                    ;FDBE constant, bytes 46 and 98
+       DATA >C1D2                                    ;FDC0 constant, bytes 193 and 210
+       DATA >514B                                    ;FDC2 constant, bytes 81 and 75
+       DATA >291F                                    ;FDC4 constant, bytes 41 and 31
+       DATA >0602                                    ;FDC6 constant, bytes 6 and 2
+       DATA >3F07                                    ;FDC8 constant, bytes 63 and 7
+       TEXT '`\>>->'                                 ;FDCA text
+       DATA >C0C0                                    ;FDD0 constant, bytes 192 and 192
+       DATA >3B40                                    ;FDD2 constant, bytes 59 and 64
+       DATA >094B                                    ;FDD4 constant, bytes 9 and 75
+       DATA >0616                                    ;FDD6 constant, bytes 6 and 22
+       DATA >4001                                    ;FDD8 constant, bytes 64 and 1
+       DATA >3907                                    ;FDDA constant, bytes 57 and 7
+       DATA >6020                                    ;FDDC constant, bytes 96 and 32
+       DATA >435F                                    ;FDDE constant, bytes 67 and 95
+       DATA >8000                                    ;FDE0 constant, bytes 128 and 0
+MATHDATA_DATA_FDE2
+       DATA >C0FE                                    ;FDE2 constant, bytes 192 and 254
+       DATA >3539                                    ;FDE4 constant, bytes 53 and 57
+       DATA >124F                                    ;FDE6 constant, bytes 18 and 79
+       DATA >5814                                    ;FDE8 constant, bytes 88 and 20
+       DATA >3F05                                    ;FDEA constant, bytes 63 and 5
+       DATA >024F                                    ;FDEC constant 591
+       DATA >0D54                                    ;FDEE constant, bytes 13 and 84
+       DATA >2655                                    ;FDF0 constant, bytes 38 and 85
+       DATA >C0FA                                    ;FDF2 constant, bytes 192 and 250
+       DATA >3245                                    ;FDF4 constant, bytes 50 and 69
+       DATA >635E                                    ;FDF6 constant, bytes 99 and 94
+       DATA >0128                                    ;FDF8 constant 296
+       DATA >3F07                                    ;FDFA constant, bytes 63 and 7
+       DATA >4325                                    ;FDFC constant, bytes 67 and 37
+       DATA >0C2B                                    ;FDFE constant, bytes 12 and 43
+       DATA >5B40                                    ;FE00 constant, bytes 91 and 64
+       DATA >C0F7                                    ;FE02 constant, bytes 192 and 247
+       DATA >085F                                    ;FE04 constant, bytes 8 and 95
+       TEXT '/[`H?'                                  ;FE06 text
+       BYTE >0B                                      ;FE0B byte value 11
+       DATA >0B0A                                    ;FE0C constant, bytes 11 and 10
+       DATA >315C                                    ;FE0E constant, bytes 49 and 92
+       DATA >3235                                    ;FE10 constant, bytes 50 and 53
+       DATA >C0F2                                    ;FE12 constant, bytes 192 and 242
+       DATA >1C39                                    ;FE14 constant, bytes 28 and 57
+       DATA >0C45                                    ;FE16 constant, bytes 12 and 69
+       DATA >4B60                                    ;FE18 constant, bytes 75 and 96
+       DATA >3F13                                    ;FE1A constant, bytes 63 and 19
+       TEXT 'cccaY`'                                 ;FE1C text
+       DATA >C0DF                                    ;FE22 constant, bytes 192 and 223
+       TEXT '!!!! '                                  ;FE24 text
+       BYTE >19                                      ;FE29 byte value 25
+MATHDATA_DATA_FE2A
+       DATA >4001                                    ;FE2A constant, bytes 64 and 1
+       DATA >0000                                    ;FE2C constant 0
+       DATA >0000                                    ;FE2E constant 0
+       DATA >0000                                    ;FE30 constant 0
+       DATA >8000                                    ;FE32 constant, bytes 128 and 0
+MATHDATA_DATA_FE34
+       DATA >82B3                                    ;FE34 constant, bytes 130 and 179

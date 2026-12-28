@@ -1,0 +1,561 @@
+* ======================================================================
+* Module MATHFN - Power, square root, logarithm and trigonometry
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >F5C4
+*
+* Calculates the scientific functions with polynomial tables. Almost all
+* the time goes to console ROM multiply and add.
+*
+* Routines:
+*   MATHFN_POWER
+*   MATHFN_EXPONENTIAL
+*   MATHFN_LOGARITHM
+*   MATHFN_ODD_POLYNOMIAL
+*   MATHFN_POLYNOMIAL
+*   MATHFN_EVEN_POLYNOMIAL
+*   MATHFN_POLYNOMIAL_OF_SQUARE
+*   MATHFN_REDUCE_BY_ONE
+*   MATHFN_SQUARE_ROOT
+*   MATHFN_ADD_HALF_PI
+*   MATHFN_SINE
+*   MATHFN_TANGENT
+*   MATHFN_ARCTANGENT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- MATHFN_POWER
+MATHFN_POWER
+       DECT R10                                      ;F5C4 make room on the return stack
+       MOV  R11,*R10                                 ;F5C6 save the return address
+       BL   @MATHTOOL_POP_TO_ARG                     ;F5C8 call MATHTOOL_POP_TO_ARG
+       MOV  @PAD_FAC,R0                              ;F5CC copy PAD_FAC to R0
+       JEQ  MATHFN_POWER_CALL_SET_FAC_TO_ONE         ;F5D0 if equal (or zero), go to MATHFN_POWER_CALL_SET_FAC_TO_ONE
+       MOV  @PAD_ARG,R0                              ;F5D2 copy PAD_ARG to R0
+       JEQ  MATHFN_POWER_GET_FAC                     ;F5D6 if equal (or zero), go to MATHFN_POWER_GET_FAC
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F5D8 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @MATHTOOL_PUSH_FAC                       ;F5DE call MATHTOOL_PUSH_FAC
+       BL   @MATHTOOL_INTEGER_PART                   ;F5E2 call MATHTOOL_INTEGER_PART
+       MOVB @SYSDATA_CONST_0008,@PAD_KEY_VALUE       ;F5E6 copy byte SYSDATA_CONST_0008 to PAD_KEY_VALUE [>00]
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F5EC call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @ARITH_CALL                              ;F5F0 call ARITH_CALL
+       DATA >0F00                                    ;F5F4 inline: operation 15 (compare with stack value)
+       JNE  MATHFN_POWER_GET_VALUE_STACK2            ;F5F6 if not equal (or not zero), go to MATHFN_POWER_GET_VALUE_STACK2
+       BL   @MATHTOOL_PUSH_FAC                       ;F5F8 call MATHTOOL_PUSH_FAC
+       MOVB @SYSDATA_CONST_0008,@PAD_FAC_ERROR       ;F5FC copy byte SYSDATA_CONST_0008 to PAD_FAC_ERROR [>00]
+       BL   @CONVERT_FAC_TO_INTEGER                  ;F602 call CONVERT_FAC_TO_INTEGER
+       ABS  @PAD_FAC                                 ;F606 make PAD_FAC positive
+       MOV  @PAD_FAC,R12                             ;F60A copy PAD_FAC to R12
+       BL   @MATHTOOL_POP_TO_FAC                     ;F60E call MATHTOOL_POP_TO_FAC
+       MOVB @PAD_FAC_ERROR,R0                        ;F612 copy byte PAD_FAC_ERROR to R0
+       JNE  MATHFN_POWER_GET_VALUE_STACK3            ;F616 if not equal (or not zero), go to MATHFN_POWER_GET_VALUE_STACK3
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F618 call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHTOOL_PUSH_FAC                       ;F61C call MATHTOOL_PUSH_FAC
+       DEC  R12                                      ;F620 subtract 1 from R12
+       JEQ  MATHFN_POWER_GET_VALUE_STACK             ;F622 if equal (or zero), go to MATHFN_POWER_GET_VALUE_STACK
+MATHFN_POWER_LOOP
+       SRL  R12,1                                    ;F624 shift R12 right by 1 bit
+       JNC  MATHFN_POWER_F634                        ;F626 if carry is clear, go to MATHFN_POWER_F634
+       BL   @ARITH_CALL                              ;F628 call ARITH_CALL
+       DATA >0D00                                    ;F62C inline: operation 13 (multiply by stack value)
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F62E add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+MATHFN_POWER_F634
+       MOV  R12,R12                                  ;F634 test R12 against zero
+       JEQ  MATHFN_POWER_GET_VALUE_STACK             ;F636 if equal (or zero), go to MATHFN_POWER_GET_VALUE_STACK
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F638 call MATHTOOL_SWAP_FAC_WITH_STACK
+       LI   R1,PAD_FAC                               ;F63C R1 = address of PAD_FAC
+       LI   R2,PAD_ARG                               ;F640 R2 = address of PAD_ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ;F644 call MATHTOOL_COPY_8_BYTES
+       BL   @ARITH_CALL                              ;F648 call ARITH_CALL
+       DATA >0300                                    ;F64C inline: operation 3 (multiply)
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F64E call MATHTOOL_SWAP_FAC_WITH_STACK
+       JMP  MATHFN_POWER_LOOP                        ;F652 go to MATHFN_POWER_LOOP
+MATHFN_POWER_GET_VALUE_STACK
+       S    @CONVERT_DATA_F5BA,@PAD_VALUE_STACK      ;F654 subtract CONVERT_DATA_F5BA from PAD_VALUE_STACK [>0010]
+       MOV  @PAD_VALUE_STACK,R8                      ;F65A copy PAD_VALUE_STACK to R8
+       MOV  @>0008(R8),R0                            ;F65E copy the field at R8+8 to R0
+       JLT  MATHFN_POWER_GET_FAC_ERROR               ;F662 if less, signed, go to MATHFN_POWER_GET_FAC_ERROR
+MATHFN_POWER_LOOP2
+       B    @MATHTOOL_INTEGER_PART_GET_CHAT          ;F664 go to MATHTOOL_INTEGER_PART_GET_CHAT
+MATHFN_POWER_GET_FAC_ERROR
+       MOVB @PAD_FAC_ERROR,R0                        ;F668 copy byte PAD_FAC_ERROR to R0
+       JNE  MATHFN_POWER_CLEAR_FAC                   ;F66C if not equal (or not zero), go to MATHFN_POWER_CLEAR_FAC
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;F66E call MATHTOOL_SET_ARG_TO_ONE
+       BL   @ARITH_CALL                              ;F672 call ARITH_CALL
+       DATA >0400                                    ;F676 inline: operation 4 (divide)
+       JMP  MATHFN_POWER_LOOP2                       ;F678 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_CLEAR_FAC
+       CLR  @PAD_FAC                                 ;F67A PAD_FAC = 0
+       MOVB @PAD_FAC,@PAD_FAC_ERROR                  ;F67E copy byte PAD_FAC to PAD_FAC_ERROR
+       JMP  MATHFN_POWER_LOOP2                       ;F684 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_GET_FAC
+       MOVB @PAD_FAC,R0                              ;F686 copy byte PAD_FAC to R0
+       JLT  MATHFN_POWER_F6F8                        ;F68A if less, signed, go to MATHFN_POWER_F6F8
+       JMP  MATHFN_POWER_CLEAR_FAC                   ;F68C go to MATHFN_POWER_CLEAR_FAC
+MATHFN_POWER_CALL_SET_FAC_TO_ONE
+       BL   @MATHTOOL_SET_FAC_TO_ONE                 ;F68E call MATHTOOL_SET_FAC_TO_ONE
+       JMP  MATHFN_POWER_LOOP2                       ;F692 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_GET_VALUE_STACK2
+       MOV  @PAD_VALUE_STACK,R8                      ;F694 copy PAD_VALUE_STACK to R8
+       MOV  *R8,R0                                   ;F698 copy the value at R8 to R0
+       JGT  MATHFN_POWER_GET_KEY_VALUE               ;F69A if greater, signed, go to MATHFN_POWER_GET_KEY_VALUE
+       MOVB @CONVERT_DATA_F5BE,@PAD_FAC_ERROR        ;F69C copy byte CONVERT_DATA_F5BE to PAD_FAC_ERROR [>05]
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F6A2 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       JMP  MATHFN_POWER_LOOP2                       ;F6A8 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_GET_VALUE_STACK3
+       MOV  @PAD_VALUE_STACK,R8                      ;F6AA copy PAD_VALUE_STACK to R8
+       MOV  *R8,R0                                   ;F6AE copy the value at R8 to R0
+       JGT  MATHFN_POWER_GET_KEY_VALUE               ;F6B0 if greater, signed, go to MATHFN_POWER_GET_KEY_VALUE
+       CLR  R1                                       ;F6B2 R1 = 0
+       MOVB @PAD_FAC,R1                              ;F6B4 copy byte PAD_FAC to R1
+       ABS  R1                                       ;F6B8 make R1 positive
+       CI   R1,>4600                                 ;F6BA compare R1 with >4600
+       JGT  MATHFN_POWER_GET_KEY_VALUE               ;F6BE if greater, signed, go to MATHFN_POWER_GET_KEY_VALUE
+       SWPB R1                                       ;F6C0 swap the two bytes of R1
+       AI   R1,>830B                                 ;F6C2 add >830B to R1
+       MOVB *R1,R1                                   ;F6C6 copy the byte at R1 to R1
+       SLA  R1,7                                     ;F6C8 shift R1 left by 7 bits
+       MOVB R1,@PAD_KEY_VALUE                        ;F6CA copy byte R1 to PAD_KEY_VALUE
+MATHFN_POWER_GET_KEY_VALUE
+       MOVB @PAD_KEY_VALUE,@CARTVARS_VAR_7A40        ;F6CE copy byte PAD_KEY_VALUE to CARTVARS_VAR_7A40
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F6D4 call MATHTOOL_SWAP_FAC_WITH_STACK
+       ABS  @PAD_FAC                                 ;F6D8 make PAD_FAC positive
+       BL   @MATHFN_LOGARITHM                        ;F6DC call MATHFN_LOGARITHM
+       BL   @ARITH_CALL                              ;F6E0 call ARITH_CALL
+       DATA >0D00                                    ;F6E4 inline: operation 13 (multiply by stack value)
+       BL   @MATHFN_EXPONENTIAL                      ;F6E6 call MATHFN_EXPONENTIAL
+       MOVB @CARTVARS_VAR_7A40,R1                    ;F6EA copy byte CARTVARS_VAR_7A40 to R1
+       JLT  MATHFN_POWER_F6F2                        ;F6EE if less, signed, go to MATHFN_POWER_F6F2
+       JMP  MATHFN_POWER_LOOP2                       ;F6F0 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_F6F2
+       NEG  @PAD_FAC                                 ;F6F2 negate PAD_FAC
+       JMP  MATHFN_POWER_LOOP2                       ;F6F6 go to MATHFN_POWER_LOOP2
+MATHFN_POWER_F6F8
+       LWPI PAD_GPL_WORKSPACE                        ;F6F8 use workspace PAD_GPL_WORKSPACE
+       BL   @>0FC2                                   ;F6FC call >0FC2
+       LWPI PAD_XB_WORKSPACE                         ;F700 use workspace PAD_XB_WORKSPACE
+       JMP  MATHFN_POWER_LOOP2                       ;F704 go to MATHFN_POWER_LOOP2
+*
+* --- MATHFN_EXPONENTIAL
+* FAC = e to the power FAC
+* Called from 1 place
+MATHFN_EXPONENTIAL
+       DECT R10                                      ;F706 make room on the return stack
+       MOV  R11,*R10                                 ;F708 save the return address
+       CLR  @PAD_FAC+8                               ;F70A PAD_FAC+8 = 0
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F70E call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_TEXT_0                          ;F712 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F714 call ARITH_CALL
+       DATA >0300                                    ;F718 inline: operation 3 (multiply)
+       BL   @MATHTOOL_PUSH_FAC                       ;F71A call MATHTOOL_PUSH_FAC
+       BL   @MATHTOOL_INTEGER_PART                   ;F71E call MATHTOOL_INTEGER_PART
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F722 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FC8C                       ;F726 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F728 call ARITH_CALL
+       DATA >0500                                    ;F72C inline: operation 5 (compare)
+       JEQ  MATHFN_EXPONENTIAL_CALL_PUSH_FAC         ;F72E if equal (or zero), go to MATHFN_EXPONENTIAL_CALL_PUSH_FAC
+       JLT  MATHFN_EXPONENTIAL_GET_FAC               ;F730 if less, signed, go to MATHFN_EXPONENTIAL_GET_FAC
+       NEG  @PAD_ARG                                 ;F732 negate PAD_ARG
+       BL   @ARITH_CALL                              ;F736 call ARITH_CALL
+       DATA >0500                                    ;F73A inline: operation 5 (compare)
+       JLT  MATHFN_EXPONENTIAL_CALL_PUSH_FAC         ;F73C if less, signed, go to MATHFN_EXPONENTIAL_CALL_PUSH_FAC
+       JEQ  MATHFN_EXPONENTIAL_CALL_PUSH_FAC         ;F73E if equal (or zero), go to MATHFN_EXPONENTIAL_CALL_PUSH_FAC
+MATHFN_EXPONENTIAL_GET_FAC
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F740 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       MOV  @PAD_FAC,@PAD_EXPONENT                   ;F746 copy PAD_FAC to PAD_EXPONENT
+       MOVB @SYSDATA_CONST_0008,@PAD_KEY_VALUE       ;F74C copy byte SYSDATA_CONST_0008 to PAD_KEY_VALUE [>00]
+       LWPI PAD_GPL_WORKSPACE                        ;F752 use workspace PAD_GPL_WORKSPACE
+       BL   @>0FC2                                   ;F756 call >0FC2
+       LWPI PAD_XB_WORKSPACE                         ;F75A use workspace PAD_XB_WORKSPACE
+       JMP  MATHFN_EXPONENTIAL_F812                  ;F75E go to MATHFN_EXPONENTIAL_F812
+MATHFN_EXPONENTIAL_CALL_PUSH_FAC
+       BL   @MATHTOOL_PUSH_FAC                       ;F760 call MATHTOOL_PUSH_FAC
+       BL   @CONVERT_FAC_TO_INTEGER                  ;F764 call CONVERT_FAC_TO_INTEGER
+       MOV  @PAD_FAC,R12                             ;F768 copy PAD_FAC to R12
+       SLA  R12,1                                    ;F76C shift R12 left by 1 bit
+       BL   @MATHTOOL_POP_TO_FAC                     ;F76E call MATHTOOL_POP_TO_FAC
+       BL   @ARITH_CALL                              ;F772 call ARITH_CALL
+       DATA >0C00                                    ;F776 inline: operation 12 (subtract from stack value)
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F778 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FC94                       ;F77C inline: argument for the call above
+       BL   @ARITH_CALL                              ;F77E call ARITH_CALL
+       DATA >0500                                    ;F782 inline: operation 5 (compare)
+       JGT  MATHFN_EXPONENTIAL_CALL_PUSH_FAC2        ;F784 if greater, signed, go to MATHFN_EXPONENTIAL_CALL_PUSH_FAC2
+       NEG  @PAD_ARG                                 ;F786 negate PAD_ARG
+       BL   @ARITH_CALL                              ;F78A call ARITH_CALL
+       DATA >0100                                    ;F78E inline: operation 1 (add)
+       INC  R12                                      ;F790 add 1 to R12
+MATHFN_EXPONENTIAL_CALL_PUSH_FAC2
+       BL   @MATHTOOL_PUSH_FAC                       ;F792 call MATHTOOL_PUSH_FAC
+       BL   @MATHFN_ODD_POLYNOMIAL                   ;F796 call MATHFN_ODD_POLYNOMIAL
+       DATA MATHDATA_DATA_FD08                       ;F79A inline: argument for the call above
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F79C call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHFN_EVEN_POLYNOMIAL                  ;F7A0 call MATHFN_EVEN_POLYNOMIAL
+       DATA MATHDATA_DATA_FD22                       ;F7A4 inline: argument for the call above
+       BL   @MATHTOOL_POP_TO_ARG                     ;F7A6 call MATHTOOL_POP_TO_ARG
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F7AA add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @MATHTOOL_PUSH_FAC                       ;F7B0 call MATHTOOL_PUSH_FAC
+       BL   @ARITH_CALL                              ;F7B4 call ARITH_CALL
+       DATA >0100                                    ;F7B8 inline: operation 1 (add)
+       LI   R1,PAD_FAC                               ;F7BA R1 = address of PAD_FAC
+       LI   R2,CARTVARS_VAR_7A42+6                   ;F7BE R2 = address of CARTVARS_VAR_7A42+6
+       BL   @MATHTOOL_COPY_8_BYTES                   ;F7C2 call MATHTOOL_COPY_8_BYTES
+       BL   @MATHTOOL_POP_TO_FAC                     ;F7C6 call MATHTOOL_POP_TO_FAC
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F7CA call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @ARITH_CALL                              ;F7CE call ARITH_CALL
+       DATA >0C00                                    ;F7D2 inline: operation 12 (subtract from stack value)
+       LI   R1,CARTVARS_VAR_7A42+6                   ;F7D4 R1 = address of CARTVARS_VAR_7A42+6
+       LI   R2,PAD_ARG                               ;F7D8 R2 = address of PAD_ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ;F7DC call MATHTOOL_COPY_8_BYTES
+       BL   @ARITH_CALL                              ;F7E0 call ARITH_CALL
+       DATA >0400                                    ;F7E4 inline: operation 4 (divide)
+MATHFN_EXPONENTIAL_F7E6
+       SRA  R12,1                                    ;F7E6 shift R12 right, keeping the sign by 1 bit
+       JNC  MATHFN_EXPONENTIAL_CALL_SET_ARG_TO_ONE   ;F7E8 if carry is clear, go to MATHFN_EXPONENTIAL_CALL_SET_ARG_TO_ONE
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F7EA call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FC9C                       ;F7EE inline: argument for the call above
+       BL   @ARITH_CALL                              ;F7F0 call ARITH_CALL
+       DATA >0300                                    ;F7F4 inline: operation 3 (multiply)
+MATHFN_EXPONENTIAL_CALL_SET_ARG_TO_ONE
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;F7F6 call MATHTOOL_SET_ARG_TO_ONE
+       SRA  R12,1                                    ;F7FA shift R12 right, keeping the sign by 1 bit
+       JNC  MATHFN_EXPONENTIAL_CALL_ARITHMETIC       ;F7FC if carry is clear, go to MATHFN_EXPONENTIAL_CALL_ARITHMETIC
+       MOVB @CONVERT_DATA_F5B8,@PAD_ARG+1            ;F7FE copy byte CONVERT_DATA_F5B8 to PAD_ARG+1 [>0A]
+MATHFN_EXPONENTIAL_CALL_ARITHMETIC
+       SWPB R12                                      ;F804 swap the two bytes of R12
+       AB   R12,@PAD_ARG                             ;F806 add byte R12 to PAD_ARG
+       SWPB R12                                      ;F80A swap the two bytes of R12
+       BL   @ARITH_CALL                              ;F80C call ARITH_CALL
+       DATA >0300                                    ;F810 inline: operation 3 (multiply)
+MATHFN_EXPONENTIAL_F812
+       B    @MATHTOOL_INTEGER_PART_CLEAR_FAC         ;F812 go to MATHTOOL_INTEGER_PART_CLEAR_FAC
+*
+* --- MATHFN_LOGARITHM
+* FAC = natural logarithm of FAC
+* Called from 1 place
+MATHFN_LOGARITHM
+       DECT R10                                      ;F816 make room on the return stack
+       MOV  R11,*R10                                 ;F818 save the return address
+       MOV  @PAD_FAC,R0                              ;F81A copy PAD_FAC to R0
+       JGT  MATHFN_LOGARITHM_CALL_GET_EXPONENT       ;F81E if greater, signed, go to MATHFN_LOGARITHM_CALL_GET_EXPONENT
+       MOVB @CONVERT_DATA_F5C0,@PAD_FAC_ERROR        ;F820 copy byte CONVERT_DATA_F5C0 to PAD_FAC_ERROR [>06]
+       JMP  MATHFN_EXPONENTIAL_F812                  ;F826 go to MATHFN_EXPONENTIAL_F812
+MATHFN_LOGARITHM_CALL_GET_EXPONENT
+       BL   @MATHTOOL_GET_EXPONENT                   ;F828 call MATHTOOL_GET_EXPONENT
+       JNE  MATHFN_LOGARITHM_F844                    ;F82C if not equal (or not zero), go to MATHFN_LOGARITHM_F844
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;F82E call MATHTOOL_SET_ARG_TO_ONE
+       MOVB @CONVERT_DATA_F5B8,@PAD_ARG+1            ;F832 copy byte CONVERT_DATA_F5B8 to PAD_ARG+1 [>0A]
+       BL   @ARITH_CALL                              ;F838 call ARITH_CALL
+       DATA >0300                                    ;F83C inline: operation 3 (multiply)
+       BL   @MATHTOOL_GET_EXPONENT                   ;F83E call MATHTOOL_GET_EXPONENT
+       JMP  MATHFN_LOGARITHM_SET_FAC                 ;F842 go to MATHFN_LOGARITHM_SET_FAC
+MATHFN_LOGARITHM_F844
+       INC  @PAD_EXPONENT                            ;F844 add 1 to PAD_EXPONENT
+MATHFN_LOGARITHM_SET_FAC
+       MOVB @MATHDATA_TEXT_A+2,@PAD_FAC              ;F848 copy byte MATHDATA_TEXT_A+2 to PAD_FAC
+       MOV  @PAD_EXPONENT,R12                        ;F84E copy PAD_EXPONENT to R12
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F852 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FC9C                       ;F856 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F858 call ARITH_CALL
+       DATA >0300                                    ;F85C inline: operation 3 (multiply)
+       BL   @MATHFN_REDUCE_BY_ONE                    ;F85E call MATHFN_REDUCE_BY_ONE
+       BL   @MATHTOOL_PUSH_FAC                       ;F862 call MATHTOOL_PUSH_FAC
+       BL   @MATHFN_ODD_POLYNOMIAL                   ;F866 call MATHFN_ODD_POLYNOMIAL
+       DATA MATHDATA_DATA_FD44                       ;F86A inline: argument for the call above
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F86C call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHFN_EVEN_POLYNOMIAL                  ;F870 call MATHFN_EVEN_POLYNOMIAL
+       DATA MATHDATA_DATA_FD6E                       ;F874 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F876 call ARITH_CALL
+       DATA >0E00                                    ;F87A inline: operation 14 (divide stack value)
+       BL   @MATHTOOL_PUSH_FAC                       ;F87C call MATHTOOL_PUSH_FAC
+       LI   R0,PAD_ARG                               ;F880 R0 = address of PAD_ARG
+       MOV  R12,*R0+                                 ;F884 copy R12 to the value at R0 (then step R0)
+       CLR  *R0+                                     ;F886 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;F888 the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;F88A the value at R0 = 0
+       JEQ  MATHFN_LOGARITHM_CALL_CONSTANT_TO_FAC    ;F88C if equal (or zero), go to MATHFN_LOGARITHM_CALL_CONSTANT_TO_FAC
+       ABS  @PAD_ARG                                 ;F88E make PAD_ARG positive
+       MOV  @PAD_ARG,R0                              ;F892 copy PAD_ARG to R0
+       CI   R0,>0063                                 ;F896 compare R0 with >0063 (99)
+       JGT  MATHFN_LOGARITHM_SET_ARG_TYPE            ;F89A if greater, signed, go to MATHFN_LOGARITHM_SET_ARG_TYPE
+       MOVB @MATHDATA_DATA_FE2A,@PAD_ARG             ;F89C copy byte MATHDATA_DATA_FE2A to PAD_ARG [>40 '@']
+MATHFN_LOGARITHM_LOOP
+       MOVB R12,R12                                  ;F8A2 test byte R12 against zero
+       JEQ  MATHFN_LOGARITHM_CALL_CONSTANT_TO_FAC    ;F8A4 if equal (or zero), go to MATHFN_LOGARITHM_CALL_CONSTANT_TO_FAC
+       NEG  @PAD_ARG                                 ;F8A6 negate PAD_ARG
+MATHFN_LOGARITHM_CALL_CONSTANT_TO_FAC
+       BL   @MATHTOOL_CONSTANT_TO_FAC                ;F8AA call MATHTOOL_CONSTANT_TO_FAC
+       DATA MATHDATA_DATA_FC94                       ;F8AE inline: argument for the call above
+       BL   @ARITH_CALL                              ;F8B0 call ARITH_CALL
+       DATA >0200                                    ;F8B4 inline: operation 2 (subtract)
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F8B6 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FCAC                       ;F8BA inline: argument for the call above
+       BL   @ARITH_CALL                              ;F8BC call ARITH_CALL
+       DATA >0300                                    ;F8C0 inline: operation 3 (multiply)
+       BL   @ARITH_CALL                              ;F8C2 call ARITH_CALL
+       DATA >0B00                                    ;F8C6 inline: operation 11 (add stack value)
+       JMP  MATHFN_EXPONENTIAL_F812                  ;F8C8 go to MATHFN_EXPONENTIAL_F812
+MATHFN_LOGARITHM_SET_ARG_TYPE
+       S    @CONVERT_DATA_F5BC,@PAD_ARG              ;F8CA subtract CONVERT_DATA_F5BC from PAD_ARG [>0064]
+       MOVB @PAD_ARG+1,@PAD_ARG+2                    ;F8D0 copy byte PAD_ARG+1 to PAD_ARG+2
+       MOVB @MATHDATA_DATA_FC8C,@PAD_ARG             ;F8D6 copy byte MATHDATA_DATA_FC8C to PAD_ARG
+       JMP  MATHFN_LOGARITHM_LOOP                    ;F8DC go to MATHFN_LOGARITHM_LOOP
+*
+* --- MATHFN_ODD_POLYNOMIAL
+* Called from 4 places
+MATHFN_ODD_POLYNOMIAL
+       MOV  *R11+,@CARTVARS_VAR_7A42                 ;F8DE copy the value at R11 (then step R11) to CARTVARS_VAR_7A42
+       DECT R10                                      ;F8E2 make room on the return stack
+       MOV  R11,*R10                                 ;F8E4 save the return address
+       BL   @MATHTOOL_PUSH_FAC                       ;F8E6 call MATHTOOL_PUSH_FAC
+       BL   @MATHFN_POLYNOMIAL_OF_SQUARE             ;F8EA call MATHFN_POLYNOMIAL_OF_SQUARE
+       BL   @ARITH_CALL                              ;F8EE call ARITH_CALL
+       DATA >0D00                                    ;F8F2 inline: operation 13 (multiply by stack value)
+       JMP  MATHFN_REDUCE_BY_ONE_F98A                ;F8F4 go to MATHFN_REDUCE_BY_ONE_F98A
+*
+* --- MATHFN_POLYNOMIAL
+* FAC = polynomial of FAC, coefficients at the address after the call
+* Called from 2 places
+MATHFN_POLYNOMIAL
+       MOV  *R11+,@CARTVARS_VAR_7A42                 ;F8F6 copy the value at R11 (then step R11) to CARTVARS_VAR_7A42
+       DECT R10                                      ;F8FA make room on the return stack
+       MOV  R11,*R10                                 ;F8FC save the return address
+       JMP  MATHFN_POLYNOMIAL_OF_SQUARE_CALL_PUSH_FAC ;F8FE go to MATHFN_POLYNOMIAL_OF_SQUARE_CALL_PUSH_FAC
+*
+* --- MATHFN_EVEN_POLYNOMIAL
+* FAC = polynomial of FAC squared, coefficients at the address after the call
+* Called from 2 places
+MATHFN_EVEN_POLYNOMIAL
+       MOV  *R11+,@CARTVARS_VAR_7A42                 ;F900 copy the value at R11 (then step R11) to CARTVARS_VAR_7A42
+*
+* --- MATHFN_POLYNOMIAL_OF_SQUARE
+* Called from 1 place
+MATHFN_POLYNOMIAL_OF_SQUARE
+       DECT R10                                      ;F904 make room on the return stack
+       MOV  R11,*R10                                 ;F906 save the return address
+       BL   @MATHTOOL_PUSH_FAC                       ;F908 call MATHTOOL_PUSH_FAC
+       BL   @ARITH_CALL                              ;F90C call ARITH_CALL
+       DATA >0D00                                    ;F910 inline: operation 13 (multiply by stack value)
+MATHFN_POLYNOMIAL_OF_SQUARE_CALL_PUSH_FAC
+       BL   @MATHTOOL_PUSH_FAC                       ;F912 keep the square on the value stack
+       LI   R2,PAD_FAC                               ;F916 R2 = address of FAC
+       MOV  @CARTVARS_VAR_7A42,R1                    ;F91A R1 = address of the first coefficient
+       BL   @MATHTOOL_COPY_8_BYTES                   ;F91E call MATHTOOL_COPY_8_BYTES
+       JMP  MATHFN_POLYNOMIAL_OF_SQUARE_F946         ;F922 go to MATHFN_POLYNOMIAL_OF_SQUARE_F946
+MATHFN_POLYNOMIAL_OF_SQUARE_LOOP
+       BL   @MATHTOOL_POP_TO_ARG                     ;F924 call MATHTOOL_POP_TO_ARG
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F928 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @ARITH_CALL                              ;F92E call ARITH_CALL
+       DATA >0300                                    ;F932 inline: operation 3 (multiply)
+       MOV  @CARTVARS_VAR_7A42,R1                    ;F934 copy CARTVARS_VAR_7A42 to R1
+       LI   R2,PAD_ARG                               ;F938 R2 = address of PAD_ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ;F93C call MATHTOOL_COPY_8_BYTES
+       BL   @ARITH_CALL                              ;F940 call ARITH_CALL
+       DATA >0100                                    ;F944 inline: operation 1 (add)
+MATHFN_POLYNOMIAL_OF_SQUARE_F946
+       A    @SYSDATA_CONST_0008,@CARTVARS_VAR_7A42   ;F946 add SYSDATA_CONST_0008 to CARTVARS_VAR_7A42 [>0008]
+       MOV  @CARTVARS_VAR_7A42,R3                    ;F94C copy CARTVARS_VAR_7A42 to R3
+       CB   *R3,@CONVERT_DATA_F5B8+1                 ;F950 compare the byte at R3 with CONVERT_DATA_F5B8+1 [>80]
+       JNE  MATHFN_POLYNOMIAL_OF_SQUARE_LOOP         ;F954 if not, go on
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F956 take the square off the value stack
+       JMP  MATHFN_REDUCE_BY_ONE_F98A                ;F95C return
+*
+* --- MATHFN_REDUCE_BY_ONE
+* FAC = (FAC - 1) / (FAC + 1)
+* Called from 2 places
+MATHFN_REDUCE_BY_ONE
+       DECT R10                                      ;F95E make room on the return stack
+       MOV  R11,*R10                                 ;F960 save the return address
+       BL   @MATHTOOL_PUSH_FAC                       ;F962 call MATHTOOL_PUSH_FAC
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;F966 call MATHTOOL_SET_ARG_TO_ONE
+       NEG  @PAD_ARG                                 ;F96A negate PAD_ARG
+       BL   @ARITH_CALL                              ;F96E call ARITH_CALL
+       DATA >0100                                    ;F972 inline: operation 1 (add)
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F974 call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;F978 call MATHTOOL_SET_ARG_TO_ONE
+       BL   @ARITH_CALL                              ;F97C call ARITH_CALL
+       DATA >0100                                    ;F980 inline: operation 1 (add)
+       BL   @ARITH_CALL                              ;F982 call ARITH_CALL
+       DATA >0E00                                    ;F986 inline: operation 14 (divide stack value)
+       JMP  MATHFN_REDUCE_BY_ONE_F98A                ;F988 go to MATHFN_REDUCE_BY_ONE_F98A
+MATHFN_REDUCE_BY_ONE_F98A
+       B    @MATHTOOL_INTEGER_PART_GET_CHAT          ;F98A go to MATHTOOL_INTEGER_PART_GET_CHAT
+*
+* --- MATHFN_SQUARE_ROOT
+* FAC = square root of FAC: a first guess and three better ones
+MATHFN_SQUARE_ROOT
+       DECT R10                                      ;F98E make room on the return stack
+       MOV  R11,*R10                                 ;F990 save the return address
+       CLR  @PAD_FAC+8                               ;F992 PAD_FAC+8 = 0
+       MOV  @PAD_FAC,R12                             ;F996 copy PAD_FAC to R12
+       JEQ  MATHFN_SQUARE_ROOT_FA0C                  ;F99A if equal (or zero), go to MATHFN_SQUARE_ROOT_FA0C
+       JLT  MATHFN_SQUARE_ROOT_SET_FAC_ERROR         ;F99C if less, signed, go to MATHFN_SQUARE_ROOT_SET_FAC_ERROR
+       MOVB @MATHDATA_TEXT_A+2,@PAD_FAC              ;F99E copy byte MATHDATA_TEXT_A+2 to PAD_FAC
+       AI   R12,>C100                                ;F9A4 add >C100 to R12
+       SRA  R12,8                                    ;F9A8 shift R12 right, keeping the sign by 8 bits
+       SLA  R12,1                                    ;F9AA shift R12 left by 1 bit
+       BL   @MATHTOOL_PUSH_FAC                       ;F9AC call MATHTOOL_PUSH_FAC
+       BL   @MATHTOOL_PUSH_FAC                       ;F9B0 call MATHTOOL_PUSH_FAC
+       BL   @MATHFN_POLYNOMIAL                       ;F9B4 call MATHFN_POLYNOMIAL
+       DATA MATHDATA_DATA_FCDC                       ;F9B8 inline: argument for the call above
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;F9BA call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHFN_POLYNOMIAL                       ;F9BE call MATHFN_POLYNOMIAL
+       DATA MATHDATA_DATA_FCF6                       ;F9C2 inline: argument for the call above
+       BL   @ARITH_CALL                              ;F9C4 call ARITH_CALL
+       DATA >0E00                                    ;F9C8 inline: operation 14 (divide stack value)
+       MOV  @SYSDATA_CONST_0003,@CARTVARS_VAR_7A42   ;F9CA copy SYSDATA_CONST_0003 to CARTVARS_VAR_7A42 [>0003]
+MATHFN_SQUARE_ROOT_LOOP
+       BL   @MATHTOOL_POP_TO_ARG                     ;F9D0 call MATHTOOL_POP_TO_ARG
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F9D4 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       BL   @MATHTOOL_PUSH_FAC                       ;F9DA call MATHTOOL_PUSH_FAC
+       BL   @ARITH_CALL                              ;F9DE call ARITH_CALL
+       DATA >0400                                    ;F9E2 inline: operation 4 (divide)
+       BL   @ARITH_CALL                              ;F9E4 call ARITH_CALL
+       DATA >0B00                                    ;F9E8 inline: operation 11 (add stack value)
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;F9EA call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FC94                       ;F9EE inline: argument for the call above
+       BL   @ARITH_CALL                              ;F9F0 call ARITH_CALL
+       DATA >0300                                    ;F9F4 inline: operation 3 (multiply)
+       DEC  @CARTVARS_VAR_7A42                       ;F9F6 subtract 1 from CARTVARS_VAR_7A42
+       JNE  MATHFN_SQUARE_ROOT_LOOP                  ;F9FA if not equal (or not zero), go to MATHFN_SQUARE_ROOT_LOOP
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F9FC subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       B    @MATHFN_EXPONENTIAL_F7E6                 ;FA02 go to MATHFN_EXPONENTIAL_F7E6
+MATHFN_SQUARE_ROOT_SET_FAC_ERROR
+       MOVB @CONVERT_DATA_F5C2,@PAD_FAC_ERROR        ;FA06 copy byte CONVERT_DATA_F5C2 to PAD_FAC_ERROR [>04]
+MATHFN_SQUARE_ROOT_FA0C
+       B    @MATHTOOL_INTEGER_PART_CLEAR_FAC         ;FA0C go to MATHTOOL_INTEGER_PART_CLEAR_FAC
+*
+* --- MATHFN_ADD_HALF_PI
+* Add pi / 2 to FAC, for the cosine
+* Called from 1 place
+MATHFN_ADD_HALF_PI
+       MOV  R11,R12                                  ;FA10 copy R11 to R12
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;FA12 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FCB4                       ;FA16 inline: argument for the call above
+       BL   @ARITH_CALL                              ;FA18 call ARITH_CALL
+       DATA >0100                                    ;FA1C inline: operation 1 (add)
+       MOV  R12,R11                                  ;FA1E copy R12 to R11
+*
+* --- MATHFN_SINE
+* FAC = sine of FAC
+* Called from 1 place
+MATHFN_SINE
+       DECT R10                                      ;FA20 make room on the return stack
+       MOV  R11,*R10                                 ;FA22 save the return address
+       CLR  @PAD_FAC+8                               ;FA24 PAD_FAC+8 = 0
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;FA28 call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_TEXT_C_B+4                      ;FA2C inline: argument for the call above
+       BL   @ARITH_CALL                              ;FA2E call ARITH_CALL
+       DATA >0300                                    ;FA32 inline: operation 3 (multiply)
+       MOVB @PAD_FAC,R12                             ;FA34 copy byte PAD_FAC to R12
+       ABS  @PAD_FAC                                 ;FA38 make PAD_FAC positive
+       CB   @PAD_FAC,@MATHDATA_DATA_FDAA             ;FA3C compare byte PAD_FAC with MATHDATA_DATA_FDAA [>44 'D']
+       JGT  MATHFN_SINE_SET_FAC_ERROR                ;FA42 if greater, signed, go to MATHFN_SINE_SET_FAC_ERROR
+       BL   @MATHTOOL_PUSH_FAC                       ;FA44 call MATHTOOL_PUSH_FAC
+       BL   @MATHTOOL_INTEGER_PART                   ;FA48 call MATHTOOL_INTEGER_PART
+       CLR  R1                                       ;FA4C R1 = 0
+       CLR  R0                                       ;FA4E R0 = 0
+       MOVB @PAD_FAC,R0                              ;FA50 copy byte PAD_FAC to R0
+       JEQ  MATHFN_SINE_CALL_ARITHMETIC              ;FA54 if equal (or zero), go to MATHFN_SINE_CALL_ARITHMETIC
+       AI   R0,>BA00                                 ;FA56 add >BA00 to R0
+       JGT  MATHFN_SINE_FA6A                         ;FA5A if greater, signed, go to MATHFN_SINE_FA6A
+       AI   R0,>5100                                 ;FA5C add >5100 to R0
+       SRL  R0,8                                     ;FA60 shift R0 right by 8 bits
+       AI   R0,>8300                                 ;FA62 add >8300 to R0
+       MOVB *R0,R1                                   ;FA66 copy the byte at R0 to R1
+       SWPB R1                                       ;FA68 swap the two bytes of R1
+MATHFN_SINE_FA6A
+       ANDI R1,>0003                                 ;FA6A keep only bits >0003 of R1
+MATHFN_SINE_CALL_ARITHMETIC
+       MOV  R1,@CARTVARS_VAR_7A42+4                  ;FA6E copy R1 to CARTVARS_VAR_7A42+4
+       BL   @ARITH_CALL                              ;FA72 call ARITH_CALL
+       DATA >0C00                                    ;FA76 inline: operation 12 (subtract from stack value)
+       MOV  @CARTVARS_VAR_7A42+4,R1                  ;FA78 copy CARTVARS_VAR_7A42+4 to R1
+       SRL  R1,1                                     ;FA7C shift R1 right by 1 bit
+       MOV  R1,@CARTVARS_VAR_7A42+4                  ;FA7E copy R1 to CARTVARS_VAR_7A42+4
+       JNC  MATHFN_SINE_FA8E                         ;FA82 if carry is clear, go to MATHFN_SINE_FA8E
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;FA84 call MATHTOOL_SET_ARG_TO_ONE
+       BL   @ARITH_CALL                              ;FA88 call ARITH_CALL
+       DATA >0200                                    ;FA8C inline: operation 2 (subtract)
+MATHFN_SINE_FA8E
+       MOV  @CARTVARS_VAR_7A42+4,R1                  ;FA8E copy CARTVARS_VAR_7A42+4 to R1
+       JEQ  MATHFN_SINE_CALL_ODD_POLYNOMIAL          ;FA92 if equal (or zero), go to MATHFN_SINE_CALL_ODD_POLYNOMIAL
+       INV  R12                                      ;FA94 invert the bits of R12
+MATHFN_SINE_CALL_ODD_POLYNOMIAL
+       BL   @MATHFN_ODD_POLYNOMIAL                   ;FA96 call MATHFN_ODD_POLYNOMIAL
+       DATA MATHDATA_DATA_FD98                       ;FA9A inline: argument for the call above
+       JMP  MATHFN_ARCTANGENT_FB56                   ;FA9C go to MATHFN_ARCTANGENT_FB56
+MATHFN_SINE_SET_FAC_ERROR
+       MOVB @MATHDATA_DATA_FCB6+1,@PAD_FAC_ERROR     ;FA9E copy byte MATHDATA_DATA_FCB6+1 to PAD_FAC_ERROR [>07]
+       JMP  MATHFN_ARCTANGENT_FB5E                   ;FAA4 go to MATHFN_ARCTANGENT_FB5E
+*
+* --- MATHFN_TANGENT
+* FAC = tangent of FAC: sine divided by cosine
+MATHFN_TANGENT
+       DECT R10                                      ;FAA6 make room on the return stack
+       MOV  R11,*R10                                 ;FAA8 save the return address
+       BL   @MATHTOOL_PUSH_FAC                       ;FAAA call MATHTOOL_PUSH_FAC
+       BL   @MATHFN_SINE                             ;FAAE call MATHFN_SINE
+       BL   @MATHTOOL_SWAP_FAC_WITH_STACK            ;FAB2 call MATHTOOL_SWAP_FAC_WITH_STACK
+       BL   @MATHFN_ADD_HALF_PI                      ;FAB6 call MATHFN_ADD_HALF_PI
+       BL   @MATHTOOL_POP_TO_ARG                     ;FABA call MATHTOOL_POP_TO_ARG
+       CB   @PAD_FAC_ERROR,@MATHDATA_DATA_FCB6+1     ;FABE compare byte PAD_FAC_ERROR with MATHDATA_DATA_FCB6+1 [>07]
+       JEQ  MATHFN_TANGENT_FAD2                      ;FAC4 if equal (or zero), go to MATHFN_TANGENT_FAD2
+       MOV  @PAD_FAC,R0                              ;FAC6 copy PAD_FAC to R0
+       JEQ  MATHFN_TANGENT_SET_KEY_VALUE             ;FACA if equal (or zero), go to MATHFN_TANGENT_SET_KEY_VALUE
+       BL   @ARITH_CALL                              ;FACC call ARITH_CALL
+       DATA >0400                                    ;FAD0 inline: operation 4 (divide)
+MATHFN_TANGENT_FAD2
+       B    @MATHTOOL_INTEGER_PART_GET_CHAT          ;FAD2 go to MATHTOOL_INTEGER_PART_GET_CHAT
+MATHFN_TANGENT_SET_KEY_VALUE
+       MOVB @PAD_ARG,@PAD_KEY_VALUE                  ;FAD6 copy byte PAD_ARG to PAD_KEY_VALUE
+       LWPI PAD_GPL_WORKSPACE                        ;FADC use workspace PAD_GPL_WORKSPACE
+       BL   @>0FC2                                   ;FAE0 call >0FC2
+       LWPI PAD_XB_WORKSPACE                         ;FAE4 use workspace PAD_XB_WORKSPACE
+       JMP  MATHFN_TANGENT_FAD2                      ;FAE8 go to MATHFN_TANGENT_FAD2
+*
+* --- MATHFN_ARCTANGENT
+* FAC = arctangent of FAC
+MATHFN_ARCTANGENT
+       DECT R10                                      ;FAEA make room on the return stack
+       MOV  R11,*R10                                 ;FAEC save the return address
+       CLR  @PAD_FAC+8                               ;FAEE PAD_FAC+8 = 0
+       MOVB @PAD_FAC,R12                             ;FAF2 copy byte PAD_FAC to R12
+       ABS  @PAD_FAC                                 ;FAF6 make PAD_FAC positive
+       CLR  @CARTVARS_VAR_7A42+4                     ;FAFA CARTVARS_VAR_7A42+4 = 0
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;FAFE call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_TEXT_A+2                        ;FB02 inline: argument for the call above
+       BL   @ARITH_CALL                              ;FB04 call ARITH_CALL
+       DATA >0500                                    ;FB08 inline: operation 5 (compare)
+       JEQ  MATHFN_ARCTANGENT_CALL_ODD_POLYNOMIAL2   ;FB0A if equal (or zero), go to MATHFN_ARCTANGENT_CALL_ODD_POLYNOMIAL2
+       JGT  MATHFN_ARCTANGENT_CALL_ODD_POLYNOMIAL2   ;FB0C if greater, signed, go to MATHFN_ARCTANGENT_CALL_ODD_POLYNOMIAL2
+       BL   @MATHTOOL_CONSTANT_TO_ARG                ;FB0E call MATHTOOL_CONSTANT_TO_ARG
+       DATA MATHDATA_DATA_FCD4                       ;FB12 inline: argument for the call above
+       BL   @ARITH_CALL                              ;FB14 call ARITH_CALL
+       DATA >0500                                    ;FB18 inline: operation 5 (compare)
+       JGT  MATHFN_ARCTANGENT_FB30                   ;FB1A if greater, signed, go to MATHFN_ARCTANGENT_FB30
+       BL   @MATHTOOL_SET_ARG_TO_ONE                 ;FB1C call MATHTOOL_SET_ARG_TO_ONE
+       NEG  @PAD_ARG                                 ;FB20 negate PAD_ARG
+       BL   @ARITH_CALL                              ;FB24 call ARITH_CALL
+       DATA >0400                                    ;FB28 inline: operation 4 (divide)
+       LI   R3,MATHDATA_DATA_FCB4                    ;FB2A R3 = address of MATHDATA_DATA_FCB4
+       JMP  MATHFN_ARCTANGENT_FB38                   ;FB2E go to MATHFN_ARCTANGENT_FB38
+MATHFN_ARCTANGENT_FB30
+       BL   @MATHFN_REDUCE_BY_ONE                    ;FB30 call MATHFN_REDUCE_BY_ONE
+       LI   R3,MATHDATA_TEXT_C_N5B+2                 ;FB34 R3 = address of MATHDATA_TEXT_C_N5B+2
+MATHFN_ARCTANGENT_FB38
+       MOV  R3,@CARTVARS_VAR_7A42+4                  ;FB38 copy R3 to CARTVARS_VAR_7A42+4
+MATHFN_ARCTANGENT_CALL_ODD_POLYNOMIAL2
+       BL   @MATHFN_ODD_POLYNOMIAL                   ;FB3C call MATHFN_ODD_POLYNOMIAL
+       DATA MATHDATA_DATA_FDE2                       ;FB40 inline: argument for the call above
+       MOV  @CARTVARS_VAR_7A42+4,R1                  ;FB42 copy CARTVARS_VAR_7A42+4 to R1
+       JEQ  MATHFN_ARCTANGENT_FB56                   ;FB46 if equal (or zero), go to MATHFN_ARCTANGENT_FB56
+       LI   R2,PAD_ARG                               ;FB48 R2 = address of PAD_ARG
+       BL   @MATHTOOL_COPY_8_BYTES                   ;FB4C call MATHTOOL_COPY_8_BYTES
+       BL   @ARITH_CALL                              ;FB50 call ARITH_CALL
+       DATA >0100                                    ;FB54 inline: operation 1 (add)
+MATHFN_ARCTANGENT_FB56
+       INV  R12                                      ;FB56 invert the bits of R12
+       JLT  MATHFN_ARCTANGENT_FB5E                   ;FB58 if less, signed, go to MATHFN_ARCTANGENT_FB5E
+       NEG  @PAD_FAC                                 ;FB5A negate PAD_FAC
+MATHFN_ARCTANGENT_FB5E
+       B    @MATHTOOL_INTEGER_PART_CLEAR_FAC         ;FB5E go to MATHTOOL_INTEGER_PART_CLEAR_FAC

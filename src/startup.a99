@@ -1,0 +1,415 @@
+* ======================================================================
+* Module STARTUP - Start-up, NEW, BYE, CON and SIZE
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A000
+*
+* Entry point of the interpreter. Sets up memory, shows the ready prompt
+* and handles the simplest commands.
+*
+* Routines:
+*   STARTUP_ENTRY
+*   STARTUP_NEW_COMMAND
+*   STARTUP_BYE_COMMAND
+*   STARTUP_CALL_BANK2_ROUTINE_16
+*   STARTUP_CLEAR_PROGRAM
+*   STARTUP_CLEAR_VARIABLES
+*   STARTUP_CON_COMMAND
+*   STARTUP_SIZE_COMMAND
+*   STARTUP_SET_UP_MEMORY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- STARTUP_ENTRY
+STARTUP_ENTRY
+       LWPI PAD_XB_WORKSPACE                         ;A000 use workspace PAD_XB_WORKSPACE
+       LIMI >0000                                    ;A004 turn interrupts off
+       MOVB @STARTUP_SIZE_COMMAND_A368,@PAD_KEY_MODE ;A008 copy byte STARTUP_SIZE_COMMAND_A368 to PAD_KEY_MODE
+       LI   R9,SYSDATA_DATA_STACK_TOP                ;A00E R9 = address of SYSDATA_DATA_STACK_TOP
+       LI   R10,SYSDATA_RETURN_STACK_TOP             ;A012 R10 = address of SYSDATA_RETURN_STACK_TOP
+       LI   R12,>1F00                                ;A016 R12 = >1F00
+       SBZ  0                                        ;A01A turn CRU bit 0 off
+       BL   @STARTUP_SET_UP_MEMORY                   ;A01C call STARTUP_SET_UP_MEMORY
+       BL   @STARTUP_CLEAR_PROGRAM                   ;A020 call STARTUP_CLEAR_PROGRAM
+       SETO @CARTVARS_FIRST_START                    ;A024 CARTVARS_FIRST_START = >FFFF (all bits on)
+*
+* --- STARTUP_NEW_COMMAND
+* Used for: command NEW
+STARTUP_NEW_COMMAND
+       BL   @BANKCALL_INDEXED                        ;A028 call BANKCALL_INDEXED
+       DATA >1610                                    ;A02C inline: call VDP_CLEAR_SCREEN (no bank change)
+       BL   @STARTUP_CALL_BANK2_ROUTINE_16           ;A02E call STARTUP_CALL_BANK2_ROUTINE_16
+       CLR  @PAD_FLAGS                               ;A032 PAD_FLAGS = 0
+       CLR  @PAD_COMMAND_COUNT                       ;A036 PAD_COMMAND_COUNT = 0
+       LI   R0,>000C                                 ;A03A R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;A03E call BANKCALL_INDEXED
+       DATA >1203                                    ;A042 inline: call FILE_OPERATION in bank 2
+       LI   R1,STARTUP_TITLE_TEXT                    ;A044 R1 = address of STARTUP_TITLE_TEXT
+       DECT R9                                       ;A048 make room on the data stack
+       MOV  R1,*R9                                   ;A04A push R1 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;A04C call SCREENTEXT_PRINT_TEXT
+       BL   @BANKCALL_INDEXED                        ;A050 call BANKCALL_INDEXED
+       DATA >1611                                    ;A054 inline: call VDP_SCROLL_SCREEN (no bank change)
+       LI   R9,SYSDATA_DATA_STACK_TOP                ;A056 R9 = address of SYSDATA_DATA_STACK_TOP
+       LI   R10,SYSDATA_RETURN_STACK_TOP             ;A05A R10 = address of SYSDATA_RETURN_STACK_TOP
+       BL   @STARTUP_CLEAR_PROGRAM                   ;A05E call STARTUP_CLEAR_PROGRAM
+       BL   @RANDOM_SET_STANDARD_SEED                ;A062 call RANDOM_SET_STANDARD_SEED
+       MOV  @CARTVARS_FIRST_START,R0                 ;A066 copy CARTVARS_FIRST_START to R0
+       JEQ  STARTUP_NEW_COMMAND_CALL_PRINT_READY     ;A06A if equal (or zero), go to STARTUP_NEW_COMMAND_CALL_PRINT_READY
+       CLR  @CARTVARS_FIRST_START                    ;A06C CARTVARS_FIRST_START = 0
+       BL   @RUN_LOAD_START_PROGRAM                  ;A070 call RUN_LOAD_START_PROGRAM
+STARTUP_NEW_COMMAND_CALL_PRINT_READY
+       BL   @SCREENTEXT_PRINT_READY                  ;A074 call SCREENTEXT_PRINT_READY
+       BL   @STARTUP_CLEAR_PROGRAM                   ;A078 call STARTUP_CLEAR_PROGRAM
+STARTUP_NEW_COMMAND_LOOP
+       LI   R10,SYSDATA_RETURN_STACK_TOP             ;A07C R10 = address of SYSDATA_RETURN_STACK_TOP
+       LI   R9,SYSDATA_DATA_STACK_TOP                ;A080 R9 = address of SYSDATA_DATA_STACK_TOP
+       BL   @STARTUP_CLEAR_VARIABLES                 ;A084 call STARTUP_CLEAR_VARIABLES
+STARTUP_NEW_COMMAND_CALL_OPERATION
+       LI   R0,>000C                                 ;A088 R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;A08C call BANKCALL_INDEXED
+       DATA >1203                                    ;A090 inline: call FILE_OPERATION in bank 2
+STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+       LI   R0,SYSDATA_VAR_60C6                      ;A092 R0 = address of SYSDATA_VAR_60C6
+       DECT R9                                       ;A096 make room on the data stack
+       MOV  R0,*R9                                   ;A098 push R0 on the data stack
+       DECT R9                                       ;A09A make room on the data stack
+       MOV  @SYSDATA_CONST_0001,*R9                  ;A09C push SYSDATA_CONST_0001 on the data stack [>0001]
+       BL   @SCREENTEXT_PRINT_LINE                   ;A0A0 call SCREENTEXT_PRINT_LINE
+       BL   @LINEINPUT_READ_COMMAND                  ;A0A4 call LINEINPUT_READ_COMMAND
+       BL   @SCREENTEXT_READ_SCREEN_LINE             ;A0A8 call SCREENTEXT_READ_SCREEN_LINE
+       CLR  @CARTVARS_IO_ERROR                       ;A0AC CARTVARS_IO_ERROR = 0
+       BL   @COMMAND_SPLIT_LINE                      ;A0B0 call COMMAND_SPLIT_LINE
+       MOV  @PAD_CHAT,R0                             ;A0B4 copy PAD_CHAT to R0
+       JEQ  STARTUP_NEW_COMMAND_CALL_PRINT_LINE      ;A0B8 if equal (or zero), go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+       DECT R9                                       ;A0BA make room on the data stack
+       MOV  @CARTVARS_WORD_1,*R9                     ;A0BC push CARTVARS_WORD_1 on the data stack
+       BL   @COMMAND_TEST_ALL_DIGITS                 ;A0C0 call COMMAND_TEST_ALL_DIGITS
+       JMP  STARTUP_NEW_COMMAND_A0D0                 ;A0C4 go to STARTUP_NEW_COMMAND_A0D0
+       BL   @EDITOR_ENTER_LINE                       ;A0C6 call EDITOR_ENTER_LINE
+       MOV  R0,R0                                    ;A0CA test R0 against zero
+       JEQ  STARTUP_NEW_COMMAND_CALL_PRINT_LINE      ;A0CC if equal (or zero), go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+       JMP  STARTUP_NEW_COMMAND_LOOP                 ;A0CE go to STARTUP_NEW_COMMAND_LOOP
+STARTUP_NEW_COMMAND_A0D0
+       BL   @COMMAND_EXECUTE                         ;A0D0 call COMMAND_EXECUTE
+       MOV  @CARTVARS_IO_ERROR,R0                    ;A0D4 copy CARTVARS_IO_ERROR to R0
+       JNE  STARTUP_NEW_COMMAND_CLEAR_IO_ERROR       ;A0D8 if not equal (or not zero), go to STARTUP_NEW_COMMAND_CLEAR_IO_ERROR
+       JMP  STARTUP_NEW_COMMAND_CALL_PRINT_LINE      ;A0DA go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+STARTUP_NEW_COMMAND_CLEAR_IO_ERROR
+       CLR  @CARTVARS_IO_ERROR                       ;A0DC CARTVARS_IO_ERROR = 0
+       LI   R0,>7CF8                                 ;A0E0 R0 = address of the line buffer
+       MOV  R0,@CARTVARS_TOKEN_OUTPUT_PTR            ;A0E4 copy R0 to CARTVARS_TOKEN_OUTPUT_PTR
+       CLR  R3                                       ;A0E8 R3 = 0
+       BL   @BANKCALL_INDEXED                        ;A0EA call BANKCALL_INDEXED
+       DATA >110B                                    ;A0EE inline: call TOKENIZE_LINE in bank 1
+       MOV  @CARTVARS_IO_ERROR,R1                    ;A0F0 copy CARTVARS_IO_ERROR to R1
+       JEQ  STARTUP_NEW_COMMAND_SET_PROGRAM_PTR      ;A0F4 if equal (or zero), go to STARTUP_NEW_COMMAND_SET_PROGRAM_PTR
+       ANDI R1,>0007                                 ;A0F6 keep only bits >0007 of R1
+       SLA  R1,1                                     ;A0FA shift R1 left by 1 bit
+       MOV  @STARTUP_DATA_A102(R1),R1                ;A0FC copy entry R1 of STARTUP_DATA_A102 to R1
+       B    *R1                                      ;A100 go to the address in R1
+STARTUP_DATA_A102
+       DATA STARTUP_NEW_COMMAND_SET_PROGRAM_PTR      ;A102 address of STARTUP_NEW_COMMAND_SET_PROGRAM_PTR
+       DATA STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR2    ;A104 address of STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR2
+       DATA STARTUP_BYE_COMMAND_ERR_BAD_LINE_NUMBER  ;A106 address of STARTUP_BYE_COMMAND_ERR_BAD_LINE_NUMBER
+       DATA STARTUP_BYE_COMMAND_ERR_LINE_TOO_LONG    ;A108 address of STARTUP_BYE_COMMAND_ERR_LINE_TOO_LONG
+       DATA STARTUP_BYE_COMMAND_ERR_NAME_TOO_LONG    ;A10A address of STARTUP_BYE_COMMAND_ERR_NAME_TOO_LONG
+       DATA STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN   ;A10C address of STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN
+       DATA STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN2  ;A10E address of STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN2
+       DATA STARTUP_BYE_COMMAND_A182                 ;A110 address of STARTUP_BYE_COMMAND_A182
+STARTUP_NEW_COMMAND_SET_PROGRAM_PTR
+       LI   R1,>0010                                 ;A112 R1 = >0010 (16)
+       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;A116 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       LI   R0,>7CF8                                 ;A11C R0 = address of the line buffer
+       MOV  R0,@PAD_PROGRAM_PTR                      ;A120 copy R0 to PAD_PROGRAM_PTR
+       B    @RUN_RUN_COMMAND_CALL_SCAN_PROGRAM       ;A124 go to RUN_RUN_COMMAND_CALL_SCAN_PROGRAM
+*
+* --- STARTUP_BYE_COMMAND
+* Used for: command BYE
+STARTUP_BYE_COMMAND
+       LI   R0,>000C                                 ;A128 R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;A12C call BANKCALL_INDEXED
+       DATA >1203                                    ;A130 inline: call FILE_OPERATION in bank 2
+       MOV  @CARD_CRU_BASE,R12                       ;A132 copy CARD_CRU_BASE to R12
+       LI   R0,>6000                                 ;A136 R0 = >6000
+STARTUP_BYE_COMMAND_LOOP
+       CLR  *R0+                                     ;A13A the value at R0 (then step R0) = 0
+       CI   R0,>8000                                 ;A13C compare R0 with >8000
+       JNE  STARTUP_BYE_COMMAND_LOOP                 ;A140 if not equal (or not zero), go to STARTUP_BYE_COMMAND_LOOP
+       CLR  @PAD_GPL_STATUS                          ;A142 PAD_GPL_STATUS = 0
+       LI   R0,PAD_VAR_8300                          ;A146 R0 = address of PAD_VAR_8300
+       LI   R1,STARTUP_BYE_COMMAND_A162              ;A14A R1 = address of STARTUP_BYE_COMMAND_A162
+       MOV  *R1+,*R0+                                ;A14E copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       MOV  *R1+,*R0+                                ;A150 copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       MOV  *R1+,*R0+                                ;A152 copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       MOV  *R1,*R0                                  ;A154 copy the value at R1 to the value at R0
+       CLR  @PAD_INTERRUPT_FLAGS                     ;A156 PAD_INTERRUPT_FLAGS = 0
+       CLR  @PAD_INTERRUPT_HOOK                      ;A15A PAD_INTERRUPT_HOOK = 0
+       B    @PAD_VAR_8300                            ;A15E go to PAD_VAR_8300
+STARTUP_BYE_COMMAND_A162
+       LDCR @CARD_BANK_BITS,4                        ;A162 select memory bank 0
+       BLWP @>0000                                   ;A166 call >0000 with its own workspace
+STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;A16A error number: SYNTAX ERROR
+       JMP  STARTUP_BYE_COMMAND_A186                 ;A16E go to STARTUP_BYE_COMMAND_A186
+STARTUP_BYE_COMMAND_ERR_NAME_TOO_LONG
+       LI   R0,>0603                                 ;A170 error number: NAME TOO LONG
+       JMP  STARTUP_BYE_COMMAND_A186                 ;A174 go to STARTUP_BYE_COMMAND_A186
+STARTUP_BYE_COMMAND_ERR_LINE_TOO_LONG
+       LI   R0,>1803                                 ;A176 error number: LINE TOO LONG
+       JMP  STARTUP_BYE_COMMAND_A186                 ;A17A go to STARTUP_BYE_COMMAND_A186
+       LI   R0,>0028                                 ;A17C R0 = >0028 (40)
+       JMP  STARTUP_BYE_COMMAND_A186                 ;A180 go to STARTUP_BYE_COMMAND_A186
+STARTUP_BYE_COMMAND_A182
+       LI   R0,>0903                                 ;A182 error number: IMPROPERLY USED NAME
+STARTUP_BYE_COMMAND_A186
+       LI   R1,>0010                                 ;A186 R1 = >0010 (16)
+       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;A18A turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       JMP  STARTUP_BYE_COMMAND_RAISE_ERROR          ;A190 go to STARTUP_BYE_COMMAND_RAISE_ERROR
+STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR2
+       LI   R0,>0303                                 ;A192 error number: SYNTAX ERROR
+       JMP  STARTUP_BYE_COMMAND_RAISE_ERROR          ;A196 go to STARTUP_BYE_COMMAND_RAISE_ERROR
+STARTUP_BYE_COMMAND_ERR_BAD_LINE_NUMBER
+       LI   R0,>1703                                 ;A198 error number: BAD LINE NUMBER
+       JMP  STARTUP_BYE_COMMAND_RAISE_ERROR          ;A19C go to STARTUP_BYE_COMMAND_RAISE_ERROR
+       LI   R0,>1603                                 ;A19E error number: LINE NOT FOUND
+       JMP  STARTUP_BYE_COMMAND_RAISE_ERROR          ;A1A2 go to STARTUP_BYE_COMMAND_RAISE_ERROR
+STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN
+       BL   @BANKCALL_INDEXED                        ;A1A4 call BANKCALL_INDEXED
+       DATA >1611                                    ;A1A8 inline: call VDP_SCROLL_SCREEN (no bank change)
+       LI   R0,>0503                                 ;A1AA error number: UNMATCHED QUOTES
+       JMP  STARTUP_BYE_COMMAND_RAISE_ERROR          ;A1AE go to STARTUP_BYE_COMMAND_RAISE_ERROR
+STARTUP_BYE_COMMAND_CALL_SCROLL_SCREEN2
+       BL   @BANKCALL_INDEXED                        ;A1B0 call BANKCALL_INDEXED
+       DATA >1611                                    ;A1B4 inline: call VDP_SCROLL_SCREEN (no bank change)
+       LI   R0,>1A03                                 ;A1B6 error number: COMMAND ILLEGAL IN PROGRAM
+STARTUP_BYE_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;A1BA call ERROR_REPORT
+*
+* --- STARTUP_CALL_BANK2_ROUTINE_16
+* Called from 1 place
+STARTUP_CALL_BANK2_ROUTINE_16
+       DECT R10                                      ;A1BE make room on the return stack
+       MOV  R11,*R10                                 ;A1C0 save the return address
+       LI   R4,>0216                                 ;A1C2 R4 = >0216 (534)
+       BL   @BANKCALL_SUBPROGRAM                     ;A1C6 call BANKCALL_SUBPROGRAM
+       MOV  *R10+,R11                                ;A1CA restore the return address
+       B    *R11                                     ;A1CC return to the caller
+*
+* --- STARTUP_CLEAR_PROGRAM
+* Called from 3 places
+STARTUP_CLEAR_PROGRAM
+       DECT R10                                      ;A1CE make room on the return stack
+       MOV  R11,*R10                                 ;A1D0 save the return address
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;A1D2 copy CARTVARS_MEMORY_HIGH to R0
+       MOV  R0,@PAD_PROGRAM_TEXT                     ;A1D6 copy R0 to PAD_PROGRAM_TEXT
+       MOV  R0,@PAD_LINE_TABLE_START                 ;A1DA copy R0 to PAD_LINE_TABLE_START
+       MOV  R0,@PAD_LINE_TABLE_END                   ;A1DE copy R0 to PAD_LINE_TABLE_END
+       CLR  @CARTVARS_INPUT_INDEX                    ;A1E2 CARTVARS_INPUT_INDEX = 0
+       CLR  @CARTVARS_INPUT_LENGTH                   ;A1E6 CARTVARS_INPUT_LENGTH = 0
+       CLR  @CARTVARS_IO_ERROR                       ;A1EA CARTVARS_IO_ERROR = 0
+       CLR  @CARTVARS_FILE_ERROR_CODE                ;A1EE CARTVARS_FILE_ERROR_CODE = 0
+       CLR  @PAD_LINE_COUNT                          ;A1F2 PAD_LINE_COUNT = 0
+       BL   @STARTUP_CLEAR_VARIABLES                 ;A1F6 call STARTUP_CLEAR_VARIABLES
+       MOV  *R10+,R11                                ;A1FA restore the return address
+       B    *R11                                     ;A1FC return to the caller
+*
+* --- STARTUP_CLEAR_VARIABLES
+* Called from 3 places
+STARTUP_CLEAR_VARIABLES
+       DECT R10                                      ;A1FE make room on the return stack
+       MOV  R11,*R10                                 ;A200 save the return address
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;A202 copy CARTVARS_MEMORY_HIGH to R0
+       MOV  R0,@PAD_STRING_TOP                       ;A206 copy R0 to PAD_STRING_TOP
+       MOV  R0,@PAD_STRING_NEXT                      ;A20A copy R0 to PAD_STRING_NEXT
+       CLR  @CARTVARS_OPTION_BASE                    ;A20E CARTVARS_OPTION_BASE = 0
+       CLR  @CARTVARS_CONTINUE_LINE                  ;A212 CARTVARS_CONTINUE_LINE = 0
+       CLR  @CARTVARS_ON_ERROR_LINE                  ;A216 CARTVARS_ON_ERROR_LINE = 0
+       CLR  @CARTVARS_VAR_79B0                       ;A21A CARTVARS_VAR_79B0 = 0
+       CLR  @CARTVARS_SUB_DEPTH                      ;A21E CARTVARS_SUB_DEPTH = 0
+       LI   R0,>3650                                 ;A222 R0 = >3650
+       MOV  R0,@PAD_STACK_BASE                       ;A226 copy R0 to PAD_STACK_BASE
+       MOV  R0,@PAD_VALUE_STACK                      ;A22A copy R0 to PAD_VALUE_STACK
+       MOV  R0,@CARTVARS_CONTINUE_STACK              ;A22E copy R0 to CARTVARS_CONTINUE_STACK
+       BL   @BANKCALL_INDEXED                        ;A232 call BANKCALL_INDEXED
+       DATA >1828                                    ;A236 inline: call MEMINIT_CLEAR_VALUE_STACK (no bank change)
+       BL   @BANKCALL_INDEXED                        ;A238 call BANKCALL_INDEXED
+       DATA >1121                                    ;A23C inline: call MEMINIT_CLEAR_VARIABLES in bank 1
+       CLR  @PAD_VARIABLE_LIST                       ;A23E PAD_VARIABLE_LIST = 0
+       CLR  @PAD_FREE_PTR                            ;A242 PAD_FREE_PTR = 0
+       CLR  @PAD_SUBPROGRAM_LIST                     ;A246 PAD_SUBPROGRAM_LIST = 0
+       MOV  *R10+,R11                                ;A24A restore the return address
+       B    *R11                                     ;A24C return to the caller
+*
+* --- STARTUP_CON_COMMAND
+* Used for: command CON
+STARTUP_CON_COMMAND
+       DEC  @CARTVARS_WORD_COUNT                     ;A24E subtract 1 from CARTVARS_WORD_COUNT
+       JNE  STARTUP_CON_COMMAND_GO_TO_BYE_COMMAND_ERR_SYNTAX_ERROR ;A252 if not equal (or not zero), go to STARTUP_CON_COMMAND_GO_TO_BYE_COMMAND_ERR_SYNTAX_ERROR
+       MOV  @CARTVARS_CONTINUE_LINE,R0               ;A254 copy CARTVARS_CONTINUE_LINE to R0
+       JEQ  STARTUP_CON_COMMAND_ERR_CANT_CONTINUE    ;A258 if equal (or zero), go to STARTUP_CON_COMMAND_ERR_CANT_CONTINUE
+       BL   @BANKCALL_INDEXED                        ;A25A call BANKCALL_INDEXED
+       DATA >1611                                    ;A25E inline: call VDP_SCROLL_SCREEN (no bank change)
+       MOV  @PAD_PRINT_POS,@CARTVARS_INPUT_START     ;A260 copy PAD_PRINT_POS to CARTVARS_INPUT_START
+       MOV  @CARTVARS_CONTINUE_LINE,@PAD_LINE_PTR    ;A266 copy CARTVARS_CONTINUE_LINE to PAD_LINE_PTR
+       MOV  @CARTVARS_VAR_7A0A+4,@PAD_PROGRAM_PTR    ;A26C copy CARTVARS_VAR_7A0A+4 to PAD_PROGRAM_PTR
+       MOV  @CARTVARS_VAR_7A0A+6,@PAD_COMMAND_COUNT  ;A272 copy CARTVARS_VAR_7A0A+6 to PAD_COMMAND_COUNT
+       MOV  @CARTVARS_VAR_7A18,@PAD_VAR_833A         ;A278 copy CARTVARS_VAR_7A18 to PAD_VAR_833A
+       MOV  @CARTVARS_CONTINUE_FLAGS,R0              ;A27E copy CARTVARS_CONTINUE_FLAGS to R0
+STARTUP_CON_COMMAND_A282
+       LI   R1,>0010                                 ;A282 R1 = >0010 (16)
+       SOC  @SYSDATA_CONST_8000(R1),R0               ;A286 turn on bits of entry R1 of SYSDATA_CONST_8000 in R0
+       LI   R1,>000A                                 ;A28A R1 = >000A (10)
+       SOC  @SYSDATA_CONST_8000(R1),R0               ;A28E turn on bits of entry R1 of SYSDATA_CONST_8000 in R0
+       LI   R1,>001C                                 ;A292 R1 = >001C (28)
+       SZC  @SYSDATA_CONST_8000(R1),R0               ;A296 turn off bits of entry R1 of SYSDATA_CONST_8000 in R0
+       MOV  R0,@PAD_FLAGS                            ;A29A copy R0 to PAD_FLAGS
+       CLR  @CARTVARS_CONTINUE_LINE                  ;A29E CARTVARS_CONTINUE_LINE = 0
+       B    @PARSE_NEXT_STATEMENT                    ;A2A2 go to PARSE_NEXT_STATEMENT
+STARTUP_CON_COMMAND_ERR_CANT_CONTINUE
+       LI   R0,>1903                                 ;A2A6 error number: CAN'T CONTINUE
+STARTUP_CON_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;A2AA call ERROR_REPORT
+STARTUP_CON_COMMAND_GO_TO_BYE_COMMAND_ERR_SYNTAX_ERROR
+       B    @STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR    ;A2AE go to STARTUP_BYE_COMMAND_ERR_SYNTAX_ERROR
+*
+* --- STARTUP_SIZE_COMMAND
+* Used for: command SIZE
+STARTUP_SIZE_COMMAND
+       DECT R10                                      ;A2B2 make room on the return stack
+       MOV  R11,*R10                                 ;A2B4 save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;A2B6 subtract 1 from CARTVARS_WORD_COUNT
+       JNE  STARTUP_SIZE_COMMAND_A34A                ;A2BA if not equal (or not zero), go to STARTUP_SIZE_COMMAND_A34A
+       LI   R1,CARTVARS_VAR_792C                     ;A2BC R1 = address of CARTVARS_VAR_792C
+       DECT R9                                       ;A2C0 make room on the data stack
+       MOV  R1,*R9                                   ;A2C2 push R1 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;A2C4 call SCREENTEXT_PRINT_TEXT
+       MOV  @PAD_STRING_NEXT,@PAD_ARG+2              ;A2C8 copy PAD_STRING_NEXT to PAD_ARG+2
+       S    @CARTVARS_MEMORY_LOW,@PAD_ARG+2          ;A2CE subtract CARTVARS_MEMORY_LOW from PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;A2D4 call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;A2D8 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;A2DC make room on the data stack
+       MOV  R0,*R9                                   ;A2DE push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;A2E0 call SCREENTEXT_PRINT_CHARACTER
+       LI   R1,CARTVARS_VAR_794A                     ;A2E4 R1 = address of CARTVARS_VAR_794A
+       DECT R9                                       ;A2E8 make room on the data stack
+       MOV  R1,*R9                                   ;A2EA push R1 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;A2EC call SCREENTEXT_PRINT_TEXT
+       MOV  @CARTVARS_MEMORY_HIGH,@PAD_ARG+2         ;A2F0 copy CARTVARS_MEMORY_HIGH to PAD_ARG+2
+       MOV  @PAD_FREE_PTR,R1                         ;A2F6 copy PAD_FREE_PTR to R1
+       JEQ  STARTUP_SIZE_COMMAND_GET_MEMORY_LOW      ;A2FA if equal (or zero), go to STARTUP_SIZE_COMMAND_GET_MEMORY_LOW
+STARTUP_SIZE_COMMAND_LOOP
+       S    R1,@PAD_ARG+2                            ;A2FC subtract R1 from PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;A300 call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;A304 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;A308 make room on the data stack
+       MOV  R0,*R9                                   ;A30A push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;A30C call SCREENTEXT_PRINT_CHARACTER
+       LI   R1,CARTVARS_VAR_792E+13                  ;A310 R1 = address of CARTVARS_VAR_792E+13
+       DECT R9                                       ;A314 make room on the data stack
+       MOV  R1,*R9                                   ;A316 push R1 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;A318 call SCREENTEXT_PRINT_TEXT
+       MOV  @PAD_LINE_TABLE_START,R6                 ;A31C copy PAD_LINE_TABLE_START to R6
+       S    @PAD_LINE_TABLE_END,R6                   ;A320 subtract PAD_LINE_TABLE_END from R6
+       MOV  R6,R4                                    ;A324 copy R6 to R4
+       MOV  @PAD_PROGRAM_TEXT,R6                     ;A326 copy PAD_PROGRAM_TEXT to R6
+       S    @CARTVARS_MEMORY_LOW,R6                  ;A32A subtract CARTVARS_MEMORY_LOW from R6
+       S    R4,R6                                    ;A32E subtract R4 from R6
+       MOV  R6,@PAD_ARG+2                            ;A330 copy R6 to PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;A334 call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;A338 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;A33C make room on the data stack
+       MOV  R0,*R9                                   ;A33E push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;A340 call SCREENTEXT_PRINT_CHARACTER
+       CLR  R0                                       ;A344 R0 = 0
+       MOV  *R10+,R11                                ;A346 restore the return address
+       B    *R11                                     ;A348 return to the caller
+STARTUP_SIZE_COMMAND_A34A
+       LI   R0,>3500                                 ;A34A error number: TOO MANY ARGUMENTS
+       JMP  STARTUP_CON_COMMAND_RAISE_ERROR          ;A34E go to STARTUP_CON_COMMAND_RAISE_ERROR
+STARTUP_SIZE_COMMAND_GET_MEMORY_LOW
+       MOV  @CARTVARS_MEMORY_LOW,R1                  ;A350 copy CARTVARS_MEMORY_LOW to R1
+       JMP  STARTUP_SIZE_COMMAND_LOOP                ;A354 go to STARTUP_SIZE_COMMAND_LOOP
+STARTUP_TITLE_TEXT
+       BYTE 17                                       ;A356 length of the title
+       TEXT 'MYARC BASIC V2.12'                      ;A357 title shown at start-up
+STARTUP_SIZE_COMMAND_A368
+       NEG  R0                                       ;A368 negate R0
+STARTUP_SIZE_COMMAND_LOOP2
+       DECT R10                                      ;A36A make room on the return stack
+       MOV  R11,*R10                                 ;A36C save the return address
+       MOV  @PAD_LINE_TABLE_END,R0                   ;A36E copy PAD_LINE_TABLE_END to R0
+       JEQ  STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH     ;A372 if equal (or zero), go to STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH
+STARTUP_SIZE_COMMAND_LOOP3
+       S    @CARTVARS_MEMORY_LOW,R0                  ;A374 subtract CARTVARS_MEMORY_LOW from R0
+       MOV  R0,@PAD_FAC                              ;A378 copy R0 to PAD_FAC
+       BL   @CONVERT_FAC_TO_REAL                     ;A37C call CONVERT_FAC_TO_REAL
+       BL   @VALUE_PUSH_FAC                          ;A380 call VALUE_PUSH_FAC
+       JMP  STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH2    ;A384 go to STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH2
+STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;A386 copy CARTVARS_MEMORY_HIGH to R0
+       JMP  STARTUP_SIZE_COMMAND_LOOP3               ;A38A go to STARTUP_SIZE_COMMAND_LOOP3
+STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH2
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;A38C copy CARTVARS_MEMORY_HIGH to R0
+       MOV  @PAD_FREE_PTR,R1                         ;A390 copy PAD_FREE_PTR to R1
+       JEQ  STARTUP_SIZE_COMMAND_LOOP2               ;A394 if equal (or zero), go to STARTUP_SIZE_COMMAND_LOOP2
+STARTUP_SIZE_COMMAND_LOOP4
+       S    R1,R0                                    ;A396 subtract R1 from R0
+       MOV  R0,@PAD_FAC                              ;A398 copy R0 to PAD_FAC
+       BL   @CONVERT_FAC_TO_REAL                     ;A39C call CONVERT_FAC_TO_REAL
+       BL   @VALUE_PUSH_FAC                          ;A3A0 call VALUE_PUSH_FAC
+       JMP  STARTUP_SIZE_COMMAND_GET_STRING_NEXT     ;A3A4 go to STARTUP_SIZE_COMMAND_GET_STRING_NEXT
+       MOV  @CARTVARS_MEMORY_LOW,R1                  ;A3A6 copy CARTVARS_MEMORY_LOW to R1
+       JMP  STARTUP_SIZE_COMMAND_LOOP4               ;A3AA go to STARTUP_SIZE_COMMAND_LOOP4
+STARTUP_SIZE_COMMAND_GET_STRING_NEXT
+       MOV  @PAD_STRING_NEXT,R0                      ;A3AC copy PAD_STRING_NEXT to R0
+       JEQ  STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH3    ;A3B0 if equal (or zero), go to STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH3
+STARTUP_SIZE_COMMAND_LOOP5
+       S    @CARTVARS_MEMORY_LOW,R0                  ;A3B2 subtract CARTVARS_MEMORY_LOW from R0
+       MOV  R0,@PAD_FAC                              ;A3B6 copy R0 to PAD_FAC
+       BL   @CONVERT_FAC_TO_REAL                     ;A3BA call CONVERT_FAC_TO_REAL
+       BL   @VALUE_PUSH_FAC                          ;A3BE call VALUE_PUSH_FAC
+       MOV  *R10+,R11                                ;A3C2 restore the return address
+       B    *R11                                     ;A3C4 return to the caller
+STARTUP_SIZE_COMMAND_GET_MEMORY_HIGH3
+       MOV  @CARTVARS_MEMORY_HIGH,R0                 ;A3C6 copy CARTVARS_MEMORY_HIGH to R0
+       JMP  STARTUP_SIZE_COMMAND_LOOP5               ;A3CA go to STARTUP_SIZE_COMMAND_LOOP5
+       DECT R10                                      ;A3CC make room on the return stack
+       MOV  R11,*R10                                 ;A3CE save the return address
+       BL   @INTTEXT_TO_DIGITS                       ;A3D0 call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;A3D4 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;A3D8 make room on the data stack
+       MOV  R0,*R9                                   ;A3DA push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;A3DC call SCREENTEXT_PRINT_CHARACTER
+       MOV  *R10+,R11                                ;A3E0 restore the return address
+       B    *R11                                     ;A3E2 return to the caller
+*
+* --- STARTUP_SET_UP_MEMORY
+* Called from 1 place
+STARTUP_SET_UP_MEMORY
+       DECT R10                                      ;A3E4 make room on the return stack
+       MOV  R11,*R10                                 ;A3E6 save the return address
+       LI   R0,>4000                                 ;A3E8 R0 = >4000
+       MOV  R0,@PAD_INTERRUPT_FLAGS                  ;A3EC copy R0 to PAD_INTERRUPT_FLAGS
+       LI   R0,MOTION_INTERRUPT                      ;A3F0 R0 = address of MOTION_INTERRUPT
+       MOV  R0,@PAD_INTERRUPT_HOOK                   ;A3F4 copy R0 to PAD_INTERRUPT_HOOK
+       MOV  R0,@CARTVARS_STANDARD_INTERRUPT          ;A3F8 copy R0 to CARTVARS_STANDARD_INTERRUPT
+       CLR  @CARTVARS_USER_INTERRUPT                 ;A3FC CARTVARS_USER_INTERRUPT = 0
+       LI   R0,>A000                                 ;A400 R0 = >A000
+       MOV  R0,@CARTVARS_MEMORY_LOW                  ;A404 copy R0 to CARTVARS_MEMORY_LOW
+       LI   R0,>FFE8                                 ;A408 R0 = >FFE8 (-24)
+       MOV  R0,@CARTVARS_MEMORY_HIGH                 ;A40C copy R0 to CARTVARS_MEMORY_HIGH
+       MOV  @CARTVARS_MEMORY_LOW,@PAD_VARIABLE_LIST  ;A410 copy CARTVARS_MEMORY_LOW to PAD_VARIABLE_LIST
+       MOV  @CARTVARS_MEMORY_HIGH,@PAD_FREE_PTR      ;A416 copy CARTVARS_MEMORY_HIGH to PAD_FREE_PTR
+       BL   @BANKCALL_INDEXED                        ;A41C call BANKCALL_INDEXED
+       DATA >1121                                    ;A420 inline: call MEMINIT_CLEAR_VARIABLES in bank 1
+       CLR  @PAD_VARIABLE_LIST                       ;A422 PAD_VARIABLE_LIST = 0
+       CLR  @PAD_FREE_PTR                            ;A426 PAD_FREE_PTR = 0
+       BL   @BANKCALL_INDEXED                        ;A42A call BANKCALL_INDEXED
+       DATA >1222                                    ;A42E inline: call MEMINIT_FILE_TABLE in bank 2
+       BL   @BANKCALL_INDEXED                        ;A430 call BANKCALL_INDEXED
+       DATA >102E                                    ;A434 inline: call MEMINIT_CLEAR_FREE_MEMORY in bank 0
+       CLR  R0                                       ;A436 R0 = 0
+       MOV  *R10+,R11                                ;A438 restore the return address
+       B    *R11                                     ;A43A return to the caller
+       CLR  R1                                       ;A43C R1 = 0
+       JMP  FLAGTEST_BREAK_NEXT_GET_FLAGS            ;A43E go to FLAGTEST_BREAK_NEXT_GET_FLAGS

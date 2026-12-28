@@ -1,0 +1,671 @@
+* ======================================================================
+* Module SUBPROGRAM - CALL, SUB parameters, SUBEXIT and SUBEND
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >DE52
+*
+* Finds the named subprogram, passes arguments, and returns. DISPATCH
+* pointers for the calls handled in bank 3 are here too.
+*
+* Routines:
+*   SUBPROGRAM_BUILTIN_ROUTINES
+*   SUBPROGRAM_CALL_STATEMENT
+*   SUBPROGRAM_CALL_SPGET
+*   SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST
+*   SUBPROGRAM_CALL_IN_DEVICE_ROM
+*   SUBPROGRAM_SUBEXIT_STATEMENT
+*   SUBPROGRAM_GET_REFERENCED_VARIABLE
+*   SUBPROGRAM_SAVE_VALUES
+*   SUBPROGRAM_RESTORE_SAVED_VALUES
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+SUBPROGRAM_DATA_DE52
+       DATA LET_DATA_DE30                            ;DE52 address of LET_DATA_DE30
+       DATA LET_DATA_DE38                            ;DE54 address of LET_DATA_DE38
+       DATA LET_DATA_DDD4                            ;DE56 address of LET_DATA_DDD4
+       DATA LET_DATA_DDD8                            ;DE58 address of LET_DATA_DDD8
+       DATA LET_DATA_DE3C                            ;DE5A address of LET_DATA_DE3C
+       DATA LET_DATA_DDFC+1                          ;DE5C address of LET_DATA_DDFC+1
+       DATA LET_DATA_DDEE                            ;DE5E address of LET_DATA_DDEE
+       DATA LET_DATA_DE50                            ;DE60 address of LET_DATA_DE50
+       DATA LET_DATA_DDEE                            ;DE62 address of LET_DATA_DDEE
+       DATA LET_DATA_DDE0                            ;DE64 address of LET_DATA_DDE0
+       DATA LET_DATA_DE08+1                          ;DE66 address of LET_DATA_DE08+1
+       DATA LET_DATA_DDD4                            ;DE68 address of LET_DATA_DDD4
+       DATA LET_DATA_DDDC                            ;DE6A address of LET_DATA_DDDC
+       DATA LET_DATA_DE42+1                          ;DE6C address of LET_DATA_DE42+1
+       DATA LET_DATA_DDFC+1                          ;DE6E address of LET_DATA_DDFC+1
+       DATA LET_DATA_DDCC                            ;DE70 address of LET_DATA_DDCC
+       DATA LET_DATA_DDD0                            ;DE72 address of LET_DATA_DDD0
+       DATA LET_DATA_DDC8                            ;DE74 address of LET_DATA_DDC8
+       DATA LET_DATA_DDC8                            ;DE76 address of LET_DATA_DDC8
+       DATA LET_DATA_DE10+1                          ;DE78 address of LET_DATA_DE10+1
+       DATA LET_DATA_DE24                            ;DE7A address of LET_DATA_DE24
+       DATA LET_DATA_DDC8+1                          ;DE7C address of LET_DATA_DDC8+1
+       DATA LET_DATA_DDC8                            ;DE7E address of LET_DATA_DDC8
+       DATA LET_DATA_DDC8                            ;DE80 address of LET_DATA_DDC8
+       DATA LET_DATA_DE50                            ;DE82 address of LET_DATA_DE50
+       DATA LET_DATA_DDE4                            ;DE84 address of LET_DATA_DDE4
+       DATA LET_DATA_DE02+1                          ;DE86 address of LET_DATA_DE02+1
+       DATA LET_DATA_DDF2+1                          ;DE88 address of LET_DATA_DDF2+1
+       DATA LET_DATA_DDF8                            ;DE8A address of LET_DATA_DDF8
+       DATA LET_DATA_DDE8+1                          ;DE8C address of LET_DATA_DDE8+1
+       DATA LET_DATA_DDC8                            ;DE8E address of LET_DATA_DDC8
+       DATA >0000                                    ;DE90 constant 0
+       DATA SPEECHCALL_CALL_SPGET                    ;DE92 address of SPEECHCALL_CALL_SPGET
+       DATA SPEECHCALL_CALL_SAY                      ;DE94 address of SPEECHCALL_CALL_SAY
+       DATA PEEKLOAD_CALL_PEEKV                      ;DE96 address of PEEKLOAD_CALL_PEEKV
+       DATA PEEKLOAD_CALL_POKEV                      ;DE98 address of PEEKLOAD_CALL_POKEV
+       DATA PEEKLOAD_CALL_PEEK                       ;DE9A address of PEEKLOAD_CALL_PEEK
+       DATA PEEKLOAD_CALL_LOAD                       ;DE9C address of PEEKLOAD_CALL_LOAD
+       DATA LINKLOAD_CALL_LINK                       ;DE9E address of LINKLOAD_CALL_LINK
+       DATA MISCFN_ERR_STRING_NUMBER_EXIT_CALL_TEST_STATEMENT_END ;DEA0 address of MISCFN_ERR_STRING_NUMBER_EXIT_CALL_TEST_STATEMENT_END
+       DATA PEEKLOAD_CALL_ERR                        ;DEA2 address of PEEKLOAD_CALL_ERR
+       DATA SYSCALL_TO_INTEGER_IN_RANGE_CHECK_SOUND_LIST ;DEA4 address of SYSCALL_TO_INTEGER_IN_RANGE_CHECK_SOUND_LIST
+       DATA MISCFN_FAC_TO_INTEGER_EXPECT_OPEN_PAREN  ;DEA6 address of MISCFN_FAC_TO_INTEGER_EXPECT_OPEN_PAREN
+       DATA SYSCALL_TO_INTEGER_IN_RANGE_E866         ;DEA8 address of SYSCALL_TO_INTEGER_IN_RANGE_E866
+       DATA SYSCALL_TO_INTEGER_IN_RANGE_E822         ;DEAA address of SYSCALL_TO_INTEGER_IN_RANGE_E822
+SUBPROGRAM_DATA_DEAC
+       DATA >1EC0                                    ;DEAC constant, bytes 30 and 192
+SUBPROGRAM_DATA_DEAE
+       DATA >0006                                    ;DEAE constant 6
+SUBPROGRAM_DATA_DEB0
+       DATA >2000                                    ;DEB0 constant, bytes 32 and 0
+SUBPROGRAM_DATA_DEB2
+       DATA >0064                                    ;DEB2 constant 100
+SUBPROGRAM_DATA_DEB4
+       DATA >01FF                                    ;DEB4 constant 511
+SUBPROGRAM_DATA_DEB6
+       DATA >0104                                    ;DEB6 constant 260
+       DATA >9FBF                                    ;DEB8 constant, bytes 159 and 191
+SUBPROGRAM_DATA_DEBA
+       DATA >DFFF                                    ;DEBA constant, bytes 223 and 255
+SUBPROGRAM_DATA_DEBC
+       DATA >00F0                                    ;DEBC constant 240
+SUBPROGRAM_DATA_DEBE
+       DATA >8000                                    ;DEBE constant, bytes 128 and 0
+       DATA >A000                                    ;DEC0 constant, bytes 160 and 0
+       DATA >C000                                    ;DEC2 constant, bytes 192 and 0
+       DATA >9FBF                                    ;DEC4 constant, bytes 159 and 191
+       DATA >DFFF                                    ;DEC6 constant, bytes 223 and 255
+SUBPROGRAM_DATA_DEC8
+       DATA >420B                                    ;DEC8 constant, bytes 66 and 11
+       DATA >1222                                    ;DECA constant, bytes 18 and 34
+       DATA >0000                                    ;DECC constant 0
+       DATA >0000                                    ;DECE constant 0
+*
+* --- SUBPROGRAM_BUILTIN_ROUTINES
+SUBPROGRAM_BUILTIN_ROUTINES
+       DATA SUBPROGRAM_CALL_SPGET                    ;DED0 address of SUBPROGRAM_CALL_SPGET
+       DATA SYSCALL_CALL_SAY                         ;DED2 address of SYSCALL_CALL_SAY
+       DATA SYSCALL_CALL_PEEKV                       ;DED4 address of SYSCALL_CALL_PEEKV
+       DATA SYSCALL_CALL_POKEV                       ;DED6 address of SYSCALL_CALL_POKEV
+       DATA SYSCALL_CALL_PEEK                        ;DED8 address of SYSCALL_CALL_PEEK
+       DATA SYSCALL_CALL_LOAD                        ;DEDA address of SYSCALL_CALL_LOAD
+       DATA SYSCALL_CALL_LINK                        ;DEDC address of SYSCALL_CALL_LINK
+       DATA SYSCALL_CALL_INIT                        ;DEDE address of SYSCALL_CALL_INIT
+       DATA SYSCALL_CALL_ERR                         ;DEE0 address of SYSCALL_CALL_ERR
+       DATA SYSCALL_CALL_SOUND                       ;DEE2 address of SYSCALL_CALL_SOUND
+       DATA SYSCALL_CALL_VERSION                     ;DEE4 address of SYSCALL_CALL_VERSION
+       DATA SYSCALL_CALL_KEY                         ;DEE6 address of SYSCALL_CALL_KEY
+       DATA SYSCALL_CALL_JOYST                       ;DEE8 address of SYSCALL_CALL_JOYST
+       DATA SYSCALL_CALL_POKEV_CALL_FETCH_NEXT       ;DEEA address of SYSCALL_CALL_POKEV_CALL_FETCH_NEXT
+       DATA SYSCALL_CALL_ERR_CHECK_CHAT              ;DEEC address of SYSCALL_CALL_ERR_CHECK_CHAT
+       DATA SYSCALL_CALL_JOYST_GET_PROGRAM_PTR       ;DEEE address of SYSCALL_CALL_JOYST_GET_PROGRAM_PTR
+SUBPROGRAM_DATA_DEF0
+       DATA >6B6C                                    ;DEF0 constant, bytes 107 and 108
+*
+* --- SUBPROGRAM_CALL_STATEMENT
+* Used for: statement CALL
+SUBPROGRAM_CALL_STATEMENT
+       BL   @VALUE_EXPECT_TOKEN                      ;DEF2 call VALUE_EXPECT_TOKEN
+SUBPROGRAM_DATA_DEF6
+       DATA >C860                                    ;DEF6 inline: require token >C8 (other)
+       MOV  R8,R2                                    ;DEF8 copy R8 to R2
+       SRL  R2,8                                     ;DEFA shift R2 right by 8 bits
+       MOV  @PAD_PROGRAM_PTR,R0                      ;DEFC copy PAD_PROGRAM_PTR to R0
+       A    R2,@PAD_PROGRAM_PTR                      ;DF00 add R2 to PAD_PROGRAM_PTR
+       LI   R1,PAD_FAC                               ;DF04 R1 = address of PAD_FAC
+       MOVB R8,*R1+                                  ;DF08 copy byte R8 to the value at R1 (then step R1)
+       BL   @BANKCALL_INDEXED                        ;DF0A call BANKCALL_INDEXED
+       DATA >1023                                    ;DF0E inline: call BANKCOPY_COPY_BYTES in bank 0
+       LI   R1,PAD_FAC                               ;DF10 R1 = address of PAD_FAC
+       MOVB *R1+,R2                                  ;DF14 copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;DF16 shift R2 right by 8 bits
+SUBPROGRAM_CALL_STATEMENT_LOOP
+       CB   *R1,@SUBPROGRAM_DATA_DEF6+1              ;DF18 compare the byte at R1 with SUBPROGRAM_DATA_DEF6+1 [>60 '`']
+       JLE  SUBPROGRAM_CALL_STATEMENT_DF22           ;DF1C if lower or same, unsigned, go to SUBPROGRAM_CALL_STATEMENT_DF22
+       AB   @SUBPROGRAM_DATA_E194+1,*R1              ;DF1E add byte SUBPROGRAM_DATA_E194+1 to the value at R1 [>E0]
+SUBPROGRAM_CALL_STATEMENT_DF22
+       INC  R1                                       ;DF22 add 1 to R1
+       DEC  R2                                       ;DF24 subtract 1 from R2
+       JNE  SUBPROGRAM_CALL_STATEMENT_LOOP           ;DF26 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP
+       BL   @TOKEN_FETCH_NEXT                        ;DF28 call TOKEN_FETCH_NEXT
+       BL   @BANKCALL_INDEXED                        ;DF2C call BANKCALL_INDEXED
+       DATA >1104                                    ;DF30 inline: call NAMEFIND_SUBPROGRAM in bank 1
+       MOV  R0,R0                                    ;DF32 test R0 against zero
+       JNE  SUBPROGRAM_CALL_STATEMENT_DF72           ;DF34 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_DF72
+       MOV  @PAD_FAC,R1                              ;DF36 copy PAD_FAC to R1
+       ANDI R1,>007F                                 ;DF3A keep only bits >007F of R1
+       MOV  @PAD_FAC+4,R0                            ;DF3E copy PAD_FAC+4 to R0
+       A    R1,R0                                    ;DF42 add R1 to R0
+       BL   @BANKCALL_INDEXED                        ;DF44 call BANKCALL_INDEXED
+       DATA >1124                                    ;DF48 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,R1                                    ;DF4A test R1 against zero
+       JEQ  SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD ;DF4C if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD
+       MOV  R1,R0                                    ;DF4E copy R1 to R0
+       COC  @SYSDATA_CONST_0080,R1                   ;DF50 test that all bits of SYSDATA_CONST_0080 are on in R1 [>0080]
+       JEQ  SUBPROGRAM_CALL_STATEMENT_DF62           ;DF54 if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_DF62
+       ANDI R1,>00FF                                 ;DF56 keep only bits >00FF of R1
+       SLA  R1,1                                     ;DF5A shift R1 left by 1 bit
+       MOV  @SUBPROGRAM_DATA_DE52(R1),R1             ;DF5C copy entry R1 of SUBPROGRAM_DATA_DE52 to R1
+       B    *R1                                      ;DF60 go to the address in R1
+SUBPROGRAM_CALL_STATEMENT_DF62
+       B    @SUBPROGRAM_CALL_STATEMENT_E15E          ;DF62 go to SUBPROGRAM_CALL_STATEMENT_E15E
+SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD
+       INCT R0                                       ;DF66 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;DF68 call BANKCALL_INDEXED
+       DATA >1124                                    ;DF6C inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,R1                                    ;DF6E test R1 against zero
+       JNE  SUBPROGRAM_CALL_STATEMENT_DF7A           ;DF70 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_DF7A
+SUBPROGRAM_CALL_STATEMENT_DF72
+       B    @SUBPROGRAM_CALL_IN_DEVICE_ROM           ;DF72 go to SUBPROGRAM_CALL_IN_DEVICE_ROM
+SUBPROGRAM_CALL_STATEMENT_LOOP2
+       BL   @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST  ;DF76 call SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST
+SUBPROGRAM_CALL_STATEMENT_DF7A
+       MOV  @CARTVARS_SUB_DEPTH,R0                   ;DF7A copy CARTVARS_SUB_DEPTH to R0
+       JEQ  SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD2 ;DF7E if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD2
+       BL   @SUBPROGRAM_SAVE_VALUES                  ;DF80 call SUBPROGRAM_SAVE_VALUES
+       LI   R0,PAD_FAC                               ;DF84 R0 = address of PAD_FAC
+       MOV  @CARTVARS_VAR_7962,*R0+                  ;DF88 copy CARTVARS_VAR_7962 to the value at R0 (then step R0)
+       MOVB @SUBPROGRAM_DATA_DEF0,*R0+               ;DF8C copy byte SUBPROGRAM_DATA_DEF0 to the value at R0 (then step R0) [>6B 'k']
+       INC  R0                                       ;DF90 add 1 to R0
+       MOV  @CARTVARS_ARGUMENTS_BASE,*R0+            ;DF92 copy CARTVARS_ARGUMENTS_BASE to the value at R0 (then step R0)
+       MOV  @CARTVARS_SAVED_VALUE_STACK,*R0          ;DF96 copy CARTVARS_SAVED_VALUE_STACK to the value at R0
+       BL   @VALUE_PUSH_FAC                          ;DF9A call VALUE_PUSH_FAC
+SUBPROGRAM_CALL_STATEMENT_CALL_READ_WORD2
+       LI   R0,PAD_FAC                               ;DF9E R0 = address of PAD_FAC
+       MOV  R1,*R0+                                  ;DFA2 copy R1 to the value at R0 (then step R0)
+       MOVB @SUBPROGRAM_DATA_DEF0+1,*R0              ;DFA4 copy byte SUBPROGRAM_DATA_DEF0+1 to the value at R0 [>6C 'l']
+       MOV  R1,R0                                    ;DFA8 copy R1 to R0
+       AI   R0,>0008                                 ;DFAA add >0008 (8) to R0
+       BL   @BANKCALL_INDEXED                        ;DFAE call BANKCALL_INDEXED
+       DATA >1124                                    ;DFB2 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+6                            ;DFB4 copy R1 to PAD_FAC+6
+       BL   @VALUE_PUSH_FAC                          ;DFB8 call VALUE_PUSH_FAC
+       MOV  R1,R1                                    ;DFBC test R1 against zero
+       JNE  SUBPROGRAM_CALL_STATEMENT_DFCC           ;DFBE if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_DFCC
+       DEC  @PAD_PROGRAM_PTR                         ;DFC0 subtract 1 from PAD_PROGRAM_PTR
+       MOV  @PAD_VALUE_STACK,@CARTVARS_ARGUMENTS_BASE ;DFC4 copy PAD_VALUE_STACK to CARTVARS_ARGUMENTS_BASE
+       JMP  SUBPROGRAM_CALL_STATEMENT_GET_VARIABLE_LIST ;DFCA go to SUBPROGRAM_CALL_STATEMENT_GET_VARIABLE_LIST
+SUBPROGRAM_CALL_STATEMENT_DFCC
+       BL   @LINKLOAD_READ_ARGUMENTS                 ;DFCC call LINKLOAD_READ_ARGUMENTS
+       MOV  R0,@CARTVARS_VAR_7962                    ;DFD0 copy R0 to CARTVARS_VAR_7962
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;DFD4 copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  *R6,R0                                   ;DFD8 copy the value at R6 to R0
+       AI   R0,>0008                                 ;DFDA add >0008 (8) to R0
+       BL   @BANKCALL_INDEXED                        ;DFDE call BANKCALL_INDEXED
+       DATA >1124                                    ;DFE2 inline: call BANKCOPY_READ_WORD in bank 1
+       C    R1,@CARTVARS_VAR_7962                    ;DFE4 compare R1 with CARTVARS_VAR_7962
+       JNE  SUBPROGRAM_CALL_STATEMENT_LOOP2          ;DFE8 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP2
+       MOV  R1,@>0006(R6)                            ;DFEA copy R1 to the field at R6+6
+       INCT R0                                       ;DFEE add 2 to R0
+SUBPROGRAM_CALL_STATEMENT_LOOP3
+       MOV  R0,@>0004(R6)                            ;DFF0 copy R0 to the field at R6+4
+       BL   @SUBPROGRAM_GET_REFERENCED_VARIABLE      ;DFF4 call SUBPROGRAM_GET_REFERENCED_VARIABLE
+       BL   @VALUE_PUSH_FAC                          ;DFF8 call VALUE_PUSH_FAC
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;DFFC copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  @>0004(R6),R0                            ;E000 copy the field at R6+4 to R0
+       INCT R0                                       ;E004 add 2 to R0
+       DEC  @>0006(R6)                               ;E006 subtract 1 from the field at R6+6
+       JNE  SUBPROGRAM_CALL_STATEMENT_LOOP3          ;E00A if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP3
+SUBPROGRAM_CALL_STATEMENT_GET_VARIABLE_LIST
+       LI   R0,PAD_FAC                               ;E00C R0 = address of PAD_FAC
+       MOV  @PAD_VARIABLE_LIST,*R0+                  ;E010 copy PAD_VARIABLE_LIST to the value at R0 (then step R0)
+       MOVB @SUBPROGRAM_DATA_E240+1,*R0              ;E014 copy byte SUBPROGRAM_DATA_E240+1 to the value at R0 [>6A 'j']
+       INCT R0                                       ;E018 add 2 to R0
+       MOV  @PAD_PROGRAM_PTR,*R0+                    ;E01A copy PAD_PROGRAM_PTR to the value at R0 (then step R0)
+       MOV  @PAD_LINE_PTR,*R0                        ;E01E copy PAD_LINE_PTR to the value at R0
+       BL   @VALUE_PUSH_FAC                          ;E022 call VALUE_PUSH_FAC
+       MOV  @PAD_VALUE_STACK,@CARTVARS_SAVED_VALUE_STACK ;E026 copy PAD_VALUE_STACK to CARTVARS_SAVED_VALUE_STACK
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E02C copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  *R6,R0                                   ;E030 copy the value at R6 to R0
+       AI   R0,>0008                                 ;E032 add >0008 (8) to R0
+       BL   @BANKCALL_INDEXED                        ;E036 call BANKCALL_INDEXED
+       DATA >1124                                    ;E03A inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@>0006(R6)                            ;E03C copy R1 to the field at R6+6
+       JEQ  SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK2 ;E040 if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK2
+       MOV  R1,R2                                    ;E042 copy R1 to R2
+       SLA  R2,3                                     ;E044 shift R2 left by 3 bits
+       SWPB R2                                       ;E046 swap the two bytes of R2
+       MOVB R2,@>0003(R6)                            ;E048 copy byte R2 to the field at R6+3
+SUBPROGRAM_CALL_STATEMENT_LOOP4
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E04C copy CARTVARS_ARGUMENTS_BASE to R6
+       SLA  R1,3                                     ;E050 shift R1 left by 3 bits
+       A    R1,R6                                    ;E052 add R1 to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;E054 copy R6 to PAD_VALUE_STACK
+       MOV  R6,@PAD_ARG+6                            ;E058 copy R6 to PAD_ARG+6
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E05C copy CARTVARS_ARGUMENTS_BASE to R6
+       MOVB @>0003(R6),R1                            ;E060 copy the byte at R6+3 to R1
+       SRL  R1,8                                     ;E064 shift R1 right by 8 bits
+       A    R1,@PAD_ARG+6                            ;E066 add R1 to PAD_ARG+6
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E06A copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  @>0006(R6),R1                            ;E06E copy the field at R6+6 to R1
+       DEC  R1                                       ;E072 subtract 1 from R1
+       MOVB @CARTVARS_ARGUMENT_KINDS(R1),R0          ;E074 copy byte entry R1 of CARTVARS_ARGUMENT_KINDS to R0
+       JNE  SUBPROGRAM_CALL_STATEMENT_GET_VALUE_STACK ;E078 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_GET_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;E07A call VALUE_POP_TO_FAC
+SUBPROGRAM_CALL_STATEMENT_LOOP5
+       MOV  @PAD_ARG+6,@PAD_VALUE_STACK              ;E07E copy PAD_ARG+6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;E084 call VARIABLE_ASSIGN
+       MOV  R0,R0                                    ;E088 test R0 against zero
+       JNE  SUBPROGRAM_CALL_STATEMENT_RAISE_ERROR    ;E08A if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_RAISE_ERROR
+SUBPROGRAM_CALL_STATEMENT_LOOP6
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E08C copy CARTVARS_ARGUMENTS_BASE to R6
+       DEC  @>0006(R6)                               ;E090 subtract 1 from the field at R6+6
+       JEQ  SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK2 ;E094 if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK2
+       MOV  @>0006(R6),R1                            ;E096 copy the field at R6+6 to R1
+       JMP  SUBPROGRAM_CALL_STATEMENT_LOOP4          ;E09A go to SUBPROGRAM_CALL_STATEMENT_LOOP4
+SUBPROGRAM_CALL_STATEMENT_GET_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,R6                      ;E09C copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SYSDATA_TYPE_STRING          ;E0A0 compare the byte at R6+2 with SYSDATA_TYPE_STRING [>65 'e']
+       JEQ  SUBPROGRAM_CALL_STATEMENT_E0E0           ;E0A6 if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_E0E0
+       MOV  *R6,R0                                   ;E0A8 copy the value at R6 to R0
+       COC  @SYSDATA_CONST_0800,R0                   ;E0AA test that all bits of SYSDATA_CONST_0800 are on in R0 [>0800]
+       JEQ  SUBPROGRAM_CALL_STATEMENT_E0BC           ;E0AE if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_E0BC
+SUBPROGRAM_CALL_STATEMENT_LOOP7
+       BL   @VALUE_POP_TO_FAC                        ;E0B0 call VALUE_POP_TO_FAC
+       BL   @BANKCALL_INDEXED                        ;E0B4 call BANKCALL_INDEXED
+       DATA >1108                                    ;E0B8 inline: call FETCHVAL_TO_FAC in bank 1
+       JMP  SUBPROGRAM_CALL_STATEMENT_LOOP5          ;E0BA go to SUBPROGRAM_CALL_STATEMENT_LOOP5
+SUBPROGRAM_CALL_STATEMENT_E0BC
+       C    @>0004(R6),@>0006(R6)                    ;E0BC compare the field at R6+4 with the field at R6+6
+       JNE  SUBPROGRAM_CALL_STATEMENT_LOOP7          ;E0C2 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP7
+SUBPROGRAM_CALL_STATEMENT_LOOP8
+       MOV  @>0004(R6),R1                            ;E0C4 copy the field at R6+4 to R1
+       MOV  @PAD_ARG+6,R6                            ;E0C8 copy PAD_ARG+6 to R6
+       MOV  *R6,R0                                   ;E0CC copy the value at R6 to R0
+       COC  @SYSDATA_CONST_0800,R0                   ;E0CE test that all bits of SYSDATA_CONST_0800 are on in R0 [>0800]
+       JNE  SUBPROGRAM_CALL_STATEMENT_LOOP7          ;E0D2 if not equal (or not zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP7
+       MOV  @>0004(R6),R0                            ;E0D4 copy the field at R6+4 to R0
+       BL   @BANKCALL_INDEXED                        ;E0D8 call BANKCALL_INDEXED
+       DATA >1127                                    ;E0DC inline: call BANKCOPY_WRITE_WORD in bank 1
+       JMP  SUBPROGRAM_CALL_STATEMENT_LOOP6          ;E0DE go to SUBPROGRAM_CALL_STATEMENT_LOOP6
+SUBPROGRAM_CALL_STATEMENT_E0E0
+       MOV  @>0004(R6),R0                            ;E0E0 copy the field at R6+4 to R0
+       JEQ  SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK ;E0E4 if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK
+       C    @>0004(R6),@>0006(R6)                    ;E0E6 compare the field at R6+4 with the field at R6+6
+       JEQ  SUBPROGRAM_CALL_STATEMENT_LOOP8          ;E0EC if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP8
+SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK
+       MOV  @PAD_ARG+6,@PAD_VALUE_STACK              ;E0EE copy PAD_ARG+6 to PAD_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;E0F4 call VALUE_POP_TO_FAC
+       MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;E0F8 copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
+       BL   @VALUE_PUSH_FAC                          ;E0FE call VALUE_PUSH_FAC
+       MOV  R6,@PAD_VALUE_STACK                      ;E102 copy R6 to PAD_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;E106 call VALUE_POP_TO_FAC
+       MOV  @CARTVARS_SAVED_VALUE_STACK,R6           ;E10A copy CARTVARS_SAVED_VALUE_STACK to R6
+       AI   R6,>0008                                 ;E10E add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;E112 copy R6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;E116 call VARIABLE_ASSIGN
+       MOV  R0,R0                                    ;E11A test R0 against zero
+       JEQ  SUBPROGRAM_CALL_STATEMENT_LOOP6          ;E11C if equal (or zero), go to SUBPROGRAM_CALL_STATEMENT_LOOP6
+SUBPROGRAM_CALL_STATEMENT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;E11E call ERROR_REPORT
+SUBPROGRAM_CALL_STATEMENT_SET_VALUE_STACK2
+       MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;E122 copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E128 copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  *R6,R0                                   ;E12C copy the value at R6 to R0
+       INCT R0                                       ;E12E add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;E130 call BANKCALL_INDEXED
+       DATA >1124                                    ;E134 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_VARIABLE_LIST                    ;E136 copy R1 to PAD_VARIABLE_LIST
+       INCT R0                                       ;E13A add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;E13C call BANKCALL_INDEXED
+       DATA >1124                                    ;E140 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_LINE_PTR                         ;E142 copy R1 to PAD_LINE_PTR
+       INCT R0                                       ;E146 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;E148 call BANKCALL_INDEXED
+       DATA >1124                                    ;E14C inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_PROGRAM_PTR                      ;E14E copy R1 to PAD_PROGRAM_PTR
+       INC  @CARTVARS_SUB_DEPTH                      ;E152 add 1 to CARTVARS_SUB_DEPTH
+       BL   @TOKEN_FETCH_NEXT                        ;E156 call TOKEN_FETCH_NEXT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;E15A go to PARSE_EXPRESSION_GET_CHAT
+SUBPROGRAM_CALL_STATEMENT_E15E
+       MOV  R0,R4                                    ;E15E copy R0 to R4
+       ANDI R4,>0F7F                                 ;E160 keep only bits >0F7F of R4
+       MOV  R4,@CARTVARS_VAR_7992                    ;E164 copy R4 to CARTVARS_VAR_7992
+       MOV  R9,@CARTVARS_VAR_7994                    ;E168 copy R9 to CARTVARS_VAR_7994
+       CLR  @CARTVARS_VAR_799A                       ;E16C CARTVARS_VAR_799A = 0
+       CLR  @CARTVARS_VAR_799C                       ;E170 CARTVARS_VAR_799C = 0
+       CLR  @CARTVARS_VAR_7998                       ;E174 CARTVARS_VAR_7998 = 0
+       CLR  @CARTVARS_VAR_7996                       ;E178 CARTVARS_VAR_7996 = 0
+       MOV  R0,R2                                    ;E17C copy R0 to R2
+       ANDI R2,>007F                                 ;E17E keep only bits >007F of R2
+       SLA  R2,1                                     ;E182 shift R2 left by 1 bit
+       MOV  @SUBPROGRAM_DATA_DE52(R2),R2             ;E184 copy entry R2 of SUBPROGRAM_DATA_DE52 to R2
+       MOVB *R2,R0                                   ;E188 copy the byte at R2 to R0
+       JEQ  SUBPROGRAM_CALL_SPGET_CALL_SUBPROGRAM    ;E18A if equal (or zero), go to SUBPROGRAM_CALL_SPGET_CALL_SUBPROGRAM
+       MOV  R2,@CARTVARS_VAR_7990                    ;E18C copy R2 to CARTVARS_VAR_7990
+       BL   @VALUE_EXPECT_TOKEN                      ;E190 call VALUE_EXPECT_TOKEN
+SUBPROGRAM_DATA_E194
+       DATA >B7E0                                    ;E194 inline: require token >B7 (()
+SUBPROGRAM_CALL_STATEMENT_E196
+       MOV  @CARTVARS_VAR_7990,R2                    ;E196 copy CARTVARS_VAR_7990 to R2
+       MOVB *R2+,R5                                  ;E19A copy the byte at R2 (then step R2) to R5
+       SRL  R5,8                                     ;E19C shift R5 right by 8 bits
+       JEQ  SUBPROGRAM_CALL_SPGET                    ;E19E if equal (or zero), go to SUBPROGRAM_CALL_SPGET
+       MOV  @SUBPROGRAM_BUILTIN_ROUTINES(R5),R11     ;E1A0 copy entry R5 of SUBPROGRAM_BUILTIN_ROUTINES to R11
+       MOV  R2,@CARTVARS_VAR_7990                    ;E1A4 copy R2 to CARTVARS_VAR_7990
+       BL   *R11                                     ;E1A8 call the routine at R11
+       JMP  SUBPROGRAM_CALL_STATEMENT_E196           ;E1AA go to SUBPROGRAM_CALL_STATEMENT_E196
+*
+* --- SUBPROGRAM_CALL_SPGET
+* Used for: CALL SPGET
+SUBPROGRAM_CALL_SPGET
+       MOV  R9,@CARTVARS_VAR_7994                    ;E1AC copy R9 to CARTVARS_VAR_7994
+       LI   R5,CARTVARS_VAR_799E                     ;E1B0 R5 = address of CARTVARS_VAR_799E
+       MOV  @CARTVARS_VAR_799A,R0                    ;E1B4 copy CARTVARS_VAR_799A to R0
+       S    R0,R9                                    ;E1B8 subtract R0 from R9
+       MOV  R0,R1                                    ;E1BA copy R0 to R1
+SUBPROGRAM_CALL_SPGET_LOOP
+       MOV  *R5+,*R9+                                ;E1BC copy the value at R5 (then step R5) to the value at R9 (then step R9)
+       DECT R1                                       ;E1BE subtract 2 from R1
+       JNE  SUBPROGRAM_CALL_SPGET_LOOP               ;E1C0 if not equal (or not zero), go to SUBPROGRAM_CALL_SPGET_LOOP
+       S    R0,R9                                    ;E1C2 subtract R0 from R9
+       SRL  R0,1                                     ;E1C4 shift R0 right by 1 bit
+       DECT R9                                       ;E1C6 make room on the data stack
+       MOV  R0,*R9                                   ;E1C8 push R0 on the data stack
+SUBPROGRAM_CALL_SPGET_CALL_SUBPROGRAM
+       MOV  @CARTVARS_VAR_7992,R4                    ;E1CA copy CARTVARS_VAR_7992 to R4
+       BL   @BANKCALL_SUBPROGRAM                     ;E1CE call BANKCALL_SUBPROGRAM
+       MOV  @CARTVARS_VAR_7994,R9                    ;E1D2 copy CARTVARS_VAR_7994 to R9
+       MOV  R0,R0                                    ;E1D6 test R0 against zero
+       JNE  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR ;E1D8 if not equal (or not zero), go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+       MOV  @CARTVARS_VAR_799C,R0                    ;E1DA copy CARTVARS_VAR_799C to R0
+       JEQ  SUBPROGRAM_CALL_SPGET_E222               ;E1DE if equal (or zero), go to SUBPROGRAM_CALL_SPGET_E222
+       LI   R2,>7DF8                                 ;E1E0 R2 = >7DF8
+       MOV  @CARTVARS_VAR_7996,R3                    ;E1E4 copy CARTVARS_VAR_7996 to R3
+       JEQ  SUBPROGRAM_CALL_SPGET_SET_FAC_TYPE       ;E1E8 if equal (or zero), go to SUBPROGRAM_CALL_SPGET_SET_FAC_TYPE
+SUBPROGRAM_CALL_SPGET_LOOP2
+       MOVB @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;E1EA copy byte SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>64]
+       MOV  *R2+,@PAD_FAC                            ;E1F0 copy the value at R2 (then step R2) to PAD_FAC
+       MOV  R2,@CARTVARS_VAR_7990                    ;E1F4 copy R2 to CARTVARS_VAR_7990
+       BL   @SYSCALL_RETURN_NUMBER_TO_VARIABLE       ;E1F8 call SYSCALL_RETURN_NUMBER_TO_VARIABLE
+       MOV  @CARTVARS_VAR_7990,R2                    ;E1FC copy CARTVARS_VAR_7990 to R2
+       DECT @CARTVARS_VAR_7996                       ;E200 subtract 2 from CARTVARS_VAR_7996
+       JGT  SUBPROGRAM_CALL_SPGET_LOOP2              ;E204 if greater, signed, go to SUBPROGRAM_CALL_SPGET_LOOP2
+       JMP  SUBPROGRAM_CALL_SPGET_E21E               ;E206 go to SUBPROGRAM_CALL_SPGET_E21E
+SUBPROGRAM_CALL_SPGET_SET_FAC_TYPE
+       MOVB @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;E208 copy byte SYSDATA_TYPE_STRING to PAD_FAC+2 [>65]
+       MOVB *R2+,R3                                  ;E20E copy the byte at R2 (then step R2) to R3
+       SRL  R3,8                                     ;E210 shift R3 right by 8 bits
+       MOV  R2,@PAD_FAC+4                            ;E212 copy R2 to PAD_FAC+4
+       MOV  R3,@PAD_FAC+6                            ;E216 copy R3 to PAD_FAC+6
+       BL   @SYSCALL_RETURN_NUMBER_TO_VARIABLE       ;E21A call SYSCALL_RETURN_NUMBER_TO_VARIABLE
+SUBPROGRAM_CALL_SPGET_E21E
+       CLR  @CARTVARS_VAR_799C                       ;E21E CARTVARS_VAR_799C = 0
+SUBPROGRAM_CALL_SPGET_E222
+       MOV  @CARTVARS_VAR_799A,R0                    ;E222 copy CARTVARS_VAR_799A to R0
+       JEQ  SUBPROGRAM_CALL_SPGET_GO_TO_EXPRESSION_GET_CHAT ;E226 if equal (or zero), go to SUBPROGRAM_CALL_SPGET_GO_TO_EXPRESSION_GET_CHAT
+SUBPROGRAM_CALL_SPGET_CHECK_CHAT
+       CB   @PAD_CHAT,@SYSCALL_DATA_E586             ;E228 compare byte PAD_CHAT with SYSCALL_DATA_E586 [>B6]
+       JEQ  SUBPROGRAM_CALL_SPGET_CALL_FETCH_NEXT    ;E22E if equal (or zero), go to SUBPROGRAM_CALL_SPGET_CALL_FETCH_NEXT
+       CLR  @CARTVARS_VAR_799A                       ;E230 CARTVARS_VAR_799A = 0
+       MOV  @CARTVARS_VAR_7998,@CARTVARS_VAR_7990    ;E234 copy CARTVARS_VAR_7998 to CARTVARS_VAR_7990
+       JEQ  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_SYNTAX_ERROR ;E23A if equal (or zero), go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_SYNTAX_ERROR
+       BL   @VALUE_EXPECT_TOKEN                      ;E23C call VALUE_EXPECT_TOKEN
+SUBPROGRAM_DATA_E240
+       DATA >B36A                                    ;E240 inline: require token >B3 (,)
+       JMP  SUBPROGRAM_CALL_STATEMENT_E196           ;E242 go to SUBPROGRAM_CALL_STATEMENT_E196
+SUBPROGRAM_CALL_SPGET_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;E244 call TOKEN_FETCH_NEXT
+SUBPROGRAM_CALL_SPGET_GO_TO_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;E248 go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST
+* Report INCORRECT ARGUMENT LIST
+* Called from 1 place
+SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST
+       LI   R0,>1F03                                 ;E24C error number: INCORRECT ARGUMENT LIST
+SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;E250 call ERROR_REPORT
+SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH
+       LI   R0,>0703                                 ;E254 error number: STRING-NUMBER MISMATCH
+       JMP  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR ;E258 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE
+       LI   R0,>1E03                                 ;E25A error number: BAD VALUE
+       JMP  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR ;E25E go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;E260 error number: SYNTAX ERROR
+       JMP  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR ;E264 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+*
+* --- SUBPROGRAM_CALL_IN_DEVICE_ROM
+* Look for a subprogram that XB II does not know in the ROMs of the cards
+SUBPROGRAM_CALL_IN_DEVICE_ROM
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;E266 call FLAGTEST_PROGRAM_RUNNING
+       JNE  SUBPROGRAM_CALL_IN_DEVICE_ROM_E296       ;E26A if not equal (or not zero), go to SUBPROGRAM_CALL_IN_DEVICE_ROM_E296
+       MOV  @PAD_LINE_PTR,R0                         ;E26C copy PAD_LINE_PTR to R0
+       INCT R0                                       ;E270 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;E272 call BANKCALL_INDEXED
+       DATA >1024                                    ;E276 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,R0                                    ;E278 copy R1 to R0
+       MOV  R1,R3                                    ;E27A copy R1 to R3
+       DEC  R0                                       ;E27C subtract 1 from R0
+       BL   @BANKCALL_INDEXED                        ;E27E call BANKCALL_INDEXED
+       DATA >1025                                    ;E282 inline: call BANKCOPY_READ_BYTE in bank 0
+       SRL  R1,8                                     ;E284 shift R1 right by 8 bits
+       MOV  R1,R2                                    ;E286 copy R1 to R2
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;E288 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       MOV  R3,R1                                    ;E28C copy R3 to R1
+       BL   @BANKCALL_INDEXED                        ;E28E call BANKCALL_INDEXED
+       DATA >101D                                    ;E292 inline: call MOVE_VDP_WRITE_BANKED in bank 0
+       JMP  SUBPROGRAM_CALL_IN_DEVICE_ROM_SET_FAC12  ;E294 go to SUBPROGRAM_CALL_IN_DEVICE_ROM_SET_FAC12
+SUBPROGRAM_CALL_IN_DEVICE_ROM_E296
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R3           ;E296 copy CARTVARS_FREE_VIDEO_MEMORY to R3
+       LI   R4,>7CF8                                 ;E29A R4 = address of the line buffer
+       CLR  R1                                       ;E29E R1 = 0
+SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP
+       MOVB *R4+,R1                                  ;E2A0 copy the byte at R4 (then step R4) to R1
+       JEQ  SUBPROGRAM_CALL_IN_DEVICE_ROM_SET_FAC12  ;E2A2 if equal (or zero), go to SUBPROGRAM_CALL_IN_DEVICE_ROM_SET_FAC12
+       CI   R1,>6000                                 ;E2A4 compare R1 with >6000
+       JH   SUBPROGRAM_CALL_IN_DEVICE_ROM_E2B6       ;E2A8 if higher, unsigned, go to SUBPROGRAM_CALL_IN_DEVICE_ROM_E2B6
+SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP2
+       MOV  R3,R0                                    ;E2AA copy R3 to R0
+       BL   @BANKCALL_INDEXED                        ;E2AC call BANKCALL_INDEXED
+       DATA >1612                                    ;E2B0 inline: call VDP_WRITE_BYTE (no bank change)
+       INC  R3                                       ;E2B2 add 1 to R3
+       JMP  SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP       ;E2B4 go to SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP
+SUBPROGRAM_CALL_IN_DEVICE_ROM_E2B6
+       JLT  SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP2      ;E2B6 if less, signed, go to SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP2
+       AI   R1,>E000                                 ;E2B8 add >E000 to R1
+       JMP  SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP2      ;E2BC go to SUBPROGRAM_CALL_IN_DEVICE_ROM_LOOP2
+SUBPROGRAM_CALL_IN_DEVICE_ROM_SET_FAC12
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;E2BE copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       INCT R0                                       ;E2C2 add 2 to R0
+       MOV  R0,@PAD_FAC12                            ;E2C4 copy R0 to PAD_FAC12
+       MOV  R0,@PAD_PROGRAM_PTR                      ;E2C8 copy R0 to PAD_PROGRAM_PTR
+       BL   @BANKCALL_INDEXED                        ;E2CC call BANKCALL_INDEXED
+       DATA >100F                                    ;E2D0 inline: call MOVE_CALL_DEVICE_SUBPROGRAM in bank 0
+       MOVB @PAD_CHAT,R0                             ;E2D2 copy byte PAD_CHAT to R0
+       JNE  SUBPROGRAM_CALL_IN_DEVICE_ROM_ERR_SUBPROGRAM_NOT_FOUNDMK ;E2D6 if not equal (or not zero), go to SUBPROGRAM_CALL_IN_DEVICE_ROM_ERR_SUBPROGRAM_NOT_FOUNDMK
+       B    @PARSE_EXPRESSION_GET_CHAT               ;E2D8 go to PARSE_EXPRESSION_GET_CHAT
+SUBPROGRAM_CALL_IN_DEVICE_ROM_ERR_SUBPROGRAM_NOT_FOUNDMK
+       LI   R0,>2503                                 ;E2DC error number: SUBPROGRAM NOT FOUND
+       JMP  SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR ;E2E0 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_RAISE_ERROR
+*
+* --- SUBPROGRAM_SUBEXIT_STATEMENT
+* Used for: statement SUBEXIT, statement SUBEND
+SUBPROGRAM_SUBEXIT_STATEMENT
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E2E2 copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  *R6,R0                                   ;E2E6 copy the value at R6 to R0
+       AI   R0,>0008                                 ;E2E8 add >0008 (8) to R0
+       BL   @BANKCALL_INDEXED                        ;E2EC call BANKCALL_INDEXED
+       DATA >1124                                    ;E2F0 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@>0006(R6)                            ;E2F2 copy R1 to the field at R6+6
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_SET_VALUE_STACK ;E2F6 if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_SET_VALUE_STACK
+SUBPROGRAM_SUBEXIT_STATEMENT_LOOP
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E2F8 copy CARTVARS_ARGUMENTS_BASE to R6
+       SLA  R1,3                                     ;E2FC shift R1 left by 3 bits
+       A    R1,R6                                    ;E2FE add R1 to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;E300 copy R6 to PAD_VALUE_STACK
+       MOV  R6,@PAD_ARG+6                            ;E304 copy R6 to PAD_ARG+6
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E308 copy CARTVARS_ARGUMENTS_BASE to R6
+       MOVB @>0003(R6),R1                            ;E30C copy the byte at R6+3 to R1
+       SRL  R1,8                                     ;E310 shift R1 right by 8 bits
+       A    R1,@PAD_VALUE_STACK                      ;E312 add R1 to PAD_VALUE_STACK
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E316 copy CARTVARS_ARGUMENTS_BASE to R6
+       MOV  @>0006(R6),R1                            ;E31A copy the field at R6+6 to R1
+       DEC  R1                                       ;E31E subtract 1 from R1
+       MOVB @CARTVARS_ARGUMENT_KINDS(R1),R0          ;E320 copy byte entry R1 of CARTVARS_ARGUMENT_KINDS to R0
+       JLT  SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK ;E324 if less, signed, go to SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK
+       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_E332        ;E326 go to SUBPROGRAM_SUBEXIT_STATEMENT_E332
+SUBPROGRAM_SUBEXIT_STATEMENT_LOOP2
+       MOV  @PAD_ARG+6,@PAD_VALUE_STACK              ;E328 copy PAD_ARG+6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;E32E call VARIABLE_ASSIGN
+SUBPROGRAM_SUBEXIT_STATEMENT_E332
+       MOV  @CARTVARS_ARGUMENTS_BASE,R6              ;E332 copy CARTVARS_ARGUMENTS_BASE to R6
+       DEC  @>0006(R6)                               ;E336 subtract 1 from the field at R6+6
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_SET_VALUE_STACK ;E33A if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_SET_VALUE_STACK
+       MOV  @>0006(R6),R1                            ;E33C copy the field at R6+6 to R1
+       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_LOOP        ;E340 go to SUBPROGRAM_SUBEXIT_STATEMENT_LOOP
+SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,R6                      ;E342 copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SYSDATA_TYPE_STRING          ;E346 compare the byte at R6+2 with SYSDATA_TYPE_STRING [>65 'e']
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_GET_ARG     ;E34C if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_GET_ARG
+       MOV  *R6,R0                                   ;E34E copy the value at R6 to R0
+       COC  @SYSDATA_CONST_0800,R0                   ;E350 test that all bits of SYSDATA_CONST_0800 are on in R0 [>0800]
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_CALL_WRITE_WORD ;E354 if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_CALL_WRITE_WORD
+       BL   @VALUE_POP_TO_FAC                        ;E356 call VALUE_POP_TO_FAC
+       BL   @BANKCALL_INDEXED                        ;E35A call BANKCALL_INDEXED
+       DATA >1108                                    ;E35E inline: call FETCHVAL_TO_FAC in bank 1
+       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_LOOP2       ;E360 go to SUBPROGRAM_SUBEXIT_STATEMENT_LOOP2
+SUBPROGRAM_SUBEXIT_STATEMENT_CALL_WRITE_WORD
+       MOV  *R6,R0                                   ;E362 copy the value at R6 to R0
+       CLR  R1                                       ;E364 R1 = 0
+       BL   @BANKCALL_INDEXED                        ;E366 call BANKCALL_INDEXED
+       DATA >1127                                    ;E36A inline: call BANKCOPY_WRITE_WORD in bank 1
+       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_E332        ;E36C go to SUBPROGRAM_SUBEXIT_STATEMENT_E332
+SUBPROGRAM_SUBEXIT_STATEMENT_GET_ARG
+       MOV  @PAD_ARG+6,R6                            ;E36E copy PAD_ARG+6 to R6
+       C    *R6,@SYSDATA_CONST_001C                  ;E372 compare the value at R6 with SYSDATA_CONST_001C [>001C]
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_E332        ;E376 if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_E332
+       MOV  @>0004(R6),R0                            ;E378 copy the field at R6+4 to R0
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK2 ;E37C if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK2
+       C    @>0004(R6),@>0006(R6)                    ;E37E compare the field at R6+4 with the field at R6+6
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_E332        ;E384 if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_E332
+SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK2
+       MOV  @PAD_VALUE_STACK,R6                      ;E386 copy PAD_VALUE_STACK to R6
+       MOV  @PAD_ARG+6,@PAD_VALUE_STACK              ;E38A copy PAD_ARG+6 to PAD_VALUE_STACK
+       MOV  R6,@PAD_ARG+6                            ;E390 copy R6 to PAD_ARG+6
+       BL   @VALUE_POP_TO_FAC                        ;E394 call VALUE_POP_TO_FAC
+       MOV  @CARTVARS_SAVED_VALUE_STACK,@PAD_VALUE_STACK ;E398 copy CARTVARS_SAVED_VALUE_STACK to PAD_VALUE_STACK
+       BL   @VALUE_PUSH_FAC                          ;E39E call VALUE_PUSH_FAC
+       MOV  @PAD_ARG+6,@PAD_VALUE_STACK              ;E3A2 copy PAD_ARG+6 to PAD_VALUE_STACK
+       BL   @VALUE_POP_TO_FAC                        ;E3A8 call VALUE_POP_TO_FAC
+       MOV  @PAD_FAC,R0                              ;E3AC copy PAD_FAC to R0
+       BL   @BANKCALL_INDEXED                        ;E3B0 call BANKCALL_INDEXED
+       DATA >1124                                    ;E3B4 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+4                            ;E3B6 copy R1 to PAD_FAC+4
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_SET_FAC     ;E3BA if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_SET_FAC
+       MOV  R1,R0                                    ;E3BC copy R1 to R0
+       DECT R0                                       ;E3BE subtract 2 from R0
+       BL   @BANKCALL_INDEXED                        ;E3C0 call BANKCALL_INDEXED
+       DATA >1224                                    ;E3C4 inline: call BANKCOPY_READ_WORD in bank 2
+SUBPROGRAM_SUBEXIT_STATEMENT_SET_FAC
+       MOV  R1,@PAD_FAC+6                            ;E3C6 copy R1 to PAD_FAC+6
+       MOV  @CARTVARS_SAVED_VALUE_STACK,R6           ;E3CA copy CARTVARS_SAVED_VALUE_STACK to R6
+       AI   R6,>0008                                 ;E3CE add >0008 (8) to R6
+       MOV  R6,@PAD_VALUE_STACK                      ;E3D2 copy R6 to PAD_VALUE_STACK
+       BL   @VARIABLE_ASSIGN                         ;E3D6 call VARIABLE_ASSIGN
+       MOV  R0,R0                                    ;E3DA test R0 against zero
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_E332        ;E3DC if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_E332
+       BL   @ERROR_REPORT                            ;E3DE call ERROR_REPORT
+SUBPROGRAM_SUBEXIT_STATEMENT_SET_VALUE_STACK
+       MOV  @CARTVARS_SAVED_VALUE_STACK,R6           ;E3E2 copy CARTVARS_SAVED_VALUE_STACK to R6
+       MOV  @CARTVARS_ARGUMENTS_BASE,@PAD_VALUE_STACK ;E3E6 copy CARTVARS_ARGUMENTS_BASE to PAD_VALUE_STACK
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;E3EC subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       CB   @>0002(R6),@SUBPROGRAM_DATA_E240+1       ;E3F2 compare the byte at R6+2 with SUBPROGRAM_DATA_E240+1 [>6A 'j']
+       JNE  SUBPROGRAM_SUBEXIT_STATEMENT_CALL_REPORT ;E3F8 if not equal (or not zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_CALL_REPORT
+       MOV  *R6,@PAD_VARIABLE_LIST                   ;E3FA copy the value at R6 to PAD_VARIABLE_LIST
+       MOV  @>0004(R6),@PAD_PROGRAM_PTR              ;E3FE copy the field at R6+4 to PAD_PROGRAM_PTR
+       MOV  @>0006(R6),@PAD_LINE_PTR                 ;E404 copy the field at R6+6 to PAD_LINE_PTR
+       BL   @TOKEN_FETCH_NEXT                        ;E40A call TOKEN_FETCH_NEXT
+       DEC  @CARTVARS_SUB_DEPTH                      ;E40E subtract 1 from CARTVARS_SUB_DEPTH
+       JNE  SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK3 ;E412 if not equal (or not zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK3
+SUBPROGRAM_SUBEXIT_STATEMENT_LOOP3
+       B    @PARSE_EXPRESSION_GET_CHAT               ;E414 go to PARSE_EXPRESSION_GET_CHAT
+SUBPROGRAM_SUBEXIT_STATEMENT_CALL_REPORT
+       LI   R0,>0100                                 ;E418 R0 = >0100 (256)
+       BL   @ERROR_REPORT                            ;E41C call ERROR_REPORT
+SUBPROGRAM_SUBEXIT_STATEMENT_GET_VALUE_STACK3
+       MOV  @PAD_VALUE_STACK,R6                      ;E420 copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SUBPROGRAM_DATA_DEF0         ;E424 compare the byte at R6+2 with SUBPROGRAM_DATA_DEF0 [>6B 'k']
+       JNE  SUBPROGRAM_SUBEXIT_STATEMENT_CALL_REPORT ;E42A if not equal (or not zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_CALL_REPORT
+       MOV  *R6,@CARTVARS_VAR_7962                   ;E42C copy the value at R6 to CARTVARS_VAR_7962
+       MOV  @>0004(R6),@CARTVARS_ARGUMENTS_BASE      ;E430 copy the field at R6+4 to CARTVARS_ARGUMENTS_BASE
+       MOV  @>0006(R6),@CARTVARS_SAVED_VALUE_STACK   ;E436 copy the field at R6+6 to CARTVARS_SAVED_VALUE_STACK
+       BL   @SUBPROGRAM_RESTORE_SAVED_VALUES         ;E43C call SUBPROGRAM_RESTORE_SAVED_VALUES
+       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_LOOP3       ;E440 go to SUBPROGRAM_SUBEXIT_STATEMENT_LOOP3
+*
+* --- SUBPROGRAM_GET_REFERENCED_VARIABLE
+* Set FAC to the variable that a parameter stands for
+* Called from 2 places
+SUBPROGRAM_GET_REFERENCED_VARIABLE
+       DECT R10                                      ;E442 make room on the return stack
+       MOV  R11,*R10                                 ;E444 save the return address
+       BL   @BANKCALL_INDEXED                        ;E446 call BANKCALL_INDEXED
+       DATA >1124                                    ;E44A inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC+4                            ;E44C copy R1 to PAD_FAC+4
+       MOV  R1,R0                                    ;E450 copy R1 to R0
+       BL   @BANKCALL_INDEXED                        ;E452 call BANKCALL_INDEXED
+       DATA >1124                                    ;E456 inline: call BANKCOPY_READ_WORD in bank 1
+       MOV  R1,@PAD_FAC                              ;E458 copy R1 to PAD_FAC
+       ANDI R1,>007F                                 ;E45C keep only bits >007F of R1
+       A    R1,@PAD_FAC+4                            ;E460 add R1 to PAD_FAC+4
+       CLR  @PAD_FAC+2                               ;E464 PAD_FAC+2 = 0
+       CLR  @PAD_FAC+6                               ;E468 PAD_FAC+6 = 0
+       MOV  @PAD_FAC,R1                              ;E46C copy PAD_FAC to R1
+       COC  @SYSDATA_CONST_0800,R1                   ;E470 test that all bits of SYSDATA_CONST_0800 are on in R1 [>0800]
+       JEQ  SUBPROGRAM_GET_REFERENCED_VARIABLE_SET_FAC ;E474 if equal (or zero), go to SUBPROGRAM_GET_REFERENCED_VARIABLE_SET_FAC
+SUBPROGRAM_GET_REFERENCED_VARIABLE_LOOP
+       COC  @SYSDATA_CONST_2000,R1                   ;E476 test that all bits of SYSDATA_CONST_2000 are on in R1 [>2000]
+       JEQ  SUBPROGRAM_GET_REFERENCED_VARIABLE_CALL_TO_FAC ;E47A if equal (or zero), go to SUBPROGRAM_GET_REFERENCED_VARIABLE_CALL_TO_FAC
+SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN
+       MOV  *R10+,R11                                ;E47C restore the return address
+       B    *R11                                     ;E47E return to the caller
+SUBPROGRAM_GET_REFERENCED_VARIABLE_SET_FAC
+       MOV  @PAD_FAC+4,@PAD_FAC+6                    ;E480 copy PAD_FAC+4 to PAD_FAC+6
+       JMP  SUBPROGRAM_GET_REFERENCED_VARIABLE_LOOP  ;E486 go to SUBPROGRAM_GET_REFERENCED_VARIABLE_LOOP
+SUBPROGRAM_GET_REFERENCED_VARIABLE_CALL_TO_FAC
+       BL   @BANKCALL_INDEXED                        ;E488 call BANKCALL_INDEXED
+       DATA >1108                                    ;E48C inline: call FETCHVAL_TO_FAC in bank 1
+       JMP  SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN ;E48E go to SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN
+*
+* --- SUBPROGRAM_SAVE_VALUES
+* Called from 2 places
+SUBPROGRAM_SAVE_VALUES
+       DECT R10                                      ;E490 make room on the return stack
+       MOV  R11,*R10                                 ;E492 save the return address
+       BL   @MOVE_CONSTANT_TO_FAC                    ;E494 call MOVE_CONSTANT_TO_FAC
+       DATA >7964                                    ;E498 inline: argument for the call above
+       BL   @VALUE_PUSH_FAC                          ;E49A call VALUE_PUSH_FAC
+       BL   @MOVE_CONSTANT_TO_FAC                    ;E49E call MOVE_CONSTANT_TO_FAC
+       DATA >796C                                    ;E4A2 inline: argument for the call above
+       BL   @VALUE_PUSH_FAC                          ;E4A4 call VALUE_PUSH_FAC
+       JMP  SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN ;E4A8 go to SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN
+*
+* --- SUBPROGRAM_RESTORE_SAVED_VALUES
+* Called from 2 places
+SUBPROGRAM_RESTORE_SAVED_VALUES
+       DECT R10                                      ;E4AA make room on the return stack
+       MOV  R11,*R10                                 ;E4AC save the return address
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;E4AE subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       BL   @VALUE_POP_TO_FAC                        ;E4B4 call VALUE_POP_TO_FAC
+       LI   R0,CARTVARS_VAR_796C                     ;E4B8 R0 = address of CARTVARS_VAR_796C
+       BL   @MOVE_EIGHT_BYTES_FROM_ARGUMENT          ;E4BC call MOVE_EIGHT_BYTES_FROM_ARGUMENT
+       DATA >834A                                    ;E4C0 inline: argument for the call above
+       BL   @VALUE_POP_TO_FAC                        ;E4C2 call VALUE_POP_TO_FAC
+       LI   R0,CARTVARS_ARGUMENT_KINDS               ;E4C6 R0 = address of CARTVARS_ARGUMENT_KINDS
+       BL   @MOVE_EIGHT_BYTES_FROM_ARGUMENT          ;E4CA call MOVE_EIGHT_BYTES_FROM_ARGUMENT
+       DATA >834A                                    ;E4CE inline: argument for the call above
+       JMP  SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN ;E4D0 go to SUBPROGRAM_GET_REFERENCED_VARIABLE_RETURN

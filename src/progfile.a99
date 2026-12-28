@@ -1,0 +1,536 @@
+* ======================================================================
+* Module PROGFILE - CHDIR, PWD, OLD and MERGE
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >AA24
+*
+* Loads programs, and handles the current directory.
+*
+* Routines:
+*   PROGFILE_CHDIR_COMMAND
+*   PROGFILE_PWD_COMMAND
+*   PROGFILE_OLD_COMMAND
+*   PROGFILE_LOAD_IMAGE
+*   PROGFILE_CHECK_HEADER
+*   PROGFILE_LOAD_INTERNAL
+*   PROGFILE_LOAD
+*   PROGFILE_CLEAR_FILE_RECORD
+*   PROGFILE_CLOSE_ALL_FILES
+*   PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES
+*   PROGFILE_ADD_ONE_TO_LINE_ADDRESSES
+*   PROGFILE_MERGE_COMMAND
+*   PROGFILE_ERR_SYNTAX_ERROR
+*   PROGFILE_SET_UP_READING
+*   PROGFILE_SET_UP_WRITING
+*   PROGFILE_OPEN_FILE
+*   PROGFILE_WRITE_RECORD
+*   PROGFILE_CLOSE_FILE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- PROGFILE_CHDIR_COMMAND
+* Used for: command CHDIR
+PROGFILE_CHDIR_COMMAND
+       DECT R10                                      ;AA24 make room on the return stack
+       MOV  R11,*R10                                 ;AA26 save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;AA28 subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  PROGFILE_CHDIR_COMMAND_AA56              ;AA2C if equal (or zero), go to PROGFILE_CHDIR_COMMAND_AA56
+       MOV  @CARTVARS_WORD_2,R3                      ;AA2E copy CARTVARS_WORD_2 to R3
+PROGFILE_CHDIR_COMMAND_LOOP
+       MOVB *R3,R2                                   ;AA32 copy the byte at R3 to R2
+       SRL  R2,8                                     ;AA34 shift R2 right by 8 bits
+       CI   R2,>000F                                 ;AA36 compare R2 with >000F (15)
+       JH   PROGFILE_CHDIR_COMMAND_ERR_NAME_TOO_LONG ;AA3A if higher, unsigned, go to PROGFILE_CHDIR_COMMAND_ERR_NAME_TOO_LONG
+       INC  R2                                       ;AA3C add 1 to R2
+       LI   R0,SYSDATA_VAR_60CC                      ;AA3E R0 = address of SYSDATA_VAR_60CC
+       BL   @MOVE_COPY_LOOP                          ;AA42 call MOVE_COPY_LOOP
+PROGFILE_CHDIR_COMMAND_LOOP2
+       CLR  R0                                       ;AA46 R0 = 0
+       MOV  *R10+,R11                                ;AA48 restore the return address
+       B    *R11                                     ;AA4A return to the caller
+PROGFILE_CHDIR_COMMAND_ERR_NAME_TOO_LONG
+       LI   R0,>0603                                 ;AA4C error number: NAME TOO LONG
+       JMP  PROGFILE_PWD_COMMAND_RAISE_ERROR         ;AA50 go to PROGFILE_PWD_COMMAND_RAISE_ERROR
+       DECT R10                                      ;AA52 make room on the return stack
+       MOV  R11,*R10                                 ;AA54 save the return address
+PROGFILE_CHDIR_COMMAND_AA56
+       LI   R3,PROGFILE_DEFAULT_DEVICE_TEXT          ;AA56 R3 = address of PROGFILE_DEFAULT_DEVICE_TEXT
+       JMP  PROGFILE_CHDIR_COMMAND_LOOP              ;AA5A go to PROGFILE_CHDIR_COMMAND_LOOP
+PROGFILE_DEFAULT_DEVICE_TEXT
+       BYTE 5                                        ;AA5C length of the text
+       TEXT 'DSK1.'                                  ;AA5D device used when none is given
+PROGFILE_CLEAR_KEY
+       DATA >0200                                    ;AA62 key code 2, FCTN 4 (CLEAR)
+*
+* --- PROGFILE_PWD_COMMAND
+* Used for: command PWD
+PROGFILE_PWD_COMMAND
+       DECT R10                                      ;AA64 make room on the return stack
+       MOV  R11,*R10                                 ;AA66 save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;AA68 subtract 1 from CARTVARS_WORD_COUNT
+       JNE  PROGFILE_PWD_COMMAND_AA88                ;AA6C if not equal (or not zero), go to PROGFILE_PWD_COMMAND_AA88
+       LI   R1,SYSDATA_VAR_60CC                      ;AA6E R1 = address of SYSDATA_VAR_60CC
+       DECT R9                                       ;AA72 make room on the data stack
+       MOV  R1,*R9                                   ;AA74 push R1 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;AA76 call SCREENTEXT_PRINT_TEXT
+       JMP  PROGFILE_CHDIR_COMMAND_LOOP2             ;AA7A go to PROGFILE_CHDIR_COMMAND_LOOP2
+       LI   R0,>3300                                 ;AA7C error number: ARGUMENT NOT NUMERIC
+       JMP  PROGFILE_PWD_COMMAND_RAISE_ERROR         ;AA80 go to PROGFILE_PWD_COMMAND_RAISE_ERROR
+       LI   R0,>3400                                 ;AA82 error number: MISSING ARGUMENT
+       JMP  PROGFILE_PWD_COMMAND_RAISE_ERROR         ;AA86 go to PROGFILE_PWD_COMMAND_RAISE_ERROR
+PROGFILE_PWD_COMMAND_AA88
+       LI   R0,>3500                                 ;AA88 error number: TOO MANY ARGUMENTS
+PROGFILE_PWD_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;AA8C call ERROR_REPORT
+PROGFILE_DATA_AA90
+       DATA >ABCD                                    ;AA90 constant, bytes 171 and 205
+       DATA >37D7                                    ;AA92 constant, bytes 55 and 215
+PROGFILE_PWD_COMMAND_AA94
+       NEG  R4                                       ;AA94 negate R4
+*
+* --- PROGFILE_OLD_COMMAND
+* Used for: command OLD
+PROGFILE_OLD_COMMAND
+       DECT R10                                      ;AA96 make room on the return stack
+       MOV  R11,*R10                                 ;AA98 save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;AA9A subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  PROGFILE_OLD_COMMAND_AAC2                ;AA9E if equal (or zero), go to PROGFILE_OLD_COMMAND_AAC2
+       BL   @PROGFILE_CLOSE_ALL_FILES                ;AAA0 call PROGFILE_CLOSE_ALL_FILES
+       BL   @PROGFILE_CLEAR_FILE_RECORD              ;AAA4 call PROGFILE_CLEAR_FILE_RECORD
+       DECT R9                                       ;AAA8 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;AAAA push CARTVARS_WORD_2 on the data stack
+       BL   @COMMAND_SET_FILE_NAME                   ;AAAE call COMMAND_SET_FILE_NAME
+       BL   @PROGFILE_LOAD                           ;AAB2 call PROGFILE_LOAD
+       MOV  R0,R0                                    ;AAB6 test R0 against zero
+       JNE  PROGFILE_OLD_COMMAND_RAISE_ERROR         ;AAB8 if not equal (or not zero), go to PROGFILE_OLD_COMMAND_RAISE_ERROR
+       CLR  @CARTVARS_IO_ERROR                       ;AABA CARTVARS_IO_ERROR = 0
+       MOV  *R10+,R11                                ;AABE restore the return address
+       B    *R11                                     ;AAC0 return to the caller
+PROGFILE_OLD_COMMAND_AAC2
+       LI   R0,>3400                                 ;AAC2 error number: MISSING ARGUMENT
+PROGFILE_OLD_COMMAND_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;AAC6 call ERROR_REPORT
+*
+* --- PROGFILE_LOAD_IMAGE
+* Load a program that is saved as a memory image
+* Called from 2 places
+PROGFILE_LOAD_IMAGE
+       DECT R10                                      ;AACA make room on the return stack
+       MOV  R11,*R10                                 ;AACC save the return address
+PROGFILE_LOAD_IMAGE_LOOP
+       LI   R0,>0000                                 ;AACE R0 = >0000 (0)
+       BL   @BANKCALL_INDEXED                        ;AAD2 call BANKCALL_INDEXED
+       DATA >1203                                    ;AAD6 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;AAD8 test R0 against zero
+       JNE  PROGFILE_LOAD_IMAGE_RETURN               ;AADA if not equal (or not zero), go to PROGFILE_LOAD_IMAGE_RETURN
+       LI   R8,CARTVARS_IMAGE_START                  ;AADC R8 = address of CARTVARS_IMAGE_START
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;AAE0 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       MOV  R8,R1                                    ;AAE4 copy R8 to R1
+       INCT R1                                       ;AAE6 add 2 to R1
+       LI   R2,>0008                                 ;AAE8 R2 = >0008 (8)
+       BL   @BANKCALL_INDEXED                        ;AAEC call BANKCALL_INDEXED
+       DATA >1615                                    ;AAF0 inline: call VDP_READ_BLOCK (no bank change)
+       BL   @PROGFILE_CHECK_HEADER                   ;AAF2 call PROGFILE_CHECK_HEADER
+       MOV  R7,R7                                    ;AAF6 test R7 against zero
+       JEQ  PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED2 ;AAF8 if equal (or zero), go to PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED2
+       MOV  @CARTVARS_IMAGE_ADDRESS,R1               ;AAFA copy CARTVARS_IMAGE_ADDRESS to R1
+       MOV  @CARTVARS_IMAGE_START,R7                 ;AAFE copy CARTVARS_IMAGE_START to R7
+       JNE  PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED ;AB02 if not equal (or not zero), go to PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED
+       MOV  R1,@CARTVARS_IMAGE_START                 ;AB04 copy R1 to CARTVARS_IMAGE_START
+PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED
+       MOV  @CARTVARS_IMAGE_LENGTH,R2                ;AB08 copy CARTVARS_IMAGE_LENGTH to R2
+       AI   R2,>FFFA                                 ;AB0C add >FFFA (-6) to R2
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;AB10 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0006                                 ;AB14 add >0006 (6) to R0
+       BL   @BANKCALL_INDEXED                        ;AB18 call BANKCALL_INDEXED
+       DATA >1020                                    ;AB1C inline: call MOVE_VDP_READ_BANKED in bank 0
+       MOV  @CARTVARS_IMAGE_MORE_FILES,R7            ;AB1E copy CARTVARS_IMAGE_MORE_FILES to R7
+       JNE  PROGFILE_LOAD_IMAGE_AB2A                 ;AB22 if not equal (or not zero), go to PROGFILE_LOAD_IMAGE_AB2A
+       BL   @BANKCALL_INDEXED                        ;AB24 call BANKCALL_INDEXED
+       DATA >100E                                    ;AB28 inline: call MOVE_START_MACHINE_PROGRAM in bank 0
+PROGFILE_LOAD_IMAGE_AB2A
+       LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ;AB2A R1 = address of SYSDATA_PAB_NAME_LENGTH+1
+       MOVB *R1,R2                                   ;AB2E copy the byte at R1 to R2
+       SRL  R2,8                                     ;AB30 shift R2 right by 8 bits
+       A    R2,R1                                    ;AB32 add R2 to R1
+       AB   @SYSDATA_CONST_0001+1,*R1                ;AB34 add byte SYSDATA_CONST_0001+1 to the value at R1 [>01]
+       JMP  PROGFILE_LOAD_IMAGE_LOOP                 ;AB38 go to PROGFILE_LOAD_IMAGE_LOOP
+PROGFILE_LOAD_IMAGE_CALL_VDP_READ_BANKED2
+       BL   @BANKCALL_INDEXED                        ;AB3A call BANKCALL_INDEXED
+       DATA >1020                                    ;AB3E inline: call MOVE_VDP_READ_BANKED in bank 0
+PROGFILE_LOAD_IMAGE_LOOP2
+       LI   R8,CARTVARS_IMAGE_START                  ;AB40 R8 = address of CARTVARS_IMAGE_START
+       MOV  @>0004(R8),R0                            ;AB44 copy the field at R8+4 to R0
+       S    @>0006(R8),R0                            ;AB48 subtract the field at R8+6 from R0
+       INC  R0                                       ;AB4C add 1 to R0
+       MOV  @PAD_LINE_TABLE_END,R2                   ;AB4E copy PAD_LINE_TABLE_END to R2
+       MOV  R2,R15                                   ;AB52 copy R2 to R15
+       ANDI R15,>0001                                ;AB54 keep only bits >0001 of R15
+       ANDI R2,>FFFE                                 ;AB58 keep only bits >FFFE of R2
+       MOV  R2,@PAD_LINE_TABLE_END                   ;AB5C copy R2 to PAD_LINE_TABLE_END
+       A    R2,R0                                    ;AB60 add R2 to R0
+       MOV  R0,@PAD_PROGRAM_TEXT                     ;AB62 copy R0 to PAD_PROGRAM_TEXT
+       AI   R0,>FFFC                                 ;AB66 add >FFFC (-4) to R0
+       MOV  R0,@PAD_LINE_TABLE_START                 ;AB6A copy R0 to PAD_LINE_TABLE_START
+       MOV  @CARTVARS_MEMORY_HIGH,R5                 ;AB6E copy CARTVARS_MEMORY_HIGH to R5
+       S    @>0008(R8),R5                            ;AB72 subtract the field at R8+8 from R5
+       DEC  R5                                       ;AB76 subtract 1 from R5
+       MOV  @PAD_LINE_TABLE_END,R6                   ;AB78 copy PAD_LINE_TABLE_END to R6
+PROGFILE_LOAD_IMAGE_LOOP3
+       MOV  R6,R0                                    ;AB7C copy R6 to R0
+       A    R15,R0                                   ;AB7E add R15 to R0
+       LI   R1,PAD_XB_WORKSPACE+6                    ;AB80 R1 = address of PAD_XB_WORKSPACE+6
+       LI   R2,>0004                                 ;AB84 R2 = >0004 (4)
+       BL   @BANKCALL_INDEXED                        ;AB88 call BANKCALL_INDEXED
+       DATA >1023                                    ;AB8C inline: call BANKCOPY_COPY_BYTES in bank 0
+       A    R5,R4                                    ;AB8E add R5 to R4
+       MOV  R6,R1                                    ;AB90 copy R6 to R1
+       LI   R0,PAD_XB_WORKSPACE+6                    ;AB92 R0 = address of PAD_XB_WORKSPACE+6
+       LI   R2,>0004                                 ;AB96 R2 = >0004 (4)
+       BL   @BANKCALL_INDEXED                        ;AB9A call BANKCALL_INDEXED
+       DATA >1023                                    ;AB9E inline: call BANKCOPY_COPY_BYTES in bank 0
+       MOV  R1,R6                                    ;ABA0 copy R1 to R6
+       C    R6,@PAD_LINE_TABLE_START                 ;ABA2 compare R6 with PAD_LINE_TABLE_START
+       JLE  PROGFILE_LOAD_IMAGE_LOOP3                ;ABA6 if lower or same, unsigned, go to PROGFILE_LOAD_IMAGE_LOOP3
+       MOV  @PAD_PROGRAM_TEXT,R0                     ;ABA8 copy PAD_PROGRAM_TEXT to R0
+       S    @PAD_LINE_TABLE_END,R0                   ;ABAC subtract PAD_LINE_TABLE_END from R0
+       SRL  R0,2                                     ;ABB0 shift R0 right by 2 bits
+       MOV  R0,@PAD_LINE_COUNT                       ;ABB2 copy R0 to PAD_LINE_COUNT
+       CLR  R0                                       ;ABB6 R0 = 0
+PROGFILE_LOAD_IMAGE_RETURN
+       MOV  *R10+,R11                                ;ABB8 restore the return address
+       B    *R11                                     ;ABBA return to the caller
+*
+* --- PROGFILE_CHECK_HEADER
+* Check the header of the image. R7 = 0 if it is a BASIC program
+* Called from 2 places
+PROGFILE_CHECK_HEADER
+       DECT R10                                      ;ABBC make room on the return stack
+       MOV  R11,*R10                                 ;ABBE save the return address
+       LI   R2,>000E                                 ;ABC0 R2 = >000E (14)
+       MOV  @>0004(R8),R0                            ;ABC4 copy the field at R8+4 to R0
+       MOV  @>0006(R8),R1                            ;ABC8 copy the field at R8+6 to R1
+       XOR  R0,R1                                    ;ABCC exclusive-or R0 into R1
+       SETO R7                                       ;ABCE R7 = >FFFF (all bits on)
+       C    R1,@>0002(R8)                            ;ABD0 compare R1 with the field at R8+2
+       JEQ  PROGFILE_CHECK_HEADER_ABE6               ;ABD4 if equal (or zero), go to PROGFILE_CHECK_HEADER_ABE6
+       NEG  R1                                       ;ABD6 negate R1
+       C    R1,@>0002(R8)                            ;ABD8 compare R1 with the field at R8+2
+       JNE  PROGFILE_LOAD_IMAGE_RETURN               ;ABDC if not equal (or not zero), go to PROGFILE_LOAD_IMAGE_RETURN
+       SOC  @SYSDATA_CONST_8000(R2),@PAD_FLAGS       ;ABDE turn on bits of entry R2 of SYSDATA_CONST_8000 in PAD_FLAGS
+       JMP  PROGFILE_CHECK_HEADER_GET_MEMORY_HIGH    ;ABE4 go to PROGFILE_CHECK_HEADER_GET_MEMORY_HIGH
+PROGFILE_CHECK_HEADER_ABE6
+       SZC  @SYSDATA_CONST_8000(R2),@PAD_FLAGS       ;ABE6 turn off bits of entry R2 of SYSDATA_CONST_8000 in PAD_FLAGS
+PROGFILE_CHECK_HEADER_GET_MEMORY_HIGH
+       MOV  @>0008(R8),R2                            ;ABEC copy the field at R8+8 to R2
+       S    @>0006(R8),R2                            ;ABF0 subtract the field at R8+6 from R2
+       INC  R2                                       ;ABF4 add 1 to R2
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;ABF6 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0008                                 ;ABFA add >0008 (8) to R0
+       MOV  @CARTVARS_MEMORY_HIGH,R1                 ;ABFE copy CARTVARS_MEMORY_HIGH to R1
+       S    R2,R1                                    ;AC02 subtract R2 from R1
+       MOV  R1,@PAD_LINE_TABLE_END                   ;AC04 copy R1 to PAD_LINE_TABLE_END
+       CLR  R7                                       ;AC08 R7 = 0
+       JMP  PROGFILE_LOAD_IMAGE_RETURN               ;AC0A go to PROGFILE_LOAD_IMAGE_RETURN
+PROGFILE_CHECK_HEADER_LOOP
+       CB   @PROGFILE_PWD_COMMAND_AA94,@CARTVARS_FILE_ERROR_CODE ;AC0C compare byte PROGFILE_PWD_COMMAND_AA94 with CARTVARS_FILE_ERROR_CODE
+       JEQ  PROGFILE_LOAD_IMAGE_LOOP2                ;AC12 if equal (or zero), go to PROGFILE_LOAD_IMAGE_LOOP2
+       CLR  @PAD_LINE_COUNT                          ;AC14 PAD_LINE_COUNT = 0
+       MOV  @CARTVARS_MEMORY_HIGH,@PAD_LINE_TABLE_END ;AC18 copy CARTVARS_MEMORY_HIGH to PAD_LINE_TABLE_END
+       MOV  @CARTVARS_MEMORY_HIGH,@PAD_LINE_TABLE_START ;AC1E copy CARTVARS_MEMORY_HIGH to PAD_LINE_TABLE_START
+       JMP  PROGFILE_LOAD_INTERNAL_RAISE_ERROR       ;AC24 go to PROGFILE_LOAD_INTERNAL_RAISE_ERROR
+*
+* --- PROGFILE_LOAD_INTERNAL
+* Load a program that is saved as an INTERNAL file
+* Called from 2 places
+PROGFILE_LOAD_INTERNAL
+       DECT R10                                      ;AC26 make room on the return stack
+       MOV  R11,*R10                                 ;AC28 save the return address
+       LI   R0,>001C                                 ;AC2A R0 = >001C (28)
+       MOV  R0,@SYSDATA_PAB_OPCODE                   ;AC2E copy R0 to SYSDATA_PAB_OPCODE
+       LI   R0,>FE00                                 ;AC32 R0 = >FE00 (-512)
+       MOVB R0,@SYSDATA_PAB_RECORD_LENGTH            ;AC36 copy byte R0 to SYSDATA_PAB_RECORD_LENGTH
+       LI   R0,>0002                                 ;AC3A R0 = >0002 (2)
+       BL   @BANKCALL_INDEXED                        ;AC3E call BANKCALL_INDEXED
+       DATA >1203                                    ;AC42 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;AC44 test R0 against zero
+       JNE  PROGFILE_LOAD_IMAGE_RETURN               ;AC46 if not equal (or not zero), go to PROGFILE_LOAD_IMAGE_RETURN
+       LI   R0,>0005                                 ;AC48 R0 = >0005 (5)
+       BL   @BANKCALL_INDEXED                        ;AC4C call BANKCALL_INDEXED
+       DATA >1203                                    ;AC50 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;AC52 test R0 against zero
+       JNE  PROGFILE_LOAD_INTERNAL_RAISE_ERROR       ;AC54 if not equal (or not zero), go to PROGFILE_LOAD_INTERNAL_RAISE_ERROR
+       LI   R8,CARTVARS_IMAGE_START                  ;AC56 R8 = address of CARTVARS_IMAGE_START
+       MOV  @SYSDATA_PAB_BUFFER,R0                   ;AC5A copy SYSDATA_PAB_BUFFER to R0
+       MOV  R8,R1                                    ;AC5E copy R8 to R1
+       LI   R2,>000A                                 ;AC60 R2 = >000A (10)
+       BL   @BANKCALL_INDEXED                        ;AC64 call BANKCALL_INDEXED
+       DATA >1615                                    ;AC68 inline: call VDP_READ_BLOCK (no bank change)
+       C    *R8,@PROGFILE_DATA_AA90                  ;AC6A compare the value at R8 with PROGFILE_DATA_AA90 [>ABCD]
+       JNE  PROGFILE_LOAD_INTERNAL_CALL_OPERATION    ;AC6E if not equal (or not zero), go to PROGFILE_LOAD_INTERNAL_CALL_OPERATION
+       MOV  @>0002(R8),R2                            ;AC70 copy the field at R8+2 to R2
+       MOV  @>0006(R8),@>0002(R8)                    ;AC74 copy the field at R8+6 to the field at R8+2
+       MOV  R2,@>0006(R8)                            ;AC7A copy R2 to the field at R8+6
+       BL   @PROGFILE_CHECK_HEADER                   ;AC7E call PROGFILE_CHECK_HEADER
+       MOV  R7,R7                                    ;AC82 test R7 against zero
+       JNE  PROGFILE_LOAD_INTERNAL_CALL_OPERATION    ;AC84 if not equal (or not zero), go to PROGFILE_LOAD_INTERNAL_CALL_OPERATION
+       MOV  R1,*R8                                   ;AC86 copy R1 to the value at R8
+PROGFILE_LOAD_INTERNAL_LOOP
+       LI   R0,>0005                                 ;AC88 R0 = >0005 (5)
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_PAB_RECORD_LENGTH+1 ;AC8C copy byte SYSDATA_CONST_0001 to SYSDATA_PAB_RECORD_LENGTH+1 [>00]
+       BL   @BANKCALL_INDEXED                        ;AC92 call BANKCALL_INDEXED
+       DATA >1203                                    ;AC96 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;AC98 test R0 against zero
+       JNE  PROGFILE_CHECK_HEADER_LOOP               ;AC9A if not equal (or not zero), go to PROGFILE_CHECK_HEADER_LOOP
+       MOV  @SYSDATA_PAB_BUFFER,R0                   ;AC9C copy SYSDATA_PAB_BUFFER to R0
+       MOVB @SYSDATA_PAB_RECORD_LENGTH+1,R2          ;ACA0 copy byte SYSDATA_PAB_RECORD_LENGTH+1 to R2
+       SRL  R2,8                                     ;ACA4 shift R2 right by 8 bits
+       MOV  @CARTVARS_IMAGE_START,R1                 ;ACA6 copy CARTVARS_IMAGE_START to R1
+       A    R2,@CARTVARS_IMAGE_START                 ;ACAA add R2 to CARTVARS_IMAGE_START
+       BL   @BANKCALL_INDEXED                        ;ACAE call BANKCALL_INDEXED
+       DATA >1020                                    ;ACB2 inline: call MOVE_VDP_READ_BANKED in bank 0
+       JMP  PROGFILE_LOAD_INTERNAL_LOOP              ;ACB4 go to PROGFILE_LOAD_INTERNAL_LOOP
+PROGFILE_LOAD_INTERNAL_CALL_OPERATION
+       LI   R0,>0003                                 ;ACB6 R0 = >0003 (3)
+       BL   @BANKCALL_INDEXED                        ;ACBA call BANKCALL_INDEXED
+       DATA >1203                                    ;ACBE inline: call FILE_OPERATION in bank 2
+       LI   R0,>0303                                 ;ACC0 error number: SYNTAX ERROR
+PROGFILE_LOAD_INTERNAL_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;ACC4 call ERROR_REPORT
+*
+* --- PROGFILE_LOAD
+* Load a program of either kind
+* Called from 4 places
+PROGFILE_LOAD
+       DECT R10                                      ;ACC8 make room on the return stack
+       MOV  R11,*R10                                 ;ACCA save the return address
+       CLR  @CARTVARS_IMAGE_START                    ;ACCC CARTVARS_IMAGE_START = 0
+       MOV  @SYSDATA_VAR_60B0,R0                     ;ACD0 copy SYSDATA_VAR_60B0 to R0
+       COC  @SYSDATA_CONST_0003,R0                   ;ACD4 test that all bits of SYSDATA_CONST_0003 are on in R0 [>0003]
+       JNE  PROGFILE_LOAD_ACE0                       ;ACD8 if not equal (or not zero), go to PROGFILE_LOAD_ACE0
+       BL   @PROGFILE_LOAD_INTERNAL                  ;ACDA call PROGFILE_LOAD_INTERNAL
+       JMP  PROGFILE_LOAD_RETURN                     ;ACDE go to PROGFILE_LOAD_RETURN
+PROGFILE_LOAD_ACE0
+       BL   @PROGFILE_LOAD_IMAGE                     ;ACE0 call PROGFILE_LOAD_IMAGE
+       MOV  R0,R0                                    ;ACE4 test R0 against zero
+       JEQ  PROGFILE_LOAD_RETURN                     ;ACE6 if equal (or zero), go to PROGFILE_LOAD_RETURN
+       CB   @PROGFILE_PWD_COMMAND_AA94+1,@CARTVARS_FILE_ERROR_CODE ;ACE8 compare byte PROGFILE_PWD_COMMAND_AA94+1 with CARTVARS_FILE_ERROR_CODE
+       JEQ  PROGFILE_LOAD_ACFC                       ;ACEE if equal (or zero), go to PROGFILE_LOAD_ACFC
+       CLR  @SYSDATA_PAB_RECORD_NUMBER               ;ACF0 SYSDATA_PAB_RECORD_NUMBER = 0
+       BL   @PROGFILE_LOAD_INTERNAL                  ;ACF4 call PROGFILE_LOAD_INTERNAL
+       MOV  R0,R0                                    ;ACF8 test R0 against zero
+       JEQ  PROGFILE_LOAD_RETURN                     ;ACFA if equal (or zero), go to PROGFILE_LOAD_RETURN
+PROGFILE_LOAD_ACFC
+       LI   R0,>03C0                                 ;ACFC R0 = >03C0 (960)
+       MOV  R0,@CARTVARS_FREE_VIDEO_MEMORY           ;AD00 copy R0 to CARTVARS_FREE_VIDEO_MEMORY
+       BL   @PROGFILE_LOAD_IMAGE                     ;AD04 call PROGFILE_LOAD_IMAGE
+       MOV  R0,@CARTVARS_VAR_79D4                    ;AD08 copy R0 to CARTVARS_VAR_79D4
+       LI   R4,>021E                                 ;AD0C R4 = >021E (542)
+       BL   @BANKCALL_SUBPROGRAM                     ;AD10 call BANKCALL_SUBPROGRAM
+       MOV  @CARTVARS_VAR_79D4,R0                    ;AD14 copy CARTVARS_VAR_79D4 to R0
+PROGFILE_LOAD_RETURN
+       MOV  *R10+,R11                                ;AD18 restore the return address
+       B    *R11                                     ;AD1A return to the caller
+*
+* --- PROGFILE_CLEAR_FILE_RECORD
+* Called from 8 places
+PROGFILE_CLEAR_FILE_RECORD
+       LI   R1,SYSDATA_FILE_RECORD                   ;AD1C R1 = address of SYSDATA_FILE_RECORD
+       MOV  R1,@PAD_FILE_ENTRY                       ;AD20 copy R1 to PAD_FILE_ENTRY
+PROGFILE_CLEAR_FILE_RECORD_LOOP
+       CLR  *R1+                                     ;AD24 the value at R1 (then step R1) = 0
+       CI   R1,SYSDATA_VAR_611E                      ;AD26 compare R1 with the address SYSDATA_VAR_611E
+       JL   PROGFILE_CLEAR_FILE_RECORD_LOOP          ;AD2A if lower, unsigned, go to PROGFILE_CLEAR_FILE_RECORD_LOOP
+       LI   R8,CARTVARS_IMAGE_START                  ;AD2C R8 = address of CARTVARS_IMAGE_START
+       B    *R11                                     ;AD30 return to the caller
+*
+* --- PROGFILE_CLOSE_ALL_FILES
+* Close all files
+* Called from 3 places
+PROGFILE_CLOSE_ALL_FILES
+       DECT R10                                      ;AD32 make room on the return stack
+       MOV  R11,*R10                                 ;AD34 save the return address
+       LI   R0,>000C                                 ;AD36 R0 = >000C (12)
+       BL   @BANKCALL_INDEXED                        ;AD3A call BANKCALL_INDEXED
+       DATA >1203                                    ;AD3E inline: call FILE_OPERATION in bank 2
+       JMP  PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_RETURN ;AD40 go to PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_RETURN
+*
+* --- PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES
+* Let the line table point to the length bytes
+* Called from 2 places
+PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES
+       SETO R15                                      ;AD42 R15 = >FFFF (all bits on)
+PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP
+       DECT R10                                      ;AD44 make room on the return stack
+PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_GET_LINE_TABLE_END
+       MOV  R11,*R10                                 ;AD46 save the return address
+       MOV  @PAD_LINE_TABLE_END,R0                   ;AD48 copy PAD_LINE_TABLE_END to R0
+PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP2
+       INCT R0                                       ;AD4C add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;AD4E call BANKCALL_INDEXED
+       DATA >1024                                    ;AD52 inline: call BANKCOPY_READ_WORD in bank 0
+       A    R15,R1                                   ;AD54 add R15 to R1
+       BL   @BANKCALL_INDEXED                        ;AD56 call BANKCALL_INDEXED
+       DATA >1027                                    ;AD5A inline: call BANKCOPY_WRITE_WORD in bank 0
+       INCT R0                                       ;AD5C add 2 to R0
+       C    R0,@PAD_LINE_TABLE_START                 ;AD5E compare R0 with PAD_LINE_TABLE_START
+       JLE  PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP2 ;AD62 if lower or same, unsigned, go to PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP2
+PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_RETURN
+       MOV  *R10+,R11                                ;AD64 restore the return address
+       B    *R11                                     ;AD66 return to the caller
+*
+* --- PROGFILE_ADD_ONE_TO_LINE_ADDRESSES
+* Let the line table point behind the length bytes again
+* Called from 1 place
+PROGFILE_ADD_ONE_TO_LINE_ADDRESSES
+       LI   R15,>0001                                ;AD68 R15 = >0001 (1)
+       JMP  PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP ;AD6C go to PROGFILE_SUBTRACT_ONE_FROM_LINE_ADDRESSES_LOOP
+*
+* --- PROGFILE_MERGE_COMMAND
+* Used for: command MERGE
+PROGFILE_MERGE_COMMAND
+       DECT R10                                      ;AD6E make room on the return stack
+       MOV  R11,*R10                                 ;AD70 save the return address
+       DEC  @CARTVARS_WORD_COUNT                     ;AD72 subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  PROGFILE_ERR_SYNTAX_ERROR_AE28           ;AD76 if equal (or zero), go to PROGFILE_ERR_SYNTAX_ERROR_AE28
+       BL   @PROGFILE_CLOSE_ALL_FILES                ;AD78 call PROGFILE_CLOSE_ALL_FILES
+       BL   @PROGFILE_CLEAR_FILE_RECORD              ;AD7C call PROGFILE_CLEAR_FILE_RECORD
+       DECT R9                                       ;AD80 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;AD82 push CARTVARS_WORD_2 on the data stack
+       BL   @COMMAND_TEST_ALL_DIGITS                 ;AD86 call COMMAND_TEST_ALL_DIGITS
+       JMP  PROGFILE_MERGE_COMMAND_AD92              ;AD8A go to PROGFILE_MERGE_COMMAND_AD92
+       LI   R0,>3200                                 ;AD8C error number: INVALID FILE NAME
+       JMP  PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR    ;AD90 go to PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+PROGFILE_MERGE_COMMAND_AD92
+       BL   @EDITOR_PREPARE                          ;AD92 call EDITOR_PREPARE
+       DECT R9                                       ;AD96 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;AD98 push CARTVARS_WORD_2 on the data stack
+PROGFILE_MERGE_COMMAND_AD9C
+       BL   @COMMAND_SET_FILE_NAME                   ;AD9C call COMMAND_SET_FILE_NAME
+       BL   @PROGFILE_SET_UP_READING                 ;ADA0 call PROGFILE_SET_UP_READING
+       BL   @PROGFILE_OPEN_FILE                      ;ADA4 call PROGFILE_OPEN_FILE
+       LI   R0,>0005                                 ;ADA8 R0 = >0005 (5)
+       BL   @BANKCALL_INDEXED                        ;ADAC call BANKCALL_INDEXED
+       DATA >1203                                    ;ADB0 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;ADB2 test R0 against zero
+       JNE  PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR    ;ADB4 if not equal (or not zero), go to PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+       SETO R0                                       ;ADB6 R0 = >FFFF (all bits on)
+PROGFILE_MERGE_COMMAND_ADB8
+       LI   R3,>7CF9                                 ;ADB8 R3 = >7CF9
+       MOVB *R3+,R1                                  ;ADBC copy the byte at R3 (then step R3) to R1
+       SWPB R1                                       ;ADBE swap the two bytes of R1
+       MOVB *R3+,R1                                  ;ADC0 copy the byte at R3 (then step R3) to R1
+       SWPB R1                                       ;ADC2 swap the two bytes of R1
+       C    R0,R1                                    ;ADC4 compare R0 with R1
+       JEQ  PROGFILE_MERGE_COMMAND_CALL_OPERATION    ;ADC6 if equal (or zero), go to PROGFILE_MERGE_COMMAND_CALL_OPERATION
+PROGFILE_MERGE_COMMAND_LOOP
+       MOVB @SYSDATA_PAB_RECORD_LENGTH+1,R2          ;ADC8 copy byte SYSDATA_PAB_RECORD_LENGTH+1 to R2
+       SRL  R2,8                                     ;ADCC shift R2 right by 8 bits
+       DECT R2                                       ;ADCE subtract 2 from R2
+       MOV  R2,@PAD_CHAT                             ;ADD0 copy R2 to PAD_CHAT
+       MOV  R1,@PAD_FAC                              ;ADD4 copy R1 to PAD_FAC
+       MOV  R3,R0                                    ;ADD8 copy R3 to R0
+       AI   R0,>FFFD                                 ;ADDA add >FFFD (-3) to R0
+PROGFILE_MERGE_COMMAND_LOOP2
+       MOVB *R3+,*R0+                                ;ADDE copy the byte at R3 (then step R3) to the value at R0 (then step R0)
+       DEC  R2                                       ;ADE0 subtract 1 from R2
+       JNE  PROGFILE_MERGE_COMMAND_LOOP2             ;ADE2 if not equal (or not zero), go to PROGFILE_MERGE_COMMAND_LOOP2
+       BL   @LINESTORE_STORE_LINE                    ;ADE4 call LINESTORE_STORE_LINE
+       LI   R0,>0005                                 ;ADE8 R0 = >0005 (5)
+       BL   @BANKCALL_INDEXED                        ;ADEC call BANKCALL_INDEXED
+       DATA >1203                                    ;ADF0 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;ADF2 test R0 against zero
+       JNE  PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR    ;ADF4 if not equal (or not zero), go to PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+       SETO R0                                       ;ADF6 R0 = >FFFF (all bits on)
+PROGFILE_MERGE_COMMAND_ADF8
+       LI   R3,>7CF9                                 ;ADF8 R3 = >7CF9
+       MOVB *R3+,R1                                  ;ADFC copy the byte at R3 (then step R3) to R1
+       SWPB R1                                       ;ADFE swap the two bytes of R1
+       MOVB *R3+,R1                                  ;AE00 copy the byte at R3 (then step R3) to R1
+       SWPB R1                                       ;AE02 swap the two bytes of R1
+       C    R0,R1                                    ;AE04 compare R0 with R1
+       JNE  PROGFILE_MERGE_COMMAND_LOOP              ;AE06 if not equal (or not zero), go to PROGFILE_MERGE_COMMAND_LOOP
+       LI   R0,>0003                                 ;AE08 R0 = >0003 (3)
+       BL   @BANKCALL_INDEXED                        ;AE0C call BANKCALL_INDEXED
+       DATA >1203                                    ;AE10 inline: call FILE_OPERATION in bank 2
+       CLR  @CARTVARS_IO_ERROR                       ;AE12 CARTVARS_IO_ERROR = 0
+       JMP  PROGFILE_OPEN_FILE_RETURN                ;AE16 go to PROGFILE_OPEN_FILE_RETURN
+PROGFILE_MERGE_COMMAND_CALL_OPERATION
+       LI   R0,>0003                                 ;AE18 R0 = >0003 (3)
+       BL   @BANKCALL_INDEXED                        ;AE1C call BANKCALL_INDEXED
+       DATA >1203                                    ;AE20 inline: call FILE_OPERATION in bank 2
+*
+* --- PROGFILE_ERR_SYNTAX_ERROR
+* Report SYNTAX ERROR
+* Called from 1 place
+PROGFILE_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;AE22 error number: SYNTAX ERROR
+       JMP  PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR    ;AE26 go to PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+PROGFILE_ERR_SYNTAX_ERROR_AE28
+       LI   R0,>3400                                 ;AE28 error number: MISSING ARGUMENT
+PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;AE2C call ERROR_REPORT
+*
+* --- PROGFILE_SET_UP_READING
+* Prepare the file record for reading a MERGE file
+* Called from 1 place
+PROGFILE_SET_UP_READING
+       LI   R0,>1400                                 ;AE30 R0 = >1400
+       JMP  PROGFILE_SET_UP_WRITING_SET_PAB_OPCODE   ;AE34 go to PROGFILE_SET_UP_WRITING_SET_PAB_OPCODE
+*
+* --- PROGFILE_SET_UP_WRITING
+* Prepare the file record for writing a MERGE file
+* Called from 1 place
+PROGFILE_SET_UP_WRITING
+       LI   R0,>1200                                 ;AE36 R0 = >1200
+PROGFILE_SET_UP_WRITING_SET_PAB_OPCODE
+       MOVB R0,@SYSDATA_PAB_OPCODE+1                 ;AE3A copy byte R0 to SYSDATA_PAB_OPCODE+1
+       LI   R0,>7CF8                                 ;AE3E R0 = address of the line buffer
+       MOV  R0,@SYSDATA_FILE_BUFFER                  ;AE42 copy R0 to SYSDATA_FILE_BUFFER
+       LI   R0,>A300                                 ;AE46 R0 = >A300
+       MOVB R0,@SYSDATA_PAB_RECORD_LENGTH            ;AE4A copy byte R0 to SYSDATA_PAB_RECORD_LENGTH
+       B    *R11                                     ;AE4E return to the caller
+*
+* --- PROGFILE_OPEN_FILE
+* Open the file
+* Called from 3 places
+PROGFILE_OPEN_FILE
+       DECT R10                                      ;AE50 make room on the return stack
+       MOV  R11,*R10                                 ;AE52 save the return address
+       LI   R0,>0002                                 ;AE54 R0 = >0002 (2)
+PROGFILE_OPEN_FILE_LOOP
+       BL   @BANKCALL_INDEXED                        ;AE58 call BANKCALL_INDEXED
+       DATA >1203                                    ;AE5C inline: call FILE_OPERATION in bank 2
+       MOV  R0,R0                                    ;AE5E test R0 against zero
+       JNE  PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR    ;AE60 if not equal (or not zero), go to PROGFILE_ERR_SYNTAX_ERROR_RAISE_ERROR
+PROGFILE_OPEN_FILE_RETURN
+       MOV  *R10+,R11                                ;AE62 restore the return address
+       B    *R11                                     ;AE64 return to the caller
+*
+* --- PROGFILE_WRITE_RECORD
+* Write one record
+* Called from 3 places
+PROGFILE_WRITE_RECORD
+       DECT R10                                      ;AE66 make room on the return stack
+       MOV  R11,*R10                                 ;AE68 save the return address
+       CLR  @CARTVARS_VAR_7A20+22                    ;AE6A CARTVARS_VAR_7A20+22 = 0
+       LI   R0,>0004                                 ;AE6E R0 = >0004 (4)
+       JMP  PROGFILE_OPEN_FILE_LOOP                  ;AE72 go to PROGFILE_OPEN_FILE_LOOP
+*
+* --- PROGFILE_CLOSE_FILE
+* Close the file
+* Called from 2 places
+PROGFILE_CLOSE_FILE
+       DECT R10                                      ;AE74 make room on the return stack
+       MOV  R11,*R10                                 ;AE76 save the return address
+       LI   R0,>0003                                 ;AE78 error code: INVALID ERROR NUMBER
+       JMP  PROGFILE_OPEN_FILE_LOOP                  ;AE7C go to PROGFILE_OPEN_FILE_LOOP
+PROGFILE_PROTECTED_TEXT
+       BYTE 9                                        ;AE7E length of the text
+       TEXT 'PROTECTED'                              ;AE7F option word for SAVE
+PROGFILE_MERGE_TEXT
+       BYTE 5                                        ;AE88 length of the text
+       TEXT 'MERGE'                                  ;AE89 option word for SAVE
+PROGFILE_INTERNAL_TEXT
+       BYTE 8                                        ;AE8E length of the text
+       TEXT 'INTERNAL'                               ;AE8F option word for SAVE
+       BYTE 0                                        ;AE97 filler, keeps the next word even

@@ -1,0 +1,162 @@
+* ======================================================================
+* Module FILE - File operations
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6A34
+*
+* Works on the file record in SYSDATA_FILE_RECORD: finds, opens, reads,
+* writes and closes files through the device routines.
+*
+* Routines:
+*   FILE_STATUS
+*   FILE_SELECT
+*   FILE_RELEASE
+*   FILE_STORE_RECORD
+*   FILE_OPERATION
+*   FILE_CLOSE_ALL
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- FILE_STATUS
+FILE_STATUS
+       LI   R3,FILETABLE_RECORDS                     ;6A34 R3 = address of FILETABLE_RECORDS
+       MOVB @PAD_FAC+1,@CARTVARS_SELECTED_FILE+1     ;6A38 copy byte PAD_FAC+1 to CARTVARS_SELECTED_FILE+1
+FILE_STATUS_LOOP
+       CB   @PAD_FAC+1,@>0002(R3)                    ;6A3E compare byte PAD_FAC+1 with the field at R3+2
+       JEQ  FILE_STATUS_6A56                         ;6A44 if equal (or zero), go to FILE_STATUS_6A56
+       AI   R3,>0040                                 ;6A46 add >0040 (64) to R3
+       CI   R3,FILETABLE_RECORDS+512                 ;6A4A compare R3 with the address FILETABLE_RECORDS+512
+       JNE  FILE_STATUS_LOOP                         ;6A4E if not equal (or not zero), go to FILE_STATUS_LOOP
+       LI   R0,>2200                                 ;6A50 R0 = >2200
+       JMP  FILE_SELECT_RETURN                       ;6A54 go to FILE_SELECT_RETURN
+FILE_STATUS_6A56
+       MOV  R2,R2                                    ;6A56 test R2 against zero
+       JNE  FILE_STATUS_CALL_WRITE_PAB               ;6A58 if not equal (or not zero), go to FILE_STATUS_CALL_WRITE_PAB
+       MOV  @>0014(R3),@PAD_FAC                      ;6A5A copy the field at R3+20 to PAD_FAC
+       JMP  FILE_SELECT_6AE8                         ;6A60 go to FILE_SELECT_6AE8
+FILE_STATUS_CALL_WRITE_PAB
+       MOVB @>000E(R3),R7                            ;6A62 copy the byte at R3+14 to R7
+       MOVB @FILEOP_LOW_MEMORY_DATA_6CC0+1,@>000E(R3) ;6A66 copy byte FILEOP_LOW_MEMORY_DATA_6CC0+1 to the field at R3+14
+       MOV  R3,R1                                    ;6A6C copy R3 to R1
+       BL   @FILEOP_WRITE_PAB                        ;6A6E call FILEOP_WRITE_PAB
+       MOVB R7,@>000E(R3)                            ;6A72 copy byte R7 to the field at R3+14
+       MOV  R3,@PAD_GPL_WORKSPACE+4                  ;6A76 copy R3 to PAD_GPL_WORKSPACE+4
+       LWPI PAD_GPL_WORKSPACE                        ;6A7A use workspace PAD_GPL_WORKSPACE
+       BL   @DEVICE_GET_SETTINGS                     ;6A7E call DEVICE_GET_SETTINGS
+       LWPI PAD_XB_WORKSPACE                         ;6A82 use workspace PAD_XB_WORKSPACE
+       BL   @DEVICE_CALL_FOR_STATUS                  ;6A86 call DEVICE_CALL_FOR_STATUS
+       JNE  FILE_STATUS_CALL_READ_BYTE               ;6A8A if not equal (or not zero), go to FILE_STATUS_CALL_READ_BYTE
+       AI   R0,>0009                                 ;6A8C add >0009 (9) to R0
+       B    @FILEOP_SET_BUFFER_ADDRESS_6E14          ;6A90 go to FILEOP_SET_BUFFER_ADDRESS_6E14
+FILE_STATUS_CALL_READ_BYTE
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6A94 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0008                                 ;6A98 add >0008 (8) to R0
+       BL   @VDP_READ_BYTE                           ;6A9C call VDP_READ_BYTE
+       SRL  R1,8                                     ;6AA0 shift R1 right by 8 bits
+       MOV  R1,@PAD_FAC                              ;6AA2 copy R1 to PAD_FAC
+       JMP  FILE_SELECT_6AE8                         ;6AA6 go to FILE_SELECT_6AE8
+*
+* --- FILE_SELECT
+FILE_SELECT
+       LI   R1,FILETABLE_RECORDS                     ;6AA8 R1 = address of FILETABLE_RECORDS
+       MOVB @SYSDATA_FILE_NUMBER,@CARTVARS_SELECTED_FILE+1 ;6AAC copy byte SYSDATA_FILE_NUMBER to CARTVARS_SELECTED_FILE+1
+       CLR  @PAD_FILE_ENTRY                          ;6AB2 PAD_FILE_ENTRY = 0
+FILE_SELECT_LOOP
+       CB   @SYSDATA_FILE_NUMBER,@>0002(R1)          ;6AB6 compare byte SYSDATA_FILE_NUMBER with the field at R1+2
+       JEQ  FILE_SELECT_6AD6                         ;6ABC if equal (or zero), go to FILE_SELECT_6AD6
+       MOVB @>0002(R1),R0                            ;6ABE copy the byte at R1+2 to R0
+       JNE  FILE_SELECT_6AC8                         ;6AC2 if not equal (or not zero), go to FILE_SELECT_6AC8
+       MOV  R1,@PAD_FILE_ENTRY                       ;6AC4 copy R1 to PAD_FILE_ENTRY
+FILE_SELECT_6AC8
+       AI   R1,>0040                                 ;6AC8 add >0040 (64) to R1
+       CI   R1,FILETABLE_RECORDS+512                 ;6ACC compare R1 with the address FILETABLE_RECORDS+512
+       JNE  FILE_SELECT_LOOP                         ;6AD0 if not equal (or not zero), go to FILE_SELECT_LOOP
+       SETO R0                                       ;6AD2 R0 = >FFFF (all bits on)
+       JMP  FILE_SELECT_RETURN                       ;6AD4 go to FILE_SELECT_RETURN
+FILE_SELECT_6AD6
+       MOV  R1,@PAD_FILE_ENTRY                       ;6AD6 copy R1 to PAD_FILE_ENTRY
+       LI   R3,>0020                                 ;6ADA R3 = >0020 (32)
+       LI   R2,SYSDATA_FILE_RECORD                   ;6ADE R2 = address of SYSDATA_FILE_RECORD
+FILE_SELECT_LOOP2
+       MOV  *R1+,*R2+                                ;6AE2 copy the value at R1 (then step R1) to the value at R2 (then step R2)
+       DEC  R3                                       ;6AE4 subtract 1 from R3
+       JNE  FILE_SELECT_LOOP2                        ;6AE6 if not equal (or not zero), go to FILE_SELECT_LOOP2
+FILE_SELECT_6AE8
+       CLR  R0                                       ;6AE8 R0 = 0
+FILE_SELECT_RETURN
+       MOV  *R10+,R11                                ;6AEA restore the return address
+       B    *R11                                     ;6AEC return to the caller
+*
+* --- FILE_RELEASE
+FILE_RELEASE
+       MOV  @PAD_FILE_ENTRY,R1                       ;6AEE copy PAD_FILE_ENTRY to R1
+       CLR  @>0002(R1)                               ;6AF2 the field at R1+2 = 0
+       JMP  FILE_SELECT_6AE8                         ;6AF6 go to FILE_SELECT_6AE8
+*
+* --- FILE_STORE_RECORD
+FILE_STORE_RECORD
+       MOV  @PAD_FILE_ENTRY,R1                       ;6AF8 copy PAD_FILE_ENTRY to R1
+       LI   R3,SYSDATA_FILE_RECORD                   ;6AFC R3 = address of SYSDATA_FILE_RECORD
+       MOV  @>0004(R1),@>0004(R3)                    ;6B00 copy the field at R1+4 to the field at R3+4
+       LI   R2,>0020                                 ;6B06 R2 = >0020 (32)
+FILE_STORE_RECORD_LOOP
+       MOV  *R3+,*R1+                                ;6B0A copy the value at R3 (then step R3) to the value at R1 (then step R1)
+       DEC  R2                                       ;6B0C subtract 1 from R2
+       JNE  FILE_STORE_RECORD_LOOP                   ;6B0E if not equal (or not zero), go to FILE_STORE_RECORD_LOOP
+       JMP  FILE_SELECT_6AE8                         ;6B10 go to FILE_SELECT_6AE8
+*
+* --- FILE_OPERATION
+* Used for: call index >03
+* Called from 28 places
+FILE_OPERATION
+       DECT R10                                      ;6B12 make room on the return stack
+       MOV  R11,*R10                                 ;6B14 save the return address
+       MOV  R0,R1                                    ;6B16 copy R0 to R1
+       SLA  R1,1                                     ;6B18 shift R1 left by 1 bit
+       BL   @BANKCALL_SELECT_BANK                    ;6B1A call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;6B1E inline: select bank 2
+       LI   R11,FILE_OPERATION_RETURN                ;6B20 R11 = address of FILE_OPERATION_RETURN
+       DECT R10                                      ;6B24 make room on the return stack
+       MOV  R11,*R10                                 ;6B26 save the return address
+       MOV  @SYSDATA_FILE_ROUTINES(R1),R11           ;6B28 copy entry R1 of SYSDATA_FILE_ROUTINES to R11
+       LI   R1,SYSDATA_FILE_RECORD                   ;6B2C R1 = address of SYSDATA_FILE_RECORD
+       BL   *R11                                     ;6B30 call the routine at R11
+FILE_OPERATION_RETURN
+       B    @BANKRETURN_TO_BANK_3                    ;6B32 go to BANKRETURN_TO_BANK_3
+*
+* --- FILE_CLOSE_ALL
+FILE_CLOSE_ALL
+       LI   R1,FILETABLE_RECORDS                     ;6B36 R1 = address of FILETABLE_RECORDS
+FILE_CLOSE_ALL_LOOP
+       MOVB @>0002(R1),R0                            ;6B3A copy the byte at R1+2 to R0
+       JEQ  FILE_CLOSE_ALL_6B6A                      ;6B3E if equal (or zero), go to FILE_CLOSE_ALL_6B6A
+       MOV  R1,@PAD_FILE_ENTRY                       ;6B40 copy R1 to PAD_FILE_ENTRY
+       LI   R0,SYSDATA_FILE_RECORD                   ;6B44 R0 = address of SYSDATA_FILE_RECORD
+       LI   R2,>0020                                 ;6B48 R2 = >0020 (32)
+FILE_CLOSE_ALL_LOOP2
+       MOV  *R1+,*R0+                                ;6B4C copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       DEC  R2                                       ;6B4E subtract 1 from R2
+       JNE  FILE_CLOSE_ALL_LOOP2                     ;6B50 if not equal (or not zero), go to FILE_CLOSE_ALL_LOOP2
+       LI   R0,>0003                                 ;6B52 R0 = >0003 (3)
+       BL   @BANKCALL_INDEXED                        ;6B56 call BANKCALL_INDEXED
+       DATA >1603                                    ;6B5A inline: call FILE_OPERATION (no bank change)
+       BL   @BANKCALL_SELECT_BANK                    ;6B5C call BANKCALL_SELECT_BANK
+       DATA >1003                                    ;6B60 inline: select bank 2
+       MOV  @PAD_FILE_ENTRY,R1                       ;6B62 copy PAD_FILE_ENTRY to R1
+       CLR  @>0002(R1)                               ;6B66 the field at R1+2 = 0
+FILE_CLOSE_ALL_6B6A
+       AI   R1,>0040                                 ;6B6A add >0040 (64) to R1
+       CI   R1,FILETABLE_RECORDS+512                 ;6B6E compare R1 with the address FILETABLE_RECORDS+512
+       JNE  FILE_CLOSE_ALL_LOOP                      ;6B72 if not equal (or not zero), go to FILE_CLOSE_ALL_LOOP
+       JMP  FILE_SELECT_6AE8                         ;6B74 go to FILE_SELECT_6AE8
+FILE_CLOSE_ALL_GET_FILE_NUMBER
+       MOVB @SYSDATA_FILE_NUMBER+1,R1                ;6B76 copy byte SYSDATA_FILE_NUMBER+1 to R1
+       SRL  R1,8                                     ;6B7A shift R1 right by 8 bits
+       A    @SYSDATA_FILE_BUFFER,R1                  ;6B7C add SYSDATA_FILE_BUFFER to R1
+       AB   @PAD_LINE_ROOM+1,@SYSDATA_FILE_NUMBER+1  ;6B80 add byte PAD_LINE_ROOM+1 to SYSDATA_FILE_NUMBER+1
+       MOV  @PAD_LINE_ROOM,R2                        ;6B86 copy PAD_LINE_ROOM to R2
+       JEQ  FILE_SELECT_RETURN                       ;6B8A if equal (or zero), go to FILE_SELECT_RETURN
+FILE_CLOSE_ALL_LOOP3
+       MOVB @PAD_ARG,*R1+                            ;6B8C copy byte PAD_ARG to the value at R1 (then step R1)
+       DEC  @PAD_LINE_ROOM                           ;6B90 subtract 1 from PAD_LINE_ROOM
+       JNE  FILE_CLOSE_ALL_LOOP3                     ;6B94 if not equal (or not zero), go to FILE_CLOSE_ALL_LOOP3
+       JMP  FILE_SELECT_6AE8                         ;6B96 go to FILE_SELECT_6AE8

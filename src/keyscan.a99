@@ -1,0 +1,24 @@
+* ======================================================================
+* Module KEYSCAN - Keyboard scan used by the memory card ROM
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >66F8
+*
+* Reached only from the card ROM: CARDROM function 2 selects bank 0 and jumps
+* here through SYSDATA_CARD_ROM_TABLE. Turns the card ROM off, runs the console
+* keyboard scan, and returns to the BASIC interpreter in bank 3.
+*
+* Routines:
+*   KEYSCAN_SCAN_KEYBOARD
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- KEYSCAN_SCAN_KEYBOARD
+* Called from the card ROM (function 2)
+KEYSCAN_SCAN_KEYBOARD
+       SBZ  -1                                       ;66F8 switch the card ROM off
+       LWPI PAD_GPL_WORKSPACE                        ;66FA use workspace PAD_GPL_WORKSPACE
+       LIMI >0003                                    ;66FE allow interrupts
+       LIMI >0000                                    ;6702 turn interrupts off
+       BL   @CONSOLE_KEY_SCAN                        ;6706 call CONSOLE_KEY_SCAN
+       LWPI PAD_XB_WORKSPACE                         ;670A use workspace PAD_XB_WORKSPACE
+       B    @BANKRETURN_TO_BANK_3                    ;670E go to BANKRETURN_TO_BANK_3

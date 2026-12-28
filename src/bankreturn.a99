@@ -1,0 +1,36 @@
+* ======================================================================
+* Module BANKRETURN - Return from a banked call
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >628E
+*
+* Restores the caller's bank and returns through the software stack.
+*
+* Routines:
+*   BANKRETURN_TO_PREVIOUS_BANK
+*   BANKRETURN_TO_BANK_IN_R13
+*   BANKRETURN_TO_BANK_3
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+       INC  @PAD_PROGRAM_PTR                         ;628E add 1 to PAD_PROGRAM_PTR
+       MOVB *R0,R8                                   ;6292 copy the byte at R0 to R8
+       MOVB R8,@PAD_CHAT                             ;6294 copy byte R8 to PAD_CHAT
+*
+* --- BANKRETURN_TO_PREVIOUS_BANK
+BANKRETURN_TO_PREVIOUS_BANK
+       MOV  @SYSDATA_PREVIOUS_BANK,R13               ;6298 copy SYSDATA_PREVIOUS_BANK to R13
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ;629C copy SYSDATA_CURRENT_BANK to SYSDATA_PREVIOUS_BANK
+*
+* --- BANKRETURN_TO_BANK_IN_R13
+BANKRETURN_TO_BANK_IN_R13
+       MOV  R13,@SYSDATA_CURRENT_BANK                ;62A2 copy R13 to SYSDATA_CURRENT_BANK
+       MOV  @CARD_CRU_BASE,R12                       ;62A6 copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS(R13),4                   ;62AA select memory bank given by R13
+       MOV  *R10+,R11                                ;62AE restore the return address
+       B    *R11                                     ;62B0 return to the caller
+*
+* --- BANKRETURN_TO_BANK_3
+BANKRETURN_TO_BANK_3
+       LI   R13,>0003                                ;62B2 R13 = >0003 (3)
+       MOV  R13,@SYSDATA_PREVIOUS_BANK               ;62B6 copy R13 to SYSDATA_PREVIOUS_BANK
+       JMP  BANKRETURN_TO_BANK_IN_R13                ;62BA go to BANKRETURN_TO_BANK_IN_R13

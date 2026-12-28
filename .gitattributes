@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.dsk binary
+*.DSK binary
+*.bin binary
+*.rpk binary
+files-2.12/* binary

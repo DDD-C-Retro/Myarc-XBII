@@ -1,0 +1,101 @@
+* ======================================================================
+* Module INTTEXT - Whole numbers to and from text
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >787A
+*
+* Converts a whole number to digits, and digits to a whole number.
+*
+* Routines:
+*   INTTEXT_TO_DIGITS
+*   INTTEXT_FROM_DIGITS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- INTTEXT_TO_DIGITS
+* Called from 12 places
+INTTEXT_TO_DIGITS
+       LWPI PAD_GPL_WORKSPACE                        ;787A use workspace PAD_GPL_WORKSPACE
+       CLR  R5                                       ;787E R5 = 0
+       LI   R2,INTTEXT_DATA_78C2                     ;7880 R2 = address of INTTEXT_DATA_78C2
+       MOV  *R2+,R3                                  ;7884 copy the value at R2 (then step R2) to R3
+       LI   R4,CARTVARS_VAR_7A40+1                   ;7886 R4 = address of CARTVARS_VAR_7A40+1
+       MOV  @PAD_ARG+2,R1                            ;788A copy PAD_ARG+2 to R1
+       JEQ  INTTEXT_TO_DIGITS_78AA                   ;788E if equal (or zero), go to INTTEXT_TO_DIGITS_78AA
+INTTEXT_TO_DIGITS_LOOP
+       CLR  R0                                       ;7890 R0 = 0
+       DIV  *R2+,R0                                  ;7892 divide by the value at R2 (then step R2): value in R0
+       MOV  R0,R0                                    ;7894 test R0 against zero
+       JNE  INTTEXT_TO_DIGITS_789C                   ;7896 if not equal (or not zero), go to INTTEXT_TO_DIGITS_789C
+       MOV  R5,R5                                    ;7898 test R5 against zero
+       JEQ  INTTEXT_TO_DIGITS_78A6                   ;789A if equal (or zero), go to INTTEXT_TO_DIGITS_78A6
+INTTEXT_TO_DIGITS_789C
+       AI   R0,>0030                                 ;789C add >0030 (48) to R0
+       SWPB R0                                       ;78A0 swap the two bytes of R0
+       MOVB R0,*R4+                                  ;78A2 copy byte R0 to the value at R4 (then step R4)
+       INC  R5                                       ;78A4 add 1 to R5
+INTTEXT_TO_DIGITS_78A6
+       DEC  R3                                       ;78A6 subtract 1 from R3
+       JNE  INTTEXT_TO_DIGITS_LOOP                   ;78A8 if not equal (or not zero), go to INTTEXT_TO_DIGITS_LOOP
+INTTEXT_TO_DIGITS_78AA
+       MOV  R5,R5                                    ;78AA test R5 against zero
+       JNE  INTTEXT_TO_DIGITS_78B6                   ;78AC if not equal (or not zero), go to INTTEXT_TO_DIGITS_78B6
+       LI   R3,>0001                                 ;78AE R3 = >0001 (1)
+       CLR  R0                                       ;78B2 R0 = 0
+       JMP  INTTEXT_TO_DIGITS_789C                   ;78B4 go to INTTEXT_TO_DIGITS_789C
+INTTEXT_TO_DIGITS_78B6
+       SWPB R5                                       ;78B6 swap the two bytes of R5
+       MOVB R5,@CARTVARS_VAR_7A40                    ;78B8 copy byte R5 to CARTVARS_VAR_7A40
+       LWPI PAD_XB_WORKSPACE                         ;78BC use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;78C0 return to the caller
+INTTEXT_DATA_78C2
+       DATA >0005                                    ;78C2 constant 5
+       DATA >2710                                    ;78C4 constant, bytes 39 and 16
+       DATA >03E8                                    ;78C6 constant, bytes 3 and 232
+INTTEXT_DATA_78C8
+       DATA >0064                                    ;78C8 constant 100
+INTTEXT_DATA_78CA
+       DATA >000A                                    ;78CA constant 10
+INTTEXT_DATA_78CC
+       DATA >0001                                    ;78CC constant 1
+*
+* --- INTTEXT_FROM_DIGITS
+* Called from 5 places
+INTTEXT_FROM_DIGITS
+       CLR  @PAD_FAC                                 ;78CE PAD_FAC = 0
+       CLR  @PAD_LENGTH                              ;78D2 PAD_LENGTH = 0
+       MOV  *R9+,@PAD_GPL_WORKSPACE+8                ;78D6 pop from the data stack to PAD_GPL_WORKSPACE+8
+       LWPI PAD_GPL_WORKSPACE                        ;78DA use workspace PAD_GPL_WORKSPACE
+       MOVB *R4+,R2                                  ;78DE copy the byte at R4 (then step R4) to R2
+       SRL  R2,8                                     ;78E0 shift R2 right by 8 bits
+       JEQ  INTTEXT_FROM_DIGITS_791C                 ;78E2 if equal (or zero), go to INTTEXT_FROM_DIGITS_791C
+       CI   R2,>0005                                 ;78E4 compare R2 with >0005 (5)
+       JH   INTTEXT_FROM_DIGITS_7928                 ;78E8 if higher, unsigned, go to INTTEXT_FROM_DIGITS_7928
+       MOV  R2,R3                                    ;78EA copy R2 to R3
+       DEC  R3                                       ;78EC subtract 1 from R3
+       SLA  R3,1                                     ;78EE shift R3 left by 1 bit
+       NEG  R3                                       ;78F0 negate R3
+       AI   R3,INTTEXT_DATA_78CC                     ;78F2 add INTTEXT_DATA_78CC to R3
+INTTEXT_FROM_DIGITS_LOOP
+       MOVB *R4+,R0                                  ;78F6 copy the byte at R4 (then step R4) to R0
+       SRL  R0,8                                     ;78F8 shift R0 right by 8 bits
+       AI   R0,>FFD0                                 ;78FA add >FFD0 (-48) to R0
+       CI   R0,>0009                                 ;78FE compare R0 with >0009 (9)
+       JH   INTTEXT_FROM_DIGITS_7928                 ;7902 if higher, unsigned, go to INTTEXT_FROM_DIGITS_7928
+       MPY  *R3+,R0                                  ;7904 multiply the value at R3 (then step R3) by R0
+       MOV  R0,R0                                    ;7906 test R0 against zero
+       JNE  INTTEXT_FROM_DIGITS_7928                 ;7908 if not equal (or not zero), go to INTTEXT_FROM_DIGITS_7928
+       A    R1,@PAD_FAC                              ;790A add R1 to PAD_FAC
+       INC  @PAD_LENGTH                              ;790E add 1 to PAD_LENGTH
+       DEC  R2                                       ;7912 subtract 1 from R2
+       JNE  INTTEXT_FROM_DIGITS_LOOP                 ;7914 if not equal (or not zero), go to INTTEXT_FROM_DIGITS_LOOP
+       MOV  @PAD_FAC,R0                              ;7916 copy PAD_FAC to R0
+       JLT  INTTEXT_FROM_DIGITS_7928                 ;791A if less, signed, go to INTTEXT_FROM_DIGITS_7928
+INTTEXT_FROM_DIGITS_791C
+       CLR  R0                                       ;791C R0 = 0
+INTTEXT_FROM_DIGITS_LOOP2
+       LWPI PAD_XB_WORKSPACE                         ;791E use workspace PAD_XB_WORKSPACE
+       MOV  @PAD_GPL_WORKSPACE,R0                    ;7922 copy PAD_GPL_WORKSPACE to R0
+       B    *R11                                     ;7926 return to the caller
+INTTEXT_FROM_DIGITS_7928
+       SETO R0                                       ;7928 R0 = >FFFF (all bits on)
+       JMP  INTTEXT_FROM_DIGITS_LOOP2                ;792A go to INTTEXT_FROM_DIGITS_LOOP2

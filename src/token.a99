@@ -1,0 +1,26 @@
+* ======================================================================
+* Module TOKEN - Fetch the next program token
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >626A
+*
+* Switches to bank 0, where the BASIC program lives, reads one byte into
+* R8 and PAD_CHAT, and restores the bank.
+*
+* Routines:
+*   TOKEN_FETCH_NEXT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- TOKEN_FETCH_NEXT
+* Called from 129 places
+TOKEN_FETCH_NEXT
+       MOV  @CARD_CRU_BASE,R12                       ;626A copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS,4                        ;626E select memory bank 0
+       MOV  @PAD_PROGRAM_PTR,R0                      ;6272 copy PAD_PROGRAM_PTR to R0
+       INC  @PAD_PROGRAM_PTR                         ;6276 add 1 to PAD_PROGRAM_PTR
+       MOVB *R0,R8                                   ;627A copy the byte at R0 to R8
+       MOV  R8,@PAD_CHAT                             ;627C copy R8 to PAD_CHAT
+       CLR  @SYSDATA_PREVIOUS_BANK                   ;6280 SYSDATA_PREVIOUS_BANK = 0
+       MOV  @SYSDATA_CURRENT_BANK,R13                ;6284 copy SYSDATA_CURRENT_BANK to R13
+       LDCR @CARD_BANK_BITS(R13),4                   ;6288 select memory bank given by R13
+       B    *R11                                     ;628C return to the caller

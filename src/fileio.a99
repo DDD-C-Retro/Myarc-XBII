@@ -1,0 +1,429 @@
+* ======================================================================
+* Module FILEIO - OPEN, CLOSE, DELETE, REC and EOF
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >2000
+*
+* Handles the file statements and functions, and the file-number
+* arguments used by other statements.
+*
+* Routines:
+*   FILEIO_OPEN_STATEMENT
+*   FILEIO_ERR_SYNTAX_EXIT
+*   FILEIO_ERR_BAD_ARGUMENT_EXIT
+*   FILEIO_FILE_ERROR
+*   FILEIO_READ_FILE_NUMBER
+*   FILEIO_READ_FILE_NAME
+*   FILEIO_ERR_STRING_NUMBER_EXIT
+*   FILEIO_READ_NAME_HERE
+*   FILEIO_CLOSE_STATEMENT
+*   FILEIO_DELETE_STATEMENT
+*   FILEIO_REC_FUNCTION
+*   FILEIO_EOF_FUNCTION
+*   FILEIO_READ_OPTIONAL_NUMBER
+*   FILEIO_READ_FILE_NUMBER_ARG
+*   FILEIO_FAC_TO_NUMBER_ARG
+*   FILEIO_READ_NUMBER_HERE
+*   FILEIO_READ_REC_CLAUSE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+FILEIO_DATA_2000
+       DATA >00FF                                    ;2000 constant 255
+FILEIO_DATA_2002
+       DATA >000E                                    ;2002 constant 14
+       DATA >8100                                    ;2004 constant, bytes 129 and 0
+FILEIO_DATA_2006
+       DATA >0010                                    ;2006 constant 16
+FILEIO_DATA_2008
+       DATA >000A                                    ;2008 constant 10
+       DATA >0400                                    ;200A constant, bytes 4 and 0
+FILEIO_DATA_200C
+       DATA >0000                                    ;200C constant 0
+*
+* --- FILEIO_OPEN_STATEMENT
+* Used for: statement OPEN
+FILEIO_OPEN_STATEMENT
+       BL   @FILEIO_READ_FILE_NUMBER                 ;200E call FILEIO_READ_FILE_NUMBER
+       MOV  R0,R0                                    ;2012 test R0 against zero
+       JEQ  FILEIO_ERR_BAD_ARGUMENT_EXIT             ;2014 if equal (or zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT
+       MOV  @PAD_FAC,R0                              ;2016 copy PAD_FAC to R0
+       JEQ  FILEIO_FILE_ERROR                        ;201A if equal (or zero), go to FILEIO_FILE_ERROR
+       BL   @FILEIO_READ_FILE_NAME                   ;201C call FILEIO_READ_FILE_NAME
+FILEIO_OPEN_STATEMENT_2020
+       LI   R0,SYSDATA_PAB_OPCODE                    ;2020 R0 = address of SYSDATA_PAB_OPCODE
+       MOV  @FILEIO_DATA_2006,*R0+                   ;2024 copy FILEIO_DATA_2006 to the value at R0 (then step R0) [>0010]
+       CLR  *R0+                                     ;2028 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;202A the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;202C the value at R0 (then step R0) = 0
+       MOVB @FILEIO_DATA_2164+1,*R0                  ;202E copy byte FILEIO_DATA_2164+1 to the value at R0 [>60 '`']
+       LI   R0,CARTVARS_VAR_7A40                     ;2032 R0 = address of CARTVARS_VAR_7A40
+       CLR  *R0+                                     ;2036 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;2038 the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;203A the value at R0 = 0
+FILEIO_OPEN_STATEMENT_GET_CHAT
+       CLR  R8                                       ;203C R8 = 0
+       MOVB @PAD_CHAT,R8                             ;203E copy byte PAD_CHAT to R8
+       JEQ  FILEIO_FILE_ERROR_2130                   ;2042 if equal (or zero), go to FILEIO_FILE_ERROR_2130
+       CI   R8,>8300                                 ;2044 compare R8 with >8300
+       JH   FILEIO_OPEN_STATEMENT_EXPECT_COMMA       ;2048 if higher, unsigned, go to FILEIO_OPEN_STATEMENT_EXPECT_COMMA
+       CI   R8,>8100                                 ;204A compare R8 with >8100
+       JHE  FILEIO_FILE_ERROR_2130                   ;204E if higher or same, unsigned, go to FILEIO_FILE_ERROR_2130
+FILEIO_OPEN_STATEMENT_EXPECT_COMMA
+       BL   @VALUE_EXPECT_TOKEN                      ;2050 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_2054
+       DATA >B363                                    ;2054 inline: require token >B3 (,)
+FILEIO_OPEN_STATEMENT_2056
+       SETO R6                                       ;2056 R6 = >FFFF (all bits on)
+       CI   R8,>9200                                 ;2058 compare R8 with >9200
+       JEQ  FILEIO_FILE_ERROR_20F8                   ;205C if equal (or zero), go to FILEIO_FILE_ERROR_20F8
+       CI   R8,>A200                                 ;205E compare R8 with >A200
+       JEQ  FILEIO_FILE_ERROR_2124                   ;2062 if equal (or zero), go to FILEIO_FILE_ERROR_2124
+       CI   R8,>F300                                 ;2064 compare R8 with >F300
+       JL   FILEIO_ERR_SYNTAX_EXIT                   ;2068 if lower, unsigned, go to FILEIO_ERR_SYNTAX_EXIT
+       CI   R8,>FA00                                 ;206A compare R8 with >FA00
+       JLE  FILEIO_ERR_BAD_ARGUMENT_EXIT_2084        ;206E if lower or same, unsigned, go to FILEIO_ERR_BAD_ARGUMENT_EXIT_2084
+*
+* --- FILEIO_ERR_SYNTAX_EXIT
+* Called from 2 places
+FILEIO_ERR_SYNTAX_EXIT
+       LI   R0,>0303                                 ;2070 error number: SYNTAX ERROR
+FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;2074 call ERROR_REPORT
+*
+* --- FILEIO_ERR_BAD_ARGUMENT_EXIT
+* Called from 1 place
+FILEIO_ERR_BAD_ARGUMENT_EXIT
+       LI   R0,>2200                                 ;2078 error number: FILE ERROR
+       JMP  FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR       ;207C go to FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR
+FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       LI   R0,>1C03                                 ;207E error number: BAD ARGUMENT
+       JMP  FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR       ;2082 go to FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR
+FILEIO_ERR_BAD_ARGUMENT_EXIT_2084
+       MOV  R8,R7                                    ;2084 copy R8 to R7
+       SRL  R7,8                                     ;2086 shift R7 right by 8 bits
+       MOVB @>1FA5(R7),R7                            ;2088 copy byte entry R7 of >1FA5 to R7
+       SRL  R7,7                                     ;208C shift R7 right by 7 bits
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT_2084(R7)   ;208E go to entry R7 of FILEIO_ERR_BAD_ARGUMENT_EXIT_2084
+*
+* --- FILEIO_FILE_ERROR
+* Called from 1 place
+FILEIO_FILE_ERROR
+       LI   R0,>1E03                                 ;2092 error number: BAD VALUE
+       JMP  FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR       ;2096 go to FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR
+       DATA >1224                                    ;2098 constant, bytes 18 and 36
+       TEXT 'M/E=I'                                  ;209A text
+       BYTE >0E                                      ;209F byte value 14
+       SZCB @FILEIO_DATA_2006+1,@SYSDATA_PAB_OPCODE+1 ;20A0 turn off bits of byte FILEIO_DATA_2006+1 in SYSDATA_PAB_OPCODE+1 [>10]
+       JMP  FILEIO_FILE_ERROR_20B2                   ;20A6 go to FILEIO_FILE_ERROR_20B2
+       MOVB @CARTVARS_VAR_7A40,R0                    ;20A8 copy byte CARTVARS_VAR_7A40 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;20AC if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A40+1                  ;20AE copy byte R6 to CARTVARS_VAR_7A40+1
+FILEIO_FILE_ERROR_20B2
+       MOVB @CARTVARS_VAR_7A42+1,R0                  ;20B2 copy byte CARTVARS_VAR_7A42+1 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;20B6 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A42+1                  ;20B8 copy byte R6 to CARTVARS_VAR_7A42+1
+       BL   @FILEIO_READ_OPTIONAL_NUMBER             ;20BC call FILEIO_READ_OPTIONAL_NUMBER
+       MOVB R0,R0                                    ;20C0 test byte R0 against zero
+       JNE  FILEIO_FILE_ERROR                        ;20C2 if not equal (or not zero), go to FILEIO_FILE_ERROR
+       MOVB @PAD_FAC+1,@SYSDATA_PAB_RECORD_LENGTH    ;20C4 copy byte PAD_FAC+1 to SYSDATA_PAB_RECORD_LENGTH
+       JMP  FILEIO_OPEN_STATEMENT_GET_CHAT           ;20CA go to FILEIO_OPEN_STATEMENT_GET_CHAT
+       MOVB @CARTVARS_VAR_7A42,R0                    ;20CC copy byte CARTVARS_VAR_7A42 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;20D0 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A40                    ;20D2 copy byte R6 to CARTVARS_VAR_7A40
+       SOCB @PRINT_DATA_2530+1,@SYSDATA_PAB_OPCODE+1 ;20D6 turn on bits of byte PRINT_DATA_2530+1 in SYSDATA_PAB_OPCODE+1 [>01]
+       SZCB @FILEIO_DATA_2006+1,@SYSDATA_PAB_OPCODE+1 ;20DC turn off bits of byte FILEIO_DATA_2006+1 in SYSDATA_PAB_OPCODE+1 [>10]
+       MOVB @CARTVARS_VAR_7A42,R0                    ;20E2 copy byte CARTVARS_VAR_7A42 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;20E6 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A42                    ;20E8 copy byte R6 to CARTVARS_VAR_7A42
+       BL   @FILEIO_READ_OPTIONAL_NUMBER             ;20EC call FILEIO_READ_OPTIONAL_NUMBER
+       MOV  @PAD_FAC,@SYSDATA_PAB_RECORD_NUMBER      ;20F0 copy PAD_FAC to SYSDATA_PAB_RECORD_NUMBER
+       JMP  FILEIO_OPEN_STATEMENT_GET_CHAT           ;20F6 go to FILEIO_OPEN_STATEMENT_GET_CHAT
+FILEIO_FILE_ERROR_20F8
+       SOCB @PRINT_DATA_261C+1,@SYSDATA_PAB_OPCODE+1 ;20F8 turn on bits of byte PRINT_DATA_261C+1 in SYSDATA_PAB_OPCODE+1 [>04]
+FILEIO_FILE_ERROR_LOOP
+       MOVB @CARTVARS_VAR_7A42+2,R0                  ;20FE copy byte CARTVARS_VAR_7A42+2 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;2102 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A42+2                  ;2104 copy byte R6 to CARTVARS_VAR_7A42+2
+FILEIO_FILE_ERROR_LOOP2
+       BL   @TOKEN_FETCH_NEXT                        ;2108 call TOKEN_FETCH_NEXT
+       JMP  FILEIO_OPEN_STATEMENT_GET_CHAT           ;210C go to FILEIO_OPEN_STATEMENT_GET_CHAT
+       SOCB @PRINT_DATA_24A4+1,@SYSDATA_PAB_OPCODE+1 ;210E turn on bits of byte PRINT_DATA_24A4+1 in SYSDATA_PAB_OPCODE+1 [>02]
+       JMP  FILEIO_FILE_ERROR_LOOP                   ;2114 go to FILEIO_FILE_ERROR_LOOP
+       SOCB @FILEIO_DATA_216A+1,@SYSDATA_PAB_OPCODE+1 ;2116 turn on bits of byte FILEIO_DATA_216A+1 in SYSDATA_PAB_OPCODE+1 [>06]
+       JMP  FILEIO_FILE_ERROR_LOOP                   ;211C go to FILEIO_FILE_ERROR_LOOP
+       SOCB @PRINT_DATA_248A+1,@SYSDATA_PAB_OPCODE+1 ;211E turn on bits of byte PRINT_DATA_248A+1 in SYSDATA_PAB_OPCODE+1 [>08]
+FILEIO_FILE_ERROR_2124
+       MOVB @CARTVARS_VAR_7A42+3,R0                  ;2124 copy byte CARTVARS_VAR_7A42+3 to R0
+       JNE  FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT ;2128 if not equal (or not zero), go to FILEIO_ERR_BAD_ARGUMENT_EXIT_ERR_BAD_ARGUMENT
+       MOVB R6,@CARTVARS_VAR_7A42+3                  ;212A copy byte R6 to CARTVARS_VAR_7A42+3
+       JMP  FILEIO_FILE_ERROR_LOOP2                  ;212E go to FILEIO_FILE_ERROR_LOOP2
+FILEIO_FILE_ERROR_2130
+       MOV  @PAD_FILE_ENTRY,R0                       ;2130 copy PAD_FILE_ENTRY to R0
+       JEQ  FILEIO_FILE_ERROR_214E                   ;2134 if equal (or zero), go to FILEIO_FILE_ERROR_214E
+       LI   R0,>0002                                 ;2136 R0 = >0002 (2)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;213A call LINPUT_CALL_FILE_ROUTINE
+       CLR  @SYSDATA_PAB_RECORD_NUMBER               ;213E SYSDATA_PAB_RECORD_NUMBER = 0
+FILEIO_FILE_ERROR_2142
+       LI   R0,>000B                                 ;2142 R0 = >000B (11)
+FILEIO_FILE_ERROR_2146
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;2146 call LINPUT_CALL_FILE_ROUTINE
+       B    @PARSE_EXPRESSION_GET_CHAT               ;214A go to PARSE_EXPRESSION_GET_CHAT
+FILEIO_FILE_ERROR_214E
+       LI   R0,>0800                                 ;214E R0 = >0800
+FILEIO_FILE_ERROR_LOOP3
+       MOV  R0,@CARTVARS_FILE_ERROR_CODE             ;2152 copy R0 to CARTVARS_FILE_ERROR_CODE
+       LI   R0,>2403                                 ;2156 error number: I/O ERROR
+FILEIO_FILE_ERROR_LOOP4
+       JMP  FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR       ;215A go to FILEIO_ERR_SYNTAX_EXIT_RAISE_ERROR
+*
+* --- FILEIO_READ_FILE_NUMBER
+* Called from 6 places
+FILEIO_READ_FILE_NUMBER
+       DECT R10                                      ;215C make room on the return stack
+       MOV  R11,*R10                                 ;215E save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;2160 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_2164
+       DATA >FD60                                    ;2164 inline: require token >FD (#)
+       BL   @PARSE_EXPRESSION                        ;2166 call PARSE_EXPRESSION
+FILEIO_DATA_216A
+       DATA >B506                                    ;216A inline: stop at token >B5 (:) or lower priority
+       BL   @FILEIO_FAC_TO_NUMBER_ARG                ;216C call FILEIO_FAC_TO_NUMBER_ARG
+       MOVB @PAD_FAC,R0                              ;2170 copy byte PAD_FAC to R0
+       JNE  FILEIO_FILE_ERROR                        ;2174 if not equal (or not zero), go to FILEIO_FILE_ERROR
+       MOVB @PAD_FAC+1,@SYSDATA_FILE_NUMBER          ;2176 copy byte PAD_FAC+1 to SYSDATA_FILE_NUMBER
+       JEQ  FILEIO_READ_FILE_NUMBER_RETURN           ;217C if equal (or zero), go to FILEIO_READ_FILE_NUMBER_RETURN
+       LI   R0,>000A                                 ;217E R0 = >000A (10)
+       BL   @BANKCALL_INDEXED                        ;2182 call BANKCALL_INDEXED
+       DATA >1203                                    ;2186 inline: call FILE_OPERATION in bank 2
+FILEIO_READ_FILE_NUMBER_RETURN
+       MOV  *R10+,R11                                ;2188 restore the return address
+       B    *R11                                     ;218A return to the caller
+*
+* --- FILEIO_READ_FILE_NAME
+* Called from 1 place
+FILEIO_READ_FILE_NAME
+       DECT R10                                      ;218C make room on the return stack
+       MOV  R11,*R10                                 ;218E save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;2190 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_2194
+       DATA >B5FC                                    ;2194 inline: require token >B5 (:)
+FILEIO_READ_FILE_NAME_LOOP
+       BL   @PARSE_EXPRESSION                        ;2196 call PARSE_EXPRESSION
+FILEIO_DATA_219A
+       DATA >B3A3                                    ;219A inline: stop at token >B3 (,) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;219C compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  FILEIO_ERR_STRING_NUMBER_EXIT            ;21A2 if not equal (or not zero), go to FILEIO_ERR_STRING_NUMBER_EXIT
+       CLR  R0                                       ;21A4 R0 = 0
+       MOV  @PAD_FAC+6,R2                            ;21A6 copy PAD_FAC+6 to R2
+       JEQ  FILEIO_FILE_ERROR_LOOP3                  ;21AA if equal (or zero), go to FILEIO_FILE_ERROR_LOOP3
+       CI   R2,>0028                                 ;21AC compare R2 with >0028 (40)
+       JH   FILEIO_READ_FILE_NAME_ERR_NAME_TOO_LONG  ;21B0 if higher, unsigned, go to FILEIO_READ_FILE_NAME_ERR_NAME_TOO_LONG
+       MOV  R2,@SYSDATA_VAR_60E6                     ;21B2 copy R2 to SYSDATA_VAR_60E6
+       A    @FILEIO_DATA_2008,@SYSDATA_VAR_60E6      ;21B6 add FILEIO_DATA_2008 to SYSDATA_VAR_60E6 [>000A]
+       MOV  @PAD_FAC+4,R0                            ;21BC copy PAD_FAC+4 to R0
+       LI   R1,SYSDATA_PAB_NAME_LENGTH+1             ;21C0 R1 = address of SYSDATA_PAB_NAME_LENGTH+1
+       MOV  @PAD_FAC+6,R2                            ;21C4 copy PAD_FAC+6 to R2
+       MOVB @PAD_FAC+7,*R1+                          ;21C8 copy byte PAD_FAC+7 to the value at R1 (then step R1)
+       BL   @BANKCALL_INDEXED                        ;21CC call BANKCALL_INDEXED
+       DATA >1223                                    ;21D0 inline: call BANKCOPY_COPY_BYTES in bank 2
+FILEIO_READ_FILE_NAME_LOOP2
+       JMP  FILEIO_READ_FILE_NUMBER_RETURN           ;21D2 go to FILEIO_READ_FILE_NUMBER_RETURN
+FILEIO_READ_FILE_NAME_ERR_NAME_TOO_LONG
+       LI   R0,>0603                                 ;21D4 error number: NAME TOO LONG
+       JMP  FILEIO_ERR_STRING_NUMBER_EXIT_21DE       ;21D8 go to FILEIO_ERR_STRING_NUMBER_EXIT_21DE
+*
+* --- FILEIO_ERR_STRING_NUMBER_EXIT
+* Called from 3 places
+FILEIO_ERR_STRING_NUMBER_EXIT
+       LI   R0,>0703                                 ;21DA error number: STRING-NUMBER MISMATCH
+FILEIO_ERR_STRING_NUMBER_EXIT_21DE
+       JMP  FILEIO_FILE_ERROR_LOOP4                  ;21DE go to FILEIO_FILE_ERROR_LOOP4
+*
+* --- FILEIO_READ_NAME_HERE
+* Read a file name, starting with the current token
+* Called from 1 place
+FILEIO_READ_NAME_HERE
+       DECT R10                                      ;21E0 make room on the return stack
+       MOV  R11,*R10                                 ;21E2 save the return address
+       JMP  FILEIO_READ_FILE_NAME_LOOP               ;21E4 go to FILEIO_READ_FILE_NAME_LOOP
+*
+* --- FILEIO_CLOSE_STATEMENT
+* Used for: statement CLOSE
+FILEIO_CLOSE_STATEMENT
+       BL   @FILEIO_READ_FILE_NUMBER                 ;21E6 call FILEIO_READ_FILE_NUMBER
+       MOV  R0,R0                                    ;21EA test R0 against zero
+       JNE  FILEIO_CLOSE_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT ;21EC if not equal (or not zero), go to FILEIO_CLOSE_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       MOV  @PAD_FAC,R0                              ;21EE copy PAD_FAC to R0
+       JEQ  FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR  ;21F2 if equal (or zero), go to FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR
+       LI   R0,>0003                                 ;21F4 R0 = >0003 (3)
+       CB   R8,@PRINT_DATA_23AE                      ;21F8 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       JNE  FILEIO_CLOSE_STATEMENT_CALL_OPERATION    ;21FC if not equal (or not zero), go to FILEIO_CLOSE_STATEMENT_CALL_OPERATION
+       BL   @TOKEN_FETCH_NEXT                        ;21FE call TOKEN_FETCH_NEXT
+       BL   @VALUE_EXPECT_TOKEN                      ;2202 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_2206
+       DATA >99C9                                    ;2206 inline: require token >99 (DELETE)
+       LI   R0,>0008                                 ;2208 R0 = >0008 (8)
+FILEIO_CLOSE_STATEMENT_CALL_OPERATION
+       BL   @BANKCALL_INDEXED                        ;220C call BANKCALL_INDEXED
+       DATA >1203                                    ;2210 inline: call FILE_OPERATION in bank 2
+       MOV  R0,R5                                    ;2212 copy R0 to R5
+       LI   R0,>0009                                 ;2214 R0 = >0009 (9)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;2218 call LINPUT_CALL_FILE_ROUTINE
+       MOV  R5,R0                                    ;221C copy R5 to R0
+       JNE  FILEIO_ERR_STRING_NUMBER_EXIT_21DE       ;221E if not equal (or not zero), go to FILEIO_ERR_STRING_NUMBER_EXIT_21DE
+       BL   @VALUE_TEST_STATEMENT_END                ;2220 call VALUE_TEST_STATEMENT_END
+       JNE  FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT ;2224 if not equal (or not zero), go to FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
+FILEIO_CLOSE_STATEMENT_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;2226 go to PARSE_EXPRESSION_GET_CHAT
+FILEIO_CLOSE_STATEMENT_GO_TO_FILE_ERROR
+       B    @FILEIO_FILE_ERROR                       ;222A go to FILEIO_FILE_ERROR
+FILEIO_CLOSE_STATEMENT_GO_TO_ERR_SYNTAX_EXIT
+       B    @FILEIO_ERR_SYNTAX_EXIT                  ;222E go to FILEIO_ERR_SYNTAX_EXIT
+FILEIO_CLOSE_STATEMENT_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT            ;2232 go to FILEIO_ERR_BAD_ARGUMENT_EXIT
+*
+* --- FILEIO_DELETE_STATEMENT
+* Used for: statement DELETE
+FILEIO_DELETE_STATEMENT
+       BL   @FILEIO_READ_NAME_HERE                   ;2236 call FILEIO_READ_NAME_HERE
+       LI   R0,>0008                                 ;223A R0 = >0008 (8)
+       CLR  @SYSDATA_PAB_OPCODE                      ;223E SYSDATA_PAB_OPCODE = 0
+       JMP  FILEIO_REC_FUNCTION_224E                 ;2242 go to FILEIO_REC_FUNCTION_224E
+*
+* --- FILEIO_REC_FUNCTION
+* Used for: function REC
+FILEIO_REC_FUNCTION
+       BL   @FILEIO_READ_FILE_NUMBER_ARG             ;2244 call FILEIO_READ_FILE_NUMBER_ARG
+       CLR  R2                                       ;2248 R2 = 0
+       LI   R0,>0007                                 ;224A R0 = >0007 (7)
+FILEIO_REC_FUNCTION_224E
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;224E call LINPUT_CALL_FILE_ROUTINE
+FILEIO_REC_FUNCTION_LOOP
+       MOVB @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;2252 copy byte SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>64]
+       JMP  FILEIO_CLOSE_STATEMENT_LOOP              ;2258 go to FILEIO_CLOSE_STATEMENT_LOOP
+*
+* --- FILEIO_EOF_FUNCTION
+* Used for: function EOF
+FILEIO_EOF_FUNCTION
+       BL   @FILEIO_READ_FILE_NUMBER_ARG             ;225A call FILEIO_READ_FILE_NUMBER_ARG
+       SETO R2                                       ;225E R2 = >FFFF (all bits on)
+       LI   R0,>0007                                 ;2260 R0 = >0007 (7)
+       BL   @LINPUT_CALL_FILE_ROUTINE                ;2264 call LINPUT_CALL_FILE_ROUTINE
+       MOV  @PAD_FAC,R1                              ;2268 copy PAD_FAC to R1
+       ANDI R1,>0003                                 ;226C keep only bits >0003 of R1
+       JEQ  FILEIO_EOF_FUNCTION_SET_FAC              ;2270 if equal (or zero), go to FILEIO_EOF_FUNCTION_SET_FAC
+       SETO R0                                       ;2272 R0 = >FFFF (all bits on)
+       SLA  R1,15                                    ;2274 shift R1 left by 15 bits
+       JOC  FILEIO_EOF_FUNCTION_SET_FAC              ;2276 if carry is set, go to FILEIO_EOF_FUNCTION_SET_FAC
+       NEG  R0                                       ;2278 negate R0
+FILEIO_EOF_FUNCTION_SET_FAC
+       MOV  R0,@PAD_FAC                              ;227A copy R0 to PAD_FAC
+       JMP  FILEIO_REC_FUNCTION_LOOP                 ;227E go to FILEIO_REC_FUNCTION_LOOP
+*
+* --- FILEIO_READ_OPTIONAL_NUMBER
+* Read a number if one follows, as in VARIABLE 80
+* Called from 2 places
+FILEIO_READ_OPTIONAL_NUMBER
+       DECT R10                                      ;2280 make room on the return stack
+       MOV  R11,*R10                                 ;2282 save the return address
+       BL   @TOKEN_FETCH_NEXT                        ;2284 call TOKEN_FETCH_NEXT
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;2288 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JEQ  FILEIO_READ_OPTIONAL_NUMBER_GO_TO_OPEN_STATEMENT_GET_CHAT ;228C if equal (or zero), go to FILEIO_READ_OPTIONAL_NUMBER_GO_TO_OPEN_STATEMENT_GET_CHAT
+       BL   @VALUE_TEST_STATEMENT_END                ;228E call VALUE_TEST_STATEMENT_END
+       JEQ  FILEIO_READ_OPTIONAL_NUMBER_GO_TO_OPEN_STATEMENT_GET_CHAT ;2292 if equal (or zero), go to FILEIO_READ_OPTIONAL_NUMBER_GO_TO_OPEN_STATEMENT_GET_CHAT
+       BL   @FILEIO_READ_NUMBER_HERE                 ;2294 call FILEIO_READ_NUMBER_HERE
+       JMP  FILEIO_READ_FILE_NAME_LOOP2              ;2298 go to FILEIO_READ_FILE_NAME_LOOP2
+FILEIO_READ_OPTIONAL_NUMBER_GO_TO_OPEN_STATEMENT_GET_CHAT
+       INCT R10                                      ;229A add 2 to R10
+       B    @FILEIO_OPEN_STATEMENT_GET_CHAT          ;229C go to FILEIO_OPEN_STATEMENT_GET_CHAT
+*
+* --- FILEIO_READ_FILE_NUMBER_ARG
+* Called from 2 places
+FILEIO_READ_FILE_NUMBER_ARG
+       DECT R10                                      ;22A0 make room on the return stack
+       MOV  R11,*R10                                 ;22A2 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;22A4 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_22A8
+       DATA >B7B4                                    ;22A8 inline: require token >B7 (()
+       BL   @PARSE_EXPRESSION                        ;22AA call PARSE_EXPRESSION
+FILEIO_DATA_22AE
+       DATA >B6EA                                    ;22AE inline: stop at token >B6 ()) or lower priority
+       BL   @FILEIO_FAC_TO_NUMBER_ARG                ;22B0 call FILEIO_FAC_TO_NUMBER_ARG
+       MOVB R0,R0                                    ;22B4 test byte R0 against zero
+       JNE  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22B6 if not equal (or not zero), go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+       MOVB @PAD_FAC+1,@SYSDATA_FILE_NUMBER          ;22B8 copy byte PAD_FAC+1 to SYSDATA_FILE_NUMBER
+       JEQ  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22BE if equal (or zero), go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+       BL   @VALUE_EXPECT_TOKEN                      ;22C0 call VALUE_EXPECT_TOKEN
+FILEIO_DATA_22C4
+       DATA >B6E6                                    ;22C4 inline: require token >B6 ())
+       JMP  FILEIO_READ_FILE_NUMBER_ARG_RETURN       ;22C6 go to FILEIO_READ_FILE_NUMBER_ARG_RETURN
+       DECT R10                                      ;22C8 make room on the return stack
+       MOV  R11,*R10                                 ;22CA save the return address
+       BL   @TOKEN_FETCH_NEXT                        ;22CC call TOKEN_FETCH_NEXT
+FILEIO_READ_FILE_NUMBER_ARG_LOOP
+       BL   @PARSE_EXPRESSION                        ;22D0 call PARSE_EXPRESSION
+FILEIO_DATA_22D4
+       DATA >B3C7                                    ;22D4 inline: stop at token >B3 (,) or lower priority
+FILEIO_READ_FILE_NUMBER_ARG_LOOP2
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;22D6 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  FILEIO_READ_NUMBER_HERE_GO_TO_ERR_STRING_NUMBER_EXIT ;22DC if equal (or zero), go to FILEIO_READ_NUMBER_HERE_GO_TO_ERR_STRING_NUMBER_EXIT
+       BL   @CONVERT_FAC_TO_INTEGER                  ;22DE call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;22E2 copy byte PAD_FAC_ERROR to R0
+       JNE  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22E6 if not equal (or not zero), go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+       MOV  @PAD_FAC,R0                              ;22E8 copy PAD_FAC to R0
+       JLT  FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR ;22EC if less, signed, go to FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+FILEIO_READ_FILE_NUMBER_ARG_RETURN
+       MOV  *R10+,R11                                ;22EE restore the return address
+       B    *R11                                     ;22F0 return to the caller
+FILEIO_READ_FILE_NUMBER_ARG_CALL_FILE_ERROR
+       BL   @FILEIO_FILE_ERROR                       ;22F2 call FILEIO_FILE_ERROR
+*
+* --- FILEIO_FAC_TO_NUMBER_ARG
+* Turn FAC into a whole number for the file routines
+* Called from 3 places
+FILEIO_FAC_TO_NUMBER_ARG
+       DECT R10                                      ;22F6 make room on the return stack
+       MOV  R11,*R10                                 ;22F8 save the return address
+       JMP  FILEIO_READ_FILE_NUMBER_ARG_LOOP2        ;22FA go to FILEIO_READ_FILE_NUMBER_ARG_LOOP2
+*
+* --- FILEIO_READ_NUMBER_HERE
+* Read a number, starting with the current token
+* Called from 1 place
+FILEIO_READ_NUMBER_HERE
+       DECT R10                                      ;22FC make room on the return stack
+       MOV  R11,*R10                                 ;22FE save the return address
+       JMP  FILEIO_READ_FILE_NUMBER_ARG_LOOP         ;2300 go to FILEIO_READ_FILE_NUMBER_ARG_LOOP
+FILEIO_READ_NUMBER_HERE_GO_TO_ERR_STRING_NUMBER_EXIT
+       B    @FILEIO_ERR_STRING_NUMBER_EXIT           ;2302 go to FILEIO_ERR_STRING_NUMBER_EXIT
+*
+* --- FILEIO_READ_REC_CLAUSE
+* Read ,REC and the record number if they follow
+* Called from 3 places
+FILEIO_READ_REC_CLAUSE
+       DECT R10                                      ;2306 make room on the return stack
+       MOV  R11,*R10                                 ;2308 save the return address
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;230A compare byte R8 with USING_READ_IMAGE_28C8+2
+       JNE  FILEIO_READ_REC_CLAUSE_233E              ;230E if not equal (or not zero), go to FILEIO_READ_REC_CLAUSE_233E
+       BL   @TOKEN_FETCH_NEXT                        ;2310 call TOKEN_FETCH_NEXT
+       CB   R8,@PRINT_DATA_23AE+1                    ;2314 compare byte R8 with PRINT_DATA_23AE+1 [>DE REC]
+       JNE  FILEIO_READ_REC_CLAUSE_2340              ;2318 if not equal (or not zero), go to FILEIO_READ_REC_CLAUSE_2340
+       BL   @TOKEN_FETCH_NEXT                        ;231A call TOKEN_FETCH_NEXT
+       MOV  @SYSDATA_PAB_OPCODE,R0                   ;231E copy SYSDATA_PAB_OPCODE to R0
+       SRL  R0,1                                     ;2322 shift R0 right by 1 bit
+       JNC  FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT ;2324 if carry is clear, go to FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       BL   @OUTPUT_FINISH_OPEN_RECORD               ;2326 call OUTPUT_FINISH_OPEN_RECORD
+       MOVB @SYSDATA_CONST_0001,@SYSDATA_FILE_NUMBER+1 ;232A copy byte SYSDATA_CONST_0001 to SYSDATA_FILE_NUMBER+1 [>00]
+       BL   @PARSE_EXPRESSION                        ;2330 call PARSE_EXPRESSION
+FILEIO_DATA_2334
+       DATA >B5FE                                    ;2334 inline: stop at token >B5 (:) or lower priority
+       BL   @FILEIO_FAC_TO_NUMBER_ARG                ;2336 call FILEIO_FAC_TO_NUMBER_ARG
+       MOV  R0,@SYSDATA_PAB_RECORD_NUMBER            ;233A copy R0 to SYSDATA_PAB_RECORD_NUMBER
+FILEIO_READ_REC_CLAUSE_233E
+       JMP  FILEIO_READ_FILE_NUMBER_ARG_RETURN       ;233E go to FILEIO_READ_FILE_NUMBER_ARG_RETURN
+FILEIO_READ_REC_CLAUSE_2340
+       MOV  *R10+,R11                                ;2340 restore the return address
+FILEIO_READ_REC_CLAUSE_LOOP
+       C    R11,R11                                  ;2342 compare R11 with R11
+       B    *R11                                     ;2344 return to the caller
+FILEIO_READ_REC_CLAUSE_GO_TO_ERR_BAD_ARGUMENT_EXIT
+       B    @FILEIO_ERR_BAD_ARGUMENT_EXIT            ;2346 go to FILEIO_ERR_BAD_ARGUMENT_EXIT

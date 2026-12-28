@@ -1,0 +1,372 @@
+* ======================================================================
+* Module SYSDATA - Cartridge RAM header, system variables and constants
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6000
+*
+* Visible from every bank. Holds the cartridge header, both software
+* stacks, bit masks, screen settings, the current file record and the
+* indexed-call tables. The loader and the card ROM expect this block at
+* >6000.
+*
+* Routines:
+*   SYSDATA_DATA_STACK_TOP
+*   SYSDATA_RETURN_STACK_TOP
+*   SYSDATA_CARD_ROM_TABLE
+*   SYSDATA_SCREEN_BLANK
+*   SYSDATA_MARGINS
+*   SYSDATA_SCREEN_WIDTH
+*   SYSDATA_LAST_ROW
+*   SYSDATA_CURRENT_BANK
+*   SYSDATA_PREVIOUS_BANK
+*   SYSDATA_FILE_RECORD
+*   SYSDATA_FILE_NUMBER
+*   SYSDATA_FILE_BUFFER
+*   SYSDATA_PAB_OPCODE
+*   SYSDATA_PAB_BUFFER
+*   SYSDATA_PAB_RECORD_LENGTH
+*   SYSDATA_PAB_RECORD_NUMBER
+*   SYSDATA_PAB_NAME_LENGTH
+*   SYSDATA_TYPE_STRING
+*   SYSDATA_TYPE_INTEGER
+*   SYSDATA_FLOAT_ROUTINES
+*   SYSDATA_CALL_TABLE
+*   SYSDATA_FILE_ROUTINES
+*   SYSDATA_SUBPROGRAM_TABLE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+       DATA >AA01                                    ;6000 constant, bytes 170 and 1
+SYSDATA_VAR_6002
+       DATA >0000                                    ;6002 constant 0
+       DATA >0000                                    ;6004 constant 0
+       DATA >6008                                    ;6006 constant, bytes 96 and 8
+       DATA >0000                                    ;6008 constant 0
+       DATA >601C                                    ;600A constant, bytes 96 and 28
+       DATA >0E31                                    ;600C constant, bytes 14 and 49
+       TEXT '28K BYTE O.S.'                          ;600E text
+       BYTE >80                                      ;601B byte value 128
+       DATA >020C                                    ;601C constant 524
+       DATA >1200                                    ;601E constant, bytes 18 and 0
+       DATA >1D00                                    ;6020 constant, bytes 29 and 0
+       DATA >C060                                    ;6022 constant, bytes 192 and 96
+       DATA >400A                                    ;6024 constant, bytes 64 and 10
+       DATA >05C1                                    ;6026 constant, bytes 5 and 193
+       DATA >C051                                    ;6028 constant, bytes 192 and 81
+       DATA >04C8                                    ;602A constant, bytes 4 and 200
+       DATA >8C71                                    ;602C constant, bytes 140 and 113
+       DATA >0451                                    ;602E constant, bytes 4 and 81
+       DATA >0B0F                                    ;6030 constant, bytes 11 and 15
+       DATA >0F0F                                    ;6032 constant, bytes 15 and 15
+       DATA >0004                                    ;6034 constant 4
+       DATA >0000                                    ;6036 constant 0
+       DATA >02F2                                    ;6038 constant 754
+       DATA >A004                                    ;603A constant, bytes 160 and 4
+       DATA >1018                                    ;603C constant, bytes 16 and 24
+*
+* --- SYSDATA_DATA_STACK_TOP
+SYSDATA_DATA_STACK_TOP
+       DATA >F0F0                                    ;603E constant, bytes 240 and 240
+       DATA >0F0F                                    ;6040 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6042 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6044 constant, bytes 15 and 15
+       DATA >2F0F                                    ;6046 constant, bytes 47 and 15
+       DATA >B0F0                                    ;6048 constant, bytes 176 and 240
+       DATA >B874                                    ;604A constant, bytes 184 and 116
+       DATA >B4F0                                    ;604C constant, bytes 180 and 240
+       DATA >D0F8                                    ;604E constant, bytes 208 and 248
+       DATA >0F0F                                    ;6050 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6052 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6054 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6056 constant, bytes 15 and 15
+       DATA >60F0                                    ;6058 constant, bytes 96 and 240
+       DATA >C0E4                                    ;605A constant, bytes 192 and 228
+       DATA >F0F0                                    ;605C constant, bytes 240 and 240
+       DATA >F0F0                                    ;605E constant, bytes 240 and 240
+       DATA >0F0F                                    ;6060 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6062 constant, bytes 15 and 15
+       DATA >0F0F                                    ;6064 constant, bytes 15 and 15
+       DATA >0F8F                                    ;6066 constant, bytes 15 and 143
+       DATA >F0F0                                    ;6068 constant, bytes 240 and 240
+       DATA >F0D2                                    ;606A constant, bytes 240 and 210
+       DATA >F0F0                                    ;606C constant, bytes 240 and 240
+       DATA >F0F1                                    ;606E constant, bytes 240 and 241
+       DATA >0F0F                                    ;6070 constant, bytes 15 and 15
+       DATA BANKCALL_INDEXED_RETURN                  ;6072 address of BANKCALL_INDEXED_RETURN
+       DATA STRINGFN_ALLOCATE_GET_TYPE_STRING        ;6074 address of STRINGFN_ALLOCATE_GET_TYPE_STRING
+       DATA OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT   ;6076 address of OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
+       DATA FILEOP_WRITE_PAB_FROM_R1_6D42            ;6078 address of FILEOP_WRITE_PAB_FROM_R1_6D42
+       DATA PEEKLOAD_CALL_LOAD_EDFC                  ;607A address of PEEKLOAD_CALL_LOAD_EDFC
+       DATA PARSE_NEXT_STATEMENT_D2B4                ;607C address of PARSE_NEXT_STATEMENT_D2B4
+*
+* --- SYSDATA_RETURN_STACK_TOP
+SYSDATA_RETURN_STACK_TOP
+       DATA SYSCALL_CALL_JOYST_E4F0                  ;607E address of SYSCALL_CALL_JOYST_E4F0
+*
+* --- SYSDATA_CARD_ROM_TABLE
+* Must stay at >6080. The card ROM jumps through words 0, 2 and 4 of this table
+* (functions 0, 1 and 2). The words between them are variables.
+SYSDATA_CARD_ROM_TABLE
+       DATA SOUND_BEEP                               ;6080 card ROM function 0
+SYSDATA_VAR_6082
+       DATA >0000                                    ;6082 constant 0
+       DATA SOUND_HONK                               ;6084 card ROM function 1
+SYSDATA_VAR_6086
+       DATA >0000                                    ;6086 constant 0
+       DATA KEYSCAN_SCAN_KEYBOARD                    ;6088 card ROM function 2
+SYSDATA_VAR_608A
+       DATA >0000                                    ;608A constant 0
+       DATA FILE_OPERATION                           ;608C address of FILE_OPERATION
+SYSDATA_VAR_608E
+       DATA >0000                                    ;608E constant 0
+SYSDATA_CONST_8000
+       DATA >8000                                    ;6090 constant, bytes 128 and 0
+SYSDATA_CONST_4000
+       DATA >4000                                    ;6092 constant, bytes 64 and 0
+SYSDATA_CONST_2000
+       DATA >2000                                    ;6094 constant, bytes 32 and 0
+SYSDATA_CONST_1000
+       DATA >1000                                    ;6096 constant, bytes 16 and 0
+SYSDATA_CONST_0800
+       DATA >0800                                    ;6098 constant, bytes 8 and 0
+       DATA >0400                                    ;609A constant, bytes 4 and 0
+       DATA >0200                                    ;609C constant 512
+       DATA >0100                                    ;609E constant 256
+SYSDATA_CONST_0080
+       DATA >0080                                    ;60A0 constant 128
+       DATA >0040                                    ;60A2 constant 64
+       DATA >0020                                    ;60A4 constant 32
+       DATA >0010                                    ;60A6 constant 16
+SYSDATA_CONST_0008
+       DATA >0008                                    ;60A8 constant 8
+SYSDATA_CONST_0004
+       DATA >0004                                    ;60AA constant 4
+SYSDATA_CONST_0002
+       DATA >0002                                    ;60AC constant 2
+SYSDATA_CONST_0001
+       DATA >0001                                    ;60AE constant 1
+SYSDATA_VAR_60B0
+       DATA >0001                                    ;60B0 constant 1
+SYSDATA_VAR_60B2
+       DATA >02E0                                    ;60B2 constant 736
+SYSDATA_VAR_60B4
+       DATA >02FE                                    ;60B4 constant 766
+*
+* --- SYSDATA_SCREEN_BLANK
+SYSDATA_SCREEN_BLANK
+       DATA >6020                                    ;60B6 constant, bytes 96 and 32
+       DATA >0005                                    ;60B8 constant 5
+*
+* --- SYSDATA_MARGINS
+SYSDATA_MARGINS
+       DATA >0202                                    ;60BA constant 514
+*
+* --- SYSDATA_SCREEN_WIDTH
+SYSDATA_SCREEN_WIDTH
+       DATA >0020                                    ;60BC constant 32
+*
+* --- SYSDATA_LAST_ROW
+SYSDATA_LAST_ROW
+       DATA >0017                                    ;60BE constant 23
+SYSDATA_VAR_60C0
+       DATA >1F1E                                    ;60C0 constant, bytes 31 and 30
+SYSDATA_VAR_60C2
+       DATA >0000                                    ;60C2 constant 0
+       DATA >00A8                                    ;60C4 constant 168
+SYSDATA_VAR_60C6
+       DATA >013E                                    ;60C6 constant 318
+SYSDATA_VAR_60C8
+       DATA >023F                                    ;60C8 constant 575
+SYSDATA_VAR_60CA
+       DATA >200D                                    ;60CA constant, bytes 32 and 13
+SYSDATA_VAR_60CC
+       DATA >0544                                    ;60CC constant, bytes 5 and 68
+       DATA >534B                                    ;60CE constant, bytes 83 and 75
+       DATA >312E                                    ;60D0 constant, bytes 49 and 46
+       DATA >0000                                    ;60D2 constant 0
+       DATA >0000                                    ;60D4 constant 0
+       DATA >0000                                    ;60D6 constant 0
+       DATA >0000                                    ;60D8 constant 0
+       DATA >0000                                    ;60DA constant 0
+*
+* --- SYSDATA_CURRENT_BANK
+SYSDATA_CURRENT_BANK
+       DATA >0000                                    ;60DC constant 0
+*
+* --- SYSDATA_PREVIOUS_BANK
+SYSDATA_PREVIOUS_BANK
+       DATA >0003                                    ;60DE constant 3
+*
+* --- SYSDATA_FILE_RECORD
+SYSDATA_FILE_RECORD
+       DATA >0000                                    ;60E0 constant 0
+*
+* --- SYSDATA_FILE_NUMBER
+SYSDATA_FILE_NUMBER
+       DATA >0000                                    ;60E2 constant 0
+*
+* --- SYSDATA_FILE_BUFFER
+SYSDATA_FILE_BUFFER
+       DATA >0000                                    ;60E4 constant 0
+SYSDATA_VAR_60E6
+       DATA >001C                                    ;60E6 constant 28
+       DATA >0000                                    ;60E8 constant 0
+       DATA >0000                                    ;60EA constant 0
+       DATA >0000                                    ;60EC constant 0
+*
+* --- SYSDATA_PAB_OPCODE
+SYSDATA_PAB_OPCODE
+       DATA >0004                                    ;60EE constant 4
+*
+* --- SYSDATA_PAB_BUFFER
+SYSDATA_PAB_BUFFER
+       DATA >101C                                    ;60F0 constant, bytes 16 and 28
+*
+* --- SYSDATA_PAB_RECORD_LENGTH
+SYSDATA_PAB_RECORD_LENGTH
+       DATA >5000                                    ;60F2 constant, bytes 80 and 0
+*
+* --- SYSDATA_PAB_RECORD_NUMBER
+SYSDATA_PAB_RECORD_NUMBER
+       DATA >0000                                    ;60F4 constant 0
+*
+* --- SYSDATA_PAB_NAME_LENGTH
+SYSDATA_PAB_NAME_LENGTH
+       DATA >0012                                    ;60F6 constant 18
+       TEXT 'WDS1.139.SAVXB/OBJ'                     ;60F8 text
+       BSS  20                                       ;610A reserve 20 bytes
+SYSDATA_VAR_611E
+       DATA >0F0F                                    ;611E constant, bytes 15 and 15
+SYSDATA_CONST_0020
+       DATA >0020                                    ;6120 constant 32
+       DATA >001C                                    ;6122 constant 28
+SYSDATA_CONST_001C
+       DATA >001C                                    ;6124 constant 28
+*
+* --- SYSDATA_TYPE_STRING
+SYSDATA_TYPE_STRING
+       DATA >6500                                    ;6126 constant, bytes 101 and 0
+*
+* --- SYSDATA_TYPE_INTEGER
+SYSDATA_TYPE_INTEGER
+       DATA >6400                                    ;6128 constant, bytes 100 and 0
+SYSDATA_CONST_00FF
+       DATA >00FF                                    ;612A constant 255
+SYSDATA_CONST_0003
+       DATA >0003                                    ;612C constant 3
+*
+* --- SYSDATA_FLOAT_ROUTINES
+SYSDATA_FLOAT_ROUTINES
+       DATA ARITH_CALL_63F4                          ;612E address of ARITH_CALL_63F4
+       DATA >0D80                                    ;6130 constant, bytes 13 and 128
+       DATA >0D7C                                    ;6132 constant, bytes 13 and 124
+       DATA >0E88                                    ;6134 constant, bytes 14 and 136
+       DATA >0FF4                                    ;6136 constant, bytes 15 and 244
+       DATA >0D50                                    ;6138 constant, bytes 13 and 80
+       DATA ARITH_INTEGER_ADD                        ;613A address of ARITH_INTEGER_ADD
+       DATA ARITH_INTEGER_SUBTRACT                   ;613C address of ARITH_INTEGER_SUBTRACT
+       DATA ARITH_INTEGER_MULTIPLY                   ;613E address of ARITH_INTEGER_MULTIPLY
+       DATA ARITH_INTEGER_DIVIDE                     ;6140 address of ARITH_INTEGER_DIVIDE
+       DATA ARITH_INTEGER_COMPARE                    ;6142 address of ARITH_INTEGER_COMPARE
+*
+* --- SYSDATA_CALL_TABLE
+SYSDATA_CALL_TABLE
+       DATA CARDROM_ENTER                            ;6144 call index >00
+       DATA CARDROM_ENTER                            ;6146 call index >01
+       DATA CARDROM_ENTER                            ;6148 call index >02
+       DATA FILE_OPERATION                           ;614A call index >03
+       DATA NAMEFIND_SUBPROGRAM                      ;614C call index >04
+       DATA LINEFIND_SEARCH                          ;614E call index >05
+       DATA PRESCAN_SCAN_PROGRAM                     ;6150 call index >06
+       DATA NAMEFIND_VARIABLE                        ;6152 call index >07
+       DATA FETCHVAL_TO_FAC                          ;6154 call index >08
+       DATA BANKCALL_INDEXED_RETURN                  ;6156 call index >09
+       DATA STRINGMEM_ALLOCATE                       ;6158 call index >0A
+       DATA TOKENIZE_LINE                            ;615A call index >0B
+       DATA LISTLINE_EXPAND_LINE                     ;615C call index >0C
+       DATA SOUND_POLL_INTERRUPTS                    ;615E call index >0D
+       DATA MOVE_START_MACHINE_PROGRAM               ;6160 call index >0E
+       DATA MOVE_CALL_DEVICE_SUBPROGRAM              ;6162 call index >0F
+       DATA VDP_CLEAR_SCREEN                         ;6164 call index >10
+       DATA VDP_SCROLL_SCREEN                        ;6166 call index >11
+       DATA VDP_WRITE_BYTE                           ;6168 call index >12
+       DATA VDP_READ_BYTE                            ;616A call index >13
+       DATA VDP_WRITE_BLOCK                          ;616C call index >14
+       DATA VDP_READ_BLOCK                           ;616E call index >15
+       DATA VDP_CLEAR_LINES                          ;6170 call index >16
+       DATA VDP_BLANK_LINE_BUFFER                    ;6172 call index >17
+       DATA OBJLOAD_LOAD_FILE                        ;6174 call index >18
+       DATA ASMRUN_LINK                              ;6176 call index >19
+       DATA LOWMEM_LOAD_LOW_MEMORY                   ;6178 call index >1A
+       DATA NUMFORMAT_FAC_TO_TEXT                    ;617A call index >1B
+       DATA DIRCHANGE_CHANGE_DIRECTORY               ;617C call index >1C
+       DATA MOVE_VDP_WRITE_BANKED                    ;617E call index >1D
+       DATA ROMTEXT_FIND_SUBSTRING                   ;6180 call index >1E
+       DATA ROMTEXT_REMOVE_SPACES                    ;6182 call index >1F
+       DATA MOVE_VDP_READ_BANKED                     ;6184 call index >20
+       DATA MEMINIT_CLEAR_VARIABLES                  ;6186 call index >21
+       DATA MEMINIT_FILE_TABLE                       ;6188 call index >22
+       DATA BANKCOPY_COPY_BYTES                      ;618A call index >23
+       DATA BANKCOPY_READ_WORD                       ;618C call index >24
+       DATA BANKCOPY_READ_BYTE                       ;618E call index >25
+       DATA BANKCOPY_WRITE_BYTE                      ;6190 call index >26
+       DATA BANKCOPY_WRITE_WORD                      ;6192 call index >27
+       DATA MEMINIT_CLEAR_VALUE_STACK                ;6194 call index >28
+       DATA MOVE_WORDS_DOWNWARD                      ;6196 call index >29
+       DATA MOVE_WORDS_UPWARD                        ;6198 call index >2A
+       DATA BANKCALL_INDEXED_RETURN                  ;619A call index >2B
+       DATA SPEECH_SAY                               ;619C call index >2C
+       DATA SPEECH_SPGET                             ;619E call index >2D
+       DATA MEMINIT_CLEAR_FREE_MEMORY                ;61A0 call index >2E
+       DATA BANKCALL_INDEXED_RETURN                  ;61A2 call index >2F
+*
+* --- SYSDATA_FILE_ROUTINES
+SYSDATA_FILE_ROUTINES
+       DATA FILEOP_LOAD                              ;61A4 file operation 0
+       DATA FILEOP_SAVE                              ;61A6 file operation 1
+       DATA FILEOP_OPEN                              ;61A8 file operation 2
+       DATA FILEOP_CLOSE                             ;61AA file operation 3
+       DATA FILEOP_WRITE                             ;61AC file operation 4
+       DATA FILEOP_READ                              ;61AE file operation 5
+       DATA FILEOP_RESTORE                           ;61B0 file operation 6
+       DATA FILE_STATUS                              ;61B2 file operation 7
+       DATA FILEOP_DELETE                            ;61B4 file operation 8
+       DATA FILE_RELEASE                             ;61B6 file operation 9
+       DATA FILE_SELECT                              ;61B8 file operation 10
+       DATA FILE_STORE_RECORD                        ;61BA file operation 11
+       DATA FILE_CLOSE_ALL                           ;61BC file operation 12
+       DATA FILE_CLOSE_ALL_GET_FILE_NUMBER           ;61BE file operation 13
+*
+* --- SYSDATA_SUBPROGRAM_TABLE
+SYSDATA_SUBPROGRAM_TABLE
+       DATA SPRITE_CALL_DELSPRITE                    ;61C0 subprogram routine 0 in bank 2
+       DATA SPRITE_CALL_DISTANCE                     ;61C2 subprogram routine 1 in bank 2
+       DATA DRAW_CALL_DRAWTO                         ;61C4 subprogram routine 2 in bank 2
+       DATA FILL_CALL_FILL                           ;61C6 subprogram routine 3 in bank 2
+       DATA CHARIO_CALL_GCHAR                        ;61C8 subprogram routine 4 in bank 2
+       DATA CHARIO_CALL_HCHAR                        ;61CA subprogram routine 5 in bank 2
+       DATA SPRITE_CALL_LOCATE                       ;61CC subprogram routine 6 in bank 2
+       DATA SPRITE_CALL_MAGNIFY                      ;61CE subprogram routine 7 in bank 2
+       DATA SPRITE_CALL_MOTION                       ;61D0 subprogram routine 8 in bank 2
+       DATA SPRITE_CALL_PATTERN                      ;61D2 subprogram routine 9 in bank 2
+       DATA DRAW_CALL_RECTANGLE                      ;61D4 subprogram routine 10 in bank 2
+       DATA DRAW_CALL_POINT                          ;61D6 subprogram routine 11 in bank 2
+       DATA CHARCOLOR_CALL_SCREEN                    ;61D8 subprogram routine 12 in bank 2
+       DATA SPRITE_CALL_SPRITE                       ;61DA subprogram routine 13 in bank 2
+       DATA CHARIO_CALL_VCHAR                        ;61DC subprogram routine 14 in bank 2
+       DATA CHARIO_CALL_CHAR                         ;61DE subprogram routine 15 in bank 2
+       DATA CHARCOLOR_CALL_CHARPAT                   ;61E0 subprogram routine 16 in bank 2
+       DATA CHARCOLOR_CALL_CHARSET                   ;61E2 subprogram routine 17 in bank 2
+       DATA CHARCOLOR_CALL_CLEAR                     ;61E4 subprogram routine 18 in bank 2
+       DATA SPRITE_CALL_COINC                        ;61E6 subprogram routine 19 in bank 2
+       DATA CHARCOLOR_CALL_COLOR                     ;61E8 subprogram routine 20 in bank 2
+       DATA CHARCOLOR_CALL_DCOLOR                    ;61EA subprogram routine 21 in bank 2
+       DATA GFXMODE_SET_VIDEO_REGISTERS_CALL_SET_VIDEO_POINTERS ;61EC subprogram routine 22 in bank 2
+       DATA GFXMODE_SET_VIDEO_REGISTERS_CALL_SET_VIDEO_POINTERS2 ;61EE subprogram routine 23 in bank 2
+       DATA GFXMODE_CALL_GRAPHICS                    ;61F0 subprogram routine 24 in bank 2
+       DATA DRAWLINE_CALL_CIRCLE                     ;61F2 subprogram routine 25 in bank 2
+       DATA DRAW_CALL_DRAW                           ;61F4 subprogram routine 26 in bank 2
+       DATA GFXMODE_CALL_MARGINS                     ;61F6 subprogram routine 27 in bank 2
+       DATA CHARIO_CALL_WRITE                        ;61F8 subprogram routine 28 in bank 2
+       DATA SPRITE_CALL_POSITION                     ;61FA subprogram routine 29 in bank 2
+       DATA GFXMODE_SET_VIDEO_REGISTERS              ;61FC subprogram routine 30 in bank 2
+       DATA >0F0F                                    ;61FE constant, bytes 15 and 15

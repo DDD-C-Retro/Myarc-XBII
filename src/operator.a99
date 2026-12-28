@@ -1,0 +1,512 @@
+* ======================================================================
+* Module OPERATOR - Operators and numeric functions
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >D9E4
+*
+* Comparison, arithmetic and logical operators, and the entry points of
+* the numeric functions.
+*
+* Routines:
+*   OPERATOR_LESS_OPERATOR
+*   OPERATOR_GREATER_OPERATOR
+*   OPERATOR_EQUAL_OPERATOR
+*   OPERATOR_PLUS_OPERATOR
+*   OPERATOR_MINUS_OPERATOR
+*   OPERATOR_MULTIPLY_OPERATOR
+*   OPERATOR_DIVIDE_OPERATOR
+*   OPERATOR_ABS_FUNCTION
+*   OPERATOR_ATN_FUNCTION
+*   OPERATOR_COS_FUNCTION
+*   OPERATOR_EXP_FUNCTION
+*   OPERATOR_INT_FUNCTION
+*   OPERATOR_LOG_FUNCTION
+*   OPERATOR_SGN_FUNCTION
+*   OPERATOR_ERR_STRING_NUMBER_EXIT
+*   OPERATOR_ERR_SYNTAX_EXIT
+*   OPERATOR_SIN_FUNCTION
+*   OPERATOR_SQR_FUNCTION
+*   OPERATOR_POWER_OPERATOR
+*   OPERATOR_TAN_FUNCTION
+*   OPERATOR_CHECK_STACKS
+*   OPERATOR_AND_OPERATOR
+*   OPERATOR_OR_OPERATOR
+*   OPERATOR_NOT_FUNCTION
+*   OPERATOR_XOR_OPERATOR
+*   OPERATOR_OPEN_PAREN_FUNCTION
+*   OPERATOR_MINUS_FUNCTION
+*   OPERATOR_PLUS_FUNCTION
+*   OPERATOR_OPERANDS_TO_INTEGER
+*   OPERATOR_QUOTED_STRING
+*   OPERATOR_UNQUOTED_NUMBER
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- OPERATOR_LESS_OPERATOR
+* Used for: operator <
+OPERATOR_LESS_OPERATOR
+       LI   R2,>0002                                 ;D9E4 R2 = >0002 (2)
+       CB   R8,@OPERATOR_DATA_DADE+1                 ;D9E8 compare byte R8 with OPERATOR_DATA_DADE+1 [>C0 >]
+       JNE  OPERATOR_GREATER_OPERATOR_D9F6           ;D9EC if not equal (or not zero), go to OPERATOR_GREATER_OPERATOR_D9F6
+       DECT R2                                       ;D9EE subtract 2 from R2
+       JMP  OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT ;D9F0 go to OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT
+*
+* --- OPERATOR_GREATER_OPERATOR
+* Used for: operator >
+OPERATOR_GREATER_OPERATOR
+       LI   R2,>0004                                 ;D9F2 R2 = >0004 (4)
+OPERATOR_GREATER_OPERATOR_D9F6
+       CB   R8,@SYSCALL_DATA_E682+1                  ;D9F6 compare byte R8 with SYSCALL_DATA_E682+1 [>BE =]
+       JNE  OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT ;D9FA if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_GREATER_OPERATOR_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;D9FC call TOKEN_FETCH_NEXT
+       JMP  OPERATOR_EQUAL_OPERATOR_DA04             ;DA00 go to OPERATOR_EQUAL_OPERATOR_DA04
+*
+* --- OPERATOR_EQUAL_OPERATOR
+* Used for: operator =
+OPERATOR_EQUAL_OPERATOR
+       SETO R2                                       ;DA02 R2 = >FFFF (all bits on)
+OPERATOR_EQUAL_OPERATOR_DA04
+       INC  R2                                       ;DA04 add 1 to R2
+OPERATOR_EQUAL_OPERATOR_CALL_PUSH_LEFT_AND_PARSE_RIGHT
+       DECT R9                                       ;DA06 make room on the data stack
+       MOV  R2,*R9                                   ;DA08 push R2 on the data stack
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DA0A call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+       DATA >C000                                    ;DA0E inline: argument for the call above
+       MOV  *R9+,R4                                  ;DA10 pop from the data stack to R4
+       MOVB @OPERATOR_DATA_DA5E(R4),R14              ;DA12 copy byte entry R4 of OPERATOR_DATA_DA5E to R14
+       SRA  R14,8                                    ;DA16 shift R14 right, keeping the sign by 8 bits
+       MOV  @PAD_VALUE_STACK,R6                      ;DA18 copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SYSDATA_TYPE_STRING          ;DA1C compare the byte at R6+2 with SYSDATA_TYPE_STRING [>65 'e']
+       JNE  OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC  ;DA22 if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DA24 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC  ;DA2A if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC
+       JMP  OPERATOR_EQUAL_OPERATOR_GET_FAC          ;DA2C go to OPERATOR_EQUAL_OPERATOR_GET_FAC
+OPERATOR_EQUAL_OPERATOR_CALL_ARITHMETIC
+       BL   @ARITH_CALL                              ;DA2E call ARITH_CALL
+       DATA >0F00                                    ;DA32 inline: operation 15 (compare with stack value)
+OPERATOR_EQUAL_OPERATOR_LOOP
+       B    @OPERATOR_EQUAL_OPERATOR_DA38(R14)       ;DA34 go to entry R14 of OPERATOR_EQUAL_OPERATOR_DA38
+OPERATOR_EQUAL_OPERATOR_DA38
+       JGT  OPERATOR_EQUAL_OPERATOR_DA42             ;DA38 if greater, signed, go to OPERATOR_EQUAL_OPERATOR_DA42
+       JEQ  OPERATOR_EQUAL_OPERATOR_DA42             ;DA3A if equal (or zero), go to OPERATOR_EQUAL_OPERATOR_DA42
+OPERATOR_EQUAL_OPERATOR_LOOP2
+       CLR  R4                                       ;DA3C R4 = 0
+       JMP  OPERATOR_EQUAL_OPERATOR_DA46             ;DA3E go to OPERATOR_EQUAL_OPERATOR_DA46
+       JEQ  OPERATOR_EQUAL_OPERATOR_LOOP2            ;DA40 if equal (or zero), go to OPERATOR_EQUAL_OPERATOR_LOOP2
+OPERATOR_EQUAL_OPERATOR_DA42
+       LI   R4,>BFFF                                 ;DA42 R4 = >BFFF
+OPERATOR_EQUAL_OPERATOR_DA46
+       LI   R3,PAD_FAC                               ;DA46 R3 = address of PAD_FAC
+       MOV  R4,*R3+                                  ;DA4A copy R4 to the value at R3 (then step R3)
+       CLR  *R3+                                     ;DA4C the value at R3 (then step R3) = 0
+       CLR  *R3+                                     ;DA4E the value at R3 (then step R3) = 0
+       CLR  *R3                                      ;DA50 the value at R3 = 0
+       JMP  OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT ;DA52 go to OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
+       JEQ  OPERATOR_EQUAL_OPERATOR_DA42             ;DA54 if equal (or zero), go to OPERATOR_EQUAL_OPERATOR_DA42
+       JLT  OPERATOR_EQUAL_OPERATOR_DA42             ;DA56 if less, signed, go to OPERATOR_EQUAL_OPERATOR_DA42
+       JMP  OPERATOR_EQUAL_OPERATOR_LOOP2            ;DA58 go to OPERATOR_EQUAL_OPERATOR_LOOP2
+       JGT  OPERATOR_EQUAL_OPERATOR_DA42             ;DA5A if greater, signed, go to OPERATOR_EQUAL_OPERATOR_DA42
+       JMP  OPERATOR_EQUAL_OPERATOR_LOOP2            ;DA5C go to OPERATOR_EQUAL_OPERATOR_LOOP2
+OPERATOR_DATA_DA5E
+       DATA >0208                                    ;DA5E constant 520
+       DATA >1E1C                                    ;DA60 constant, bytes 30 and 28
+       DATA >2200                                    ;DA62 constant, bytes 34 and 0
+OPERATOR_EQUAL_OPERATOR_GET_FAC
+       MOV  @PAD_FAC+4,R15                           ;DA64 copy PAD_FAC+4 to R15
+       MOV  @PAD_FAC+6,R7                            ;DA68 copy PAD_FAC+6 to R7
+       BL   @VALUE_POP_TO_FAC                        ;DA6C call VALUE_POP_TO_FAC
+       MOV  @PAD_FAC+4,R4                            ;DA70 copy PAD_FAC+4 to R4
+       MOV  @PAD_FAC+6,R6                            ;DA74 copy PAD_FAC+6 to R6
+       MOV  R6,R5                                    ;DA78 copy R6 to R5
+       C    R6,R7                                    ;DA7A compare R6 with R7
+       JLT  OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE   ;DA7C if less, signed, go to OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
+       MOV  R7,R5                                    ;DA7E copy R7 to R5
+       JEQ  OPERATOR_EQUAL_OPERATOR_DAA0             ;DA80 if equal (or zero), go to OPERATOR_EQUAL_OPERATOR_DAA0
+OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
+       MOV  R15,R0                                   ;DA82 copy R15 to R0
+       INC  R15                                      ;DA84 add 1 to R15
+       BL   @BANKCALL_INDEXED                        ;DA86 call BANKCALL_INDEXED
+       DATA >1225                                    ;DA8A inline: call BANKCOPY_READ_BYTE in bank 2
+       MOV  R1,R3                                    ;DA8C copy R1 to R3
+       MOV  R4,R0                                    ;DA8E copy R4 to R0
+       INC  R4                                       ;DA90 add 1 to R4
+       BL   @BANKCALL_INDEXED                        ;DA92 call BANKCALL_INDEXED
+       DATA >1225                                    ;DA96 inline: call BANKCOPY_READ_BYTE in bank 2
+       CB   R1,R3                                    ;DA98 compare byte R1 with R3
+       JNE  OPERATOR_EQUAL_OPERATOR_LOOP             ;DA9A if not equal (or not zero), go to OPERATOR_EQUAL_OPERATOR_LOOP
+       DEC  R5                                       ;DA9C subtract 1 from R5
+       JGT  OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE   ;DA9E if greater, signed, go to OPERATOR_EQUAL_OPERATOR_CALL_READ_BYTE
+OPERATOR_EQUAL_OPERATOR_DAA0
+       C    R6,R7                                    ;DAA0 compare R6 with R7
+       JMP  OPERATOR_EQUAL_OPERATOR_LOOP             ;DAA2 go to OPERATOR_EQUAL_OPERATOR_LOOP
+*
+* --- OPERATOR_PLUS_OPERATOR
+* Used for: operator +
+OPERATOR_PLUS_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DAA4 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DAA8
+       DATA >C285                                    ;DAA8 inline: argument for the call above
+       LI   R2,>0B00                                 ;DAAA R2 = >0B00
+OPERATOR_PLUS_OPERATOR_LOOP
+       CLR  @PAD_FAC_ERROR                           ;DAAE PAD_FAC_ERROR = 0
+       BL   @ARITH_CALL_R1                           ;DAB2 call ARITH_CALL_R1
+       MOVB @PAD_FAC_ERROR,R2                        ;DAB6 copy byte PAD_FAC_ERROR to R2
+       JEQ  OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT ;DABA if equal (or zero), go to OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
+       BL   @ERROR_WARNING                           ;DABC call ERROR_WARNING
+       DATA >2900                                    ;DAC0 inline: argument for the call above
+OPERATOR_PLUS_OPERATOR_GO_TO_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DAC2 go to PARSE_EXPRESSION_GET_CHAT
+       LI   R0,>0703                                 ;DAC6 error number: STRING-NUMBER MISMATCH
+       BL   @ERROR_REPORT                            ;DACA call ERROR_REPORT
+*
+* --- OPERATOR_MINUS_OPERATOR
+* Used for: operator -
+OPERATOR_MINUS_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DACE call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DAD2
+       DATA >C28E                                    ;DAD2 inline: argument for the call above
+       LI   R2,>0C00                                 ;DAD4 R2 = >0C00
+       JMP  OPERATOR_PLUS_OPERATOR_LOOP              ;DAD8 go to OPERATOR_PLUS_OPERATOR_LOOP
+*
+* --- OPERATOR_MULTIPLY_OPERATOR
+* Used for: operator *
+OPERATOR_MULTIPLY_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DADA call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DADE
+       DATA >C4C0                                    ;DADE inline: argument for the call above
+       LI   R2,>0D00                                 ;DAE0 R2 = >0D00
+       JMP  OPERATOR_PLUS_OPERATOR_LOOP              ;DAE4 go to OPERATOR_PLUS_OPERATOR_LOOP
+*
+* --- OPERATOR_DIVIDE_OPERATOR
+* Used for: operator /
+OPERATOR_DIVIDE_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DAE6 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DAEA
+       DATA >C496                                    ;DAEA inline: argument for the call above
+       LI   R2,>0E00                                 ;DAEC R2 = >0E00
+       JMP  OPERATOR_PLUS_OPERATOR_LOOP              ;DAF0 go to OPERATOR_PLUS_OPERATOR_LOOP
+*
+* --- OPERATOR_ABS_FUNCTION
+* Used for: function ABS
+OPERATOR_ABS_FUNCTION
+       CB   R8,@OPERATOR_DATA_DC78                   ;DAF2 compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DAF6 if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
+       BL   @PARSE_EXPRESSION                        ;DAF8 call PARSE_EXPRESSION
+       DATA >CB63                                    ;DAFC inline: stop at token >CB (ABS) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DAFE compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  OPERATOR_ERR_STRING_NUMBER_EXIT          ;DB04 if equal (or zero), go to OPERATOR_ERR_STRING_NUMBER_EXIT
+       ABS  @PAD_FAC                                 ;DB06 make PAD_FAC positive
+OPERATOR_ABS_FUNCTION_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DB0A go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- OPERATOR_ATN_FUNCTION
+* Used for: function ATN
+OPERATOR_ATN_FUNCTION
+       LI   R2,MATHFN_ARCTANGENT                     ;DB0E R2 = address of MATHFN_ARCTANGENT
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB12 go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_COS_FUNCTION
+* Used for: function COS
+OPERATOR_COS_FUNCTION
+       LI   R2,MATHFN_ADD_HALF_PI                    ;DB14 R2 = address of MATHFN_ADD_HALF_PI
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB18 go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_EXP_FUNCTION
+* Used for: function EXP
+OPERATOR_EXP_FUNCTION
+       LI   R2,MATHFN_EXPONENTIAL                    ;DB1A R2 = address of MATHFN_EXPONENTIAL
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB1E go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_INT_FUNCTION
+* Used for: function INT
+OPERATOR_INT_FUNCTION
+       LI   R2,MATHTOOL_INTEGER_PART                 ;DB20 R2 = address of MATHTOOL_INTEGER_PART
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB24 go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_LOG_FUNCTION
+* Used for: function LOG
+OPERATOR_LOG_FUNCTION
+       LI   R2,MATHFN_LOGARITHM                      ;DB26 R2 = address of MATHFN_LOGARITHM
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB2A go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_SGN_FUNCTION
+* Used for: function SGN
+OPERATOR_SGN_FUNCTION
+       CB   R8,@OPERATOR_DATA_DC78                   ;DB2C compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DB30 if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
+       BL   @PARSE_EXPRESSION                        ;DB32 call PARSE_EXPRESSION
+OPERATOR_DATA_DB36
+       DATA >D186                                    ;DB36 inline: stop at token >D1 (SGN) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DB38 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  OPERATOR_ERR_STRING_NUMBER_EXIT          ;DB3E if equal (or zero), go to OPERATOR_ERR_STRING_NUMBER_EXIT
+       LI   R4,>4001                                 ;DB40 R4 = >4001
+       MOV  @PAD_FAC,R0                              ;DB44 copy PAD_FAC to R0
+       JEQ  OPERATOR_ABS_FUNCTION_LOOP               ;DB48 if equal (or zero), go to OPERATOR_ABS_FUNCTION_LOOP
+       JGT  OPERATOR_SGN_FUNCTION_DB50               ;DB4A if greater, signed, go to OPERATOR_SGN_FUNCTION_DB50
+       B    @OPERATOR_EQUAL_OPERATOR_DA42            ;DB4C go to OPERATOR_EQUAL_OPERATOR_DA42
+OPERATOR_SGN_FUNCTION_DB50
+       B    @OPERATOR_EQUAL_OPERATOR_DA46            ;DB50 go to OPERATOR_EQUAL_OPERATOR_DA46
+*
+* --- OPERATOR_ERR_STRING_NUMBER_EXIT
+* Called from 2 places
+OPERATOR_ERR_STRING_NUMBER_EXIT
+       LI   R0,>0703                                 ;DB54 error number: STRING-NUMBER MISMATCH
+       JMP  OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR     ;DB58 go to OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR
+*
+* --- OPERATOR_ERR_SYNTAX_EXIT
+* Called from 1 place
+OPERATOR_ERR_SYNTAX_EXIT
+       LI   R0,>0303                                 ;DB5A error number: SYNTAX ERROR
+OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;DB5E call ERROR_REPORT
+*
+* --- OPERATOR_SIN_FUNCTION
+* Used for: function SIN
+OPERATOR_SIN_FUNCTION
+       LI   R2,MATHFN_SINE                           ;DB62 R2 = address of MATHFN_SINE
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB66 go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_SQR_FUNCTION
+* Used for: function SQR
+OPERATOR_SQR_FUNCTION
+       LI   R2,MATHFN_SQUARE_ROOT                    ;DB68 R2 = address of MATHFN_SQUARE_ROOT
+       JMP  OPERATOR_TAN_FUNCTION_DB86               ;DB6C go to OPERATOR_TAN_FUNCTION_DB86
+*
+* --- OPERATOR_POWER_OPERATOR
+* Used for: operator ^
+OPERATOR_POWER_OPERATOR
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DB6E compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  OPERATOR_ERR_STRING_NUMBER_EXIT          ;DB74 if equal (or zero), go to OPERATOR_ERR_STRING_NUMBER_EXIT
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DB76 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DB7A
+       DATA >C569                                    ;DB7A inline: argument for the call above
+       LI   R2,MATHFN_POWER                          ;DB7C R2 = address of MATHFN_POWER
+       JMP  OPERATOR_TAN_FUNCTION_CHECK_FAC_TYPE     ;DB80 go to OPERATOR_TAN_FUNCTION_CHECK_FAC_TYPE
+*
+* --- OPERATOR_TAN_FUNCTION
+* Used for: function TAN
+OPERATOR_TAN_FUNCTION
+       LI   R2,MATHFN_TANGENT                        ;DB82 R2 = address of MATHFN_TANGENT
+OPERATOR_TAN_FUNCTION_DB86
+       BL   @OPERATOR_CHECK_STACKS                   ;DB86 call OPERATOR_CHECK_STACKS
+       CB   R8,@OPERATOR_DATA_DC78                   ;DB8A compare byte R8 with OPERATOR_DATA_DC78 [>B7 (]
+       JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DB8E if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
+       DECT R9                                       ;DB90 make room on the data stack
+       MOV  R2,*R9                                   ;DB92 push R2 on the data stack
+       BL   @PARSE_EXPRESSION                        ;DB94 call PARSE_EXPRESSION
+OPERATOR_DATA_DB98
+       DATA >FF87                                    ;DB98 inline: stop at token >FF (other) or lower priority
+       MOV  *R9+,R2                                  ;DB9A pop from the data stack to R2
+OPERATOR_TAN_FUNCTION_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;DB9C compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   OPERATOR_ERR_STRING_NUMBER_EXIT          ;DBA2 if higher, unsigned, go to OPERATOR_ERR_STRING_NUMBER_EXIT
+       JL   OPERATOR_TAN_FUNCTION_CLEAR_FAC_ERROR    ;DBA4 if lower, unsigned, go to OPERATOR_TAN_FUNCTION_CLEAR_FAC_ERROR
+       BL   @CONVERT_FAC_TO_REAL                     ;DBA6 call CONVERT_FAC_TO_REAL
+       MOV  @>FFFE(R9),R2                            ;DBAA copy the field at R9-2 to R2
+OPERATOR_TAN_FUNCTION_CLEAR_FAC_ERROR
+       CLR  @PAD_FAC_ERROR                           ;DBAE PAD_FAC_ERROR = 0
+       BL   *R2                                      ;DBB2 call the routine at R2
+       MOVB @PAD_FAC_ERROR,R0                        ;DBB4 copy byte PAD_FAC_ERROR to R0
+       JEQ  OPERATOR_ABS_FUNCTION_LOOP               ;DBB8 if equal (or zero), go to OPERATOR_ABS_FUNCTION_LOOP
+       SRL  R0,9                                     ;DBBA shift R0 right by 9 bits
+       JEQ  OPERATOR_TAN_FUNCTION_CALL_WARNING       ;DBBC if equal (or zero), go to OPERATOR_TAN_FUNCTION_CALL_WARNING
+       LI   R0,>1C03                                 ;DBBE error number: BAD ARGUMENT
+OPERATOR_TAN_FUNCTION_LOOP
+       JMP  OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR     ;DBC2 go to OPERATOR_ERR_SYNTAX_EXIT_RAISE_ERROR
+OPERATOR_TAN_FUNCTION_CALL_WARNING
+       BL   @ERROR_WARNING                           ;DBC4 call ERROR_WARNING
+       DATA >2900                                    ;DBC8 inline: argument for the call above
+       JMP  OPERATOR_ABS_FUNCTION_LOOP               ;DBCA go to OPERATOR_ABS_FUNCTION_LOOP
+*
+* --- OPERATOR_CHECK_STACKS
+* Report STACK OVERFLOW if a stack is almost full
+* Called from 1 place
+OPERATOR_CHECK_STACKS
+       CI   R10,>6040                                ;DBCC compare R10 with >6040
+       JL   OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW ;DBD0 if lower, unsigned, go to OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
+       LI   R0,>3FC0                                 ;DBD2 R0 = >3FC0
+       C    @PAD_VALUE_STACK,R0                      ;DBD6 compare PAD_VALUE_STACK with R0
+       JH   OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW ;DBDA if higher, unsigned, go to OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
+       LI   R0,>3650                                 ;DBDC R0 = >3650
+       C    @PAD_VALUE_STACK,R0                      ;DBE0 compare PAD_VALUE_STACK with R0
+       JL   OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW ;DBE4 if lower, unsigned, go to OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
+       B    *R11                                     ;DBE6 return to the caller
+       MOV  *R10+,R11                                ;DBE8 restore the return address
+       B    *R11                                     ;DBEA return to the caller
+       LI   R0,>0B03                                 ;DBEC error number: MEMORY FULL
+       JMP  OPERATOR_TAN_FUNCTION_LOOP               ;DBF0 go to OPERATOR_TAN_FUNCTION_LOOP
+OPERATOR_CHECK_STACKS_ERR_STACK_OVERFLOW
+       LI   R0,>0C03                                 ;DBF2 error number: STACK OVERFLOW
+       JMP  OPERATOR_TAN_FUNCTION_LOOP               ;DBF6 go to OPERATOR_TAN_FUNCTION_LOOP
+*
+* --- OPERATOR_AND_OPERATOR
+* Used for: operator AND
+OPERATOR_AND_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DBF8 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+       DATA >BB00                                    ;DBFC inline: argument for the call above
+       BL   @OPERATOR_OPERANDS_TO_INTEGER            ;DBFE call OPERATOR_OPERANDS_TO_INTEGER
+       INV  @PAD_FAC                                 ;DC02 invert the bits of PAD_FAC
+       SZC  @PAD_FAC,@PAD_ARG                        ;DC06 turn off bits of PAD_FAC in PAD_ARG
+OPERATOR_AND_OPERATOR_LOOP
+       MOV  @PAD_ARG,@PAD_FAC                        ;DC0C copy PAD_ARG to PAD_FAC
+OPERATOR_AND_OPERATOR_LOOP2
+       BL   @CONVERT_FAC_TO_REAL                     ;DC12 call CONVERT_FAC_TO_REAL
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DC16 go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- OPERATOR_OR_OPERATOR
+* Used for: operator OR
+OPERATOR_OR_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DC1A call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DC1E
+       DATA >BA98                                    ;DC1E inline: argument for the call above
+       BL   @OPERATOR_OPERANDS_TO_INTEGER            ;DC20 call OPERATOR_OPERANDS_TO_INTEGER
+       SOC  @PAD_FAC,@PAD_ARG                        ;DC24 turn on bits of PAD_FAC in PAD_ARG
+       JMP  OPERATOR_AND_OPERATOR_LOOP               ;DC2A go to OPERATOR_AND_OPERATOR_LOOP
+*
+* --- OPERATOR_NOT_FUNCTION
+* Used for: function NOT
+OPERATOR_NOT_FUNCTION
+       BL   @PARSE_EXPRESSION                        ;DC2C call PARSE_EXPRESSION
+OPERATOR_DATA_DC30
+       DATA >BD9C                                    ;DC30 inline: stop at token >BD (NOT) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DC32 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_STRING_NUMBER_EXIT ;DC38 if equal (or zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_STRING_NUMBER_EXIT
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;DC3A compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  OPERATOR_NOT_FUNCTION_DC50               ;DC40 if equal (or zero), go to OPERATOR_NOT_FUNCTION_DC50
+       CLR  @PAD_FAC_ERROR                           ;DC42 PAD_FAC_ERROR = 0
+       BL   @CONVERT_FAC_TO_INTEGER                  ;DC46 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;DC4A copy byte PAD_FAC_ERROR to R0
+       JNE  OPERATOR_ERR_SYNTAX_EXIT                 ;DC4E if not equal (or not zero), go to OPERATOR_ERR_SYNTAX_EXIT
+OPERATOR_NOT_FUNCTION_DC50
+       INV  @PAD_FAC                                 ;DC50 invert the bits of PAD_FAC
+       JMP  OPERATOR_AND_OPERATOR_LOOP2              ;DC54 go to OPERATOR_AND_OPERATOR_LOOP2
+*
+* --- OPERATOR_XOR_OPERATOR
+* Used for: operator XOR
+OPERATOR_XOR_OPERATOR
+       BL   @VALUE_PUSH_LEFT_AND_PARSE_RIGHT         ;DC56 call VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+OPERATOR_DATA_DC5A
+       DATA >BCA1                                    ;DC5A inline: argument for the call above
+       BL   @OPERATOR_OPERANDS_TO_INTEGER            ;DC5C call OPERATOR_OPERANDS_TO_INTEGER
+       MOV  @PAD_ARG,R0                              ;DC60 copy PAD_ARG to R0
+       XOR  @PAD_FAC,R0                              ;DC64 exclusive-or PAD_FAC into R0
+       MOV  R0,@PAD_FAC                              ;DC68 copy R0 to PAD_FAC
+       JMP  OPERATOR_AND_OPERATOR_LOOP2              ;DC6C go to OPERATOR_AND_OPERATOR_LOOP2
+*
+* --- OPERATOR_OPEN_PAREN_FUNCTION
+* Used for: function (
+OPERATOR_OPEN_PAREN_FUNCTION
+       CB   R8,@SYSCALL_DATA_E586                    ;DC6E compare byte R8 with SYSCALL_DATA_E586 [>B6 )]
+       JEQ  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT ;DC72 if equal (or zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
+       BL   @PARSE_EXPRESSION                        ;DC74 call PARSE_EXPRESSION
+OPERATOR_DATA_DC78
+       DATA >B7A5                                    ;DC78 inline: stop at token >B7 (() or lower priority
+       CB   R8,@SYSCALL_DATA_E586                    ;DC7A compare byte R8 with SYSCALL_DATA_E586 [>B6 )]
+       JNE  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT ;DC7E if not equal (or not zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
+       BL   @TOKEN_FETCH_NEXT                        ;DC80 call TOKEN_FETCH_NEXT
+OPERATOR_OPEN_PAREN_FUNCTION_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DC84 go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- OPERATOR_MINUS_FUNCTION
+* Used for: function -
+OPERATOR_MINUS_FUNCTION
+       BL   @PARSE_EXPRESSION                        ;DC88 call PARSE_EXPRESSION
+OPERATOR_DATA_DC8C
+       DATA >C2A6                                    ;DC8C inline: stop at token >C2 (-) or lower priority
+       NEG  @PAD_FAC                                 ;DC8E negate PAD_FAC
+OPERATOR_MINUS_FUNCTION_LOOP
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;DC92 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT ;DC98 if equal (or zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
+       JMP  OPERATOR_OPEN_PAREN_FUNCTION_LOOP        ;DC9A go to OPERATOR_OPEN_PAREN_FUNCTION_LOOP
+*
+* --- OPERATOR_PLUS_FUNCTION
+* Used for: function +
+OPERATOR_PLUS_FUNCTION
+       BL   @PARSE_EXPRESSION                        ;DC9C call PARSE_EXPRESSION
+OPERATOR_DATA_DCA0
+       DATA >C1B1                                    ;DCA0 inline: stop at token >C1 (+) or lower priority
+       JMP  OPERATOR_MINUS_FUNCTION_LOOP             ;DCA2 go to OPERATOR_MINUS_FUNCTION_LOOP
+*
+* --- OPERATOR_OPERANDS_TO_INTEGER
+* Turn both operands into whole numbers
+* Called from 3 places
+OPERATOR_OPERANDS_TO_INTEGER
+       DECT R10                                      ;DCA4 make room on the return stack
+       MOV  R11,*R10                                 ;DCA6 save the return address
+       BL   @VALUE_MATCH_NUMBER_TYPES                ;DCA8 call VALUE_MATCH_NUMBER_TYPES
+       JEQ  OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_STRING_NUMBER_EXIT ;DCAC if equal (or zero), go to OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_STRING_NUMBER_EXIT
+       CLR  @PAD_FAC_ERROR                           ;DCAE PAD_FAC_ERROR = 0
+       BL   @CONVERT_FAC_TO_INTEGER                  ;DCB2 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;DCB6 copy byte PAD_FAC_ERROR to R0
+       JNE  OPERATOR_OPERANDS_TO_INTEGER_ERR_BAD_VALUE ;DCBA if not equal (or not zero), go to OPERATOR_OPERANDS_TO_INTEGER_ERR_BAD_VALUE
+       MOV  @PAD_FAC,@PAD_ARG                        ;DCBC copy PAD_FAC to PAD_ARG
+       BL   @VALUE_POP_TO_FAC                        ;DCC2 call VALUE_POP_TO_FAC
+       BL   @CONVERT_FAC_TO_INTEGER                  ;DCC6 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;DCCA copy byte PAD_FAC_ERROR to R0
+       JNE  OPERATOR_OPERANDS_TO_INTEGER_ERR_BAD_VALUE ;DCCE if not equal (or not zero), go to OPERATOR_OPERANDS_TO_INTEGER_ERR_BAD_VALUE
+       MOV  *R10+,R11                                ;DCD0 restore the return address
+       B    *R11                                     ;DCD2 return to the caller
+OPERATOR_OPERANDS_TO_INTEGER_ERR_BAD_VALUE
+       LI   R0,>1E03                                 ;DCD4 error number: BAD VALUE
+       BL   @ERROR_REPORT                            ;DCD8 call ERROR_REPORT
+OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @OPERATOR_ERR_STRING_NUMBER_EXIT         ;DCDC call OPERATOR_ERR_STRING_NUMBER_EXIT
+OPERATOR_OPERANDS_TO_INTEGER_CALL_ERR_SYNTAX_EXIT
+       BL   @OPERATOR_ERR_SYNTAX_EXIT                ;DCE0 call OPERATOR_ERR_SYNTAX_EXIT
+*
+* --- OPERATOR_QUOTED_STRING
+* Used for: function tokenC7
+OPERATOR_QUOTED_STRING
+       MOV  R8,R2                                    ;DCE4 copy R8 to R2
+       SRL  R2,8                                     ;DCE6 shift R2 right by 8 bits
+       MOV  R2,@PAD_FAC+6                            ;DCE8 copy R2 to PAD_FAC+6
+       MOV  R2,@PAD_LENGTH                           ;DCEC copy R2 to PAD_LENGTH
+       JEQ  OPERATOR_QUOTED_STRING_GET_TYPE_STRING   ;DCF0 if equal (or zero), go to OPERATOR_QUOTED_STRING_GET_TYPE_STRING
+       BL   @STRINGFN_ALLOCATE                       ;DCF2 call STRINGFN_ALLOCATE
+       MOV  @PAD_PROGRAM_PTR,R0                      ;DCF6 copy PAD_PROGRAM_PTR to R0
+       LI   R1,CARTVARS_ARGUMENTS                    ;DCFA R1 = address of CARTVARS_ARGUMENTS
+       MOV  @PAD_LENGTH,R2                           ;DCFE copy PAD_LENGTH to R2
+       A    R2,@PAD_PROGRAM_PTR                      ;DD02 add R2 to PAD_PROGRAM_PTR
+       BL   @BANKCALL_INDEXED                        ;DD06 call BANKCALL_INDEXED
+       DATA >1023                                    ;DD0A inline: call BANKCOPY_COPY_BYTES in bank 0
+       LI   R0,CARTVARS_ARGUMENTS                    ;DD0C R0 = address of CARTVARS_ARGUMENTS
+       MOV  @PAD_STRING_PTR,R1                       ;DD10 copy PAD_STRING_PTR to R1
+       MOV  @PAD_LENGTH,R2                           ;DD14 copy PAD_LENGTH to R2
+       BL   @BANKCALL_INDEXED                        ;DD18 call BANKCALL_INDEXED
+       DATA >1223                                    ;DD1C inline: call BANKCOPY_COPY_BYTES in bank 2
+OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;DD1E call TOKEN_FETCH_NEXT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DD22 go to PARSE_EXPRESSION_GET_CHAT
+OPERATOR_QUOTED_STRING_GET_TYPE_STRING
+       LI   R0,PAD_FAC                               ;DD26 R0 = address of PAD_FAC
+       MOV  @SYSDATA_CONST_001C,*R0+                 ;DD2A copy SYSDATA_CONST_001C to the value at R0 (then step R0) [>001C]
+       MOV  @SYSDATA_TYPE_STRING,*R0+                ;DD2E copy SYSDATA_TYPE_STRING to the value at R0 (then step R0) [>6500]
+       CLR  *R0+                                     ;DD32 the value at R0 (then step R0) = 0
+       JMP  OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT   ;DD34 go to OPERATOR_QUOTED_STRING_CALL_FETCH_NEXT
+*
+* --- OPERATOR_UNQUOTED_NUMBER
+* Used for: function tokenC8
+OPERATOR_UNQUOTED_NUMBER
+       MOV  R8,R2                                    ;DD36 copy R8 to R2
+       SRL  R2,8                                     ;DD38 shift R2 right by 8 bits
+       MOV  R2,@PAD_FAC+6                            ;DD3A copy R2 to PAD_FAC+6
+       MOV  @PAD_PROGRAM_PTR,R0                      ;DD3E copy PAD_PROGRAM_PTR to R0
+       LI   R1,CARTVARS_ARGUMENTS                    ;DD42 R1 = address of CARTVARS_ARGUMENTS
+       MOV  R1,@PAD_FAC12                            ;DD46 copy R1 to PAD_FAC12
+       MOV  R1,R7                                    ;DD4A copy R1 to R7
+       A    R2,R7                                    ;DD4C add R2 to R7
+       A    R2,@PAD_PROGRAM_PTR                      ;DD4E add R2 to PAD_PROGRAM_PTR
+       BL   @BANKCALL_INDEXED                        ;DD52 call BANKCALL_INDEXED
+       DATA >1023                                    ;DD56 inline: call BANKCOPY_COPY_BYTES in bank 0
+       BL   @TOKEN_FETCH_NEXT                        ;DD58 call TOKEN_FETCH_NEXT
+       BL   @CONVERT_TEXT_TO_NUMBER                  ;DD5C call CONVERT_TEXT_TO_NUMBER
+       C    R7,@PAD_FAC12                            ;DD60 compare R7 with PAD_FAC12
+       JEQ  OPERATOR_UNQUOTED_NUMBER_GET_FAC_ERROR   ;DD64 if equal (or zero), go to OPERATOR_UNQUOTED_NUMBER_GET_FAC_ERROR
+       BL   @OPERATOR_ERR_STRING_NUMBER_EXIT         ;DD66 call OPERATOR_ERR_STRING_NUMBER_EXIT
+OPERATOR_UNQUOTED_NUMBER_GET_FAC_ERROR
+       MOVB @PAD_FAC_ERROR,R0                        ;DD6A copy byte PAD_FAC_ERROR to R0
+       JEQ  OPERATOR_UNQUOTED_NUMBER_GO_TO_EXPRESSION_GET_CHAT ;DD6E if equal (or zero), go to OPERATOR_UNQUOTED_NUMBER_GO_TO_EXPRESSION_GET_CHAT
+       BL   @ERROR_WARNING                           ;DD70 call ERROR_WARNING
+       DATA >2900                                    ;DD74 inline: argument for the call above
+OPERATOR_UNQUOTED_NUMBER_GO_TO_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;DD76 go to PARSE_EXPRESSION_GET_CHAT

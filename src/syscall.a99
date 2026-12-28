@@ -1,0 +1,465 @@
+* ======================================================================
+* Module SYSCALL - System CALLs
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >E4D2
+*
+* CALL KEY, JOYST, ERR, PEEK, INIT, POKEV, PEEKV, SAY, LINK, LOAD,
+* VERSION and SOUND.
+*
+* Routines:
+*   SYSCALL_CALL_KEY
+*   SYSCALL_CALL_JOYST
+*   SYSCALL_CALL_ERR
+*   SYSCALL_CALL_PEEK
+*   SYSCALL_CALL_INIT
+*   SYSCALL_CALL_POKEV
+*   SYSCALL_CALL_PEEKV
+*   SYSCALL_CALL_SAY
+*   SYSCALL_CALL_LINK
+*   SYSCALL_CALL_LOAD
+*   SYSCALL_CALL_VERSION
+*   SYSCALL_CALL_SOUND
+*   SYSCALL_RETURN_NUMBER_TO_VARIABLE
+*   SYSCALL_READ_NUMBER_ARG
+*   SYSCALL_READ_FIRST_INTEGER_ARG
+*   SYSCALL_READ_NEXT_INTEGER_ARG
+*   SYSCALL_TO_INTEGER_IN_RANGE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- SYSCALL_CALL_KEY
+* Used for: CALL KEY
+SYSCALL_CALL_KEY
+       LI   R1,>7DF8                                 ;E4D2 R1 = >7DF8
+       A    @CARTVARS_VAR_7996,R1                    ;E4D6 add CARTVARS_VAR_7996 to R1
+       INCT @CARTVARS_VAR_7996                       ;E4DA add 2 to CARTVARS_VAR_7996
+       JMP  SYSCALL_CALL_JOYST_E4E4                  ;E4DE go to SYSCALL_CALL_JOYST_E4E4
+*
+* --- SYSCALL_CALL_JOYST
+* Used for: CALL JOYST
+SYSCALL_CALL_JOYST
+       LI   R1,>7DF8                                 ;E4E0 R1 = >7DF8
+SYSCALL_CALL_JOYST_E4E4
+       MOV  @CARTVARS_VAR_799A,R5                    ;E4E4 copy CARTVARS_VAR_799A to R5
+       INCT @CARTVARS_VAR_799A                       ;E4E8 add 2 to CARTVARS_VAR_799A
+       MOV  R1,@CARTVARS_VAR_799E(R5)                ;E4EC copy R1 to entry R5 of CARTVARS_VAR_799E
+SYSCALL_CALL_JOYST_E4F0
+       SETO @CARTVARS_VAR_799C                       ;E4F0 CARTVARS_VAR_799C = >FFFF (all bits on)
+       B    *R11                                     ;E4F4 return to the caller
+SYSCALL_CALL_JOYST_GET_PROGRAM_PTR
+       DECT R10                                      ;E4F6 make room on the return stack
+       MOV  R11,*R10                                 ;E4F8 save the return address
+       MOV  @PAD_PROGRAM_PTR,R0                      ;E4FA copy PAD_PROGRAM_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;E4FE call BANKCALL_INDEXED
+       DATA >1025                                    ;E502 inline: call BANKCOPY_READ_BYTE in bank 0
+       MOV  *R10+,R11                                ;E504 restore the return address
+       CB   R1,*R2+                                  ;E506 compare byte R1 with the value at R2 (then step R2)
+       JMP  SYSCALL_CALL_ERR_E51A                    ;E508 go to SYSCALL_CALL_ERR_E51A
+*
+* --- SYSCALL_CALL_ERR
+* Used for: CALL ERR
+SYSCALL_CALL_ERR
+       DECT R10                                      ;E50A make room on the return stack
+       MOV  R11,*R10                                 ;E50C save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E50E call VALUE_EXPECT_TOKEN
+SYSCALL_DATA_E512
+       DATA >B3EC                                    ;E512 inline: require token >B3 (,)
+       MOV  *R10+,R11                                ;E514 restore the return address
+SYSCALL_CALL_ERR_CHECK_CHAT
+       CB   @PAD_CHAT,*R2+                           ;E516 compare byte PAD_CHAT with the value at R2 (then step R2)
+SYSCALL_CALL_ERR_E51A
+       JNE  SYSCALL_CALL_ERR_E526                    ;E51A if not equal (or not zero), go to SYSCALL_CALL_ERR_E526
+       MOVB *R2,R2                                   ;E51C copy the byte at R2 to R2
+       SRL  R2,8                                     ;E51E shift R2 right by 8 bits
+       A    R2,@CARTVARS_VAR_7990                    ;E520 add R2 to CARTVARS_VAR_7990
+       B    *R11                                     ;E524 return to the caller
+SYSCALL_CALL_ERR_E526
+       INCT @CARTVARS_VAR_7990                       ;E526 add 2 to CARTVARS_VAR_7990
+       B    *R11                                     ;E52A return to the caller
+*
+* --- SYSCALL_CALL_PEEK
+* Used for: CALL PEEK
+SYSCALL_CALL_PEEK
+       DECT R10                                      ;E52C make room on the return stack
+       MOV  R11,*R10                                 ;E52E save the return address
+       MOV  R2,@CARTVARS_VAR_7998                    ;E530 copy R2 to CARTVARS_VAR_7998
+       BL   @SYSCALL_CALL_SAY                        ;E534 call SYSCALL_CALL_SAY
+       MOV  @CARTVARS_VAR_799E(R5),@CARTVARS_GRAPHICS_MODE ;E538 copy entry R5 of CARTVARS_VAR_799E to CARTVARS_GRAPHICS_MODE
+       DECT @CARTVARS_VAR_799A                       ;E53E subtract 2 from CARTVARS_VAR_799A
+       BL   @VALUE_EXPECT_TOKEN                      ;E542 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;E546 inline: require token >B3 (,)
+       MOV  *R10+,R11                                ;E548 restore the return address
+       B    *R11                                     ;E54A return to the caller
+*
+* --- SYSCALL_CALL_INIT
+* Used for: CALL INIT
+SYSCALL_CALL_INIT
+       MOV  R2,@CARTVARS_VAR_7998                    ;E54C copy R2 to CARTVARS_VAR_7998
+       B    *R11                                     ;E550 return to the caller
+*
+* --- SYSCALL_CALL_POKEV
+* Used for: CALL POKEV
+SYSCALL_CALL_POKEV
+       CB   @PAD_CHAT,@SYSCALL_DATA_E586             ;E552 compare byte PAD_CHAT with SYSCALL_DATA_E586 [>B6]
+       JNE  SYSCALL_CALL_POKEV_RETURN                ;E558 if not equal (or not zero), go to SYSCALL_CALL_POKEV_RETURN
+       B    @SUBPROGRAM_CALL_SPGET                   ;E55A go to SUBPROGRAM_CALL_SPGET
+SYSCALL_CALL_POKEV_RETURN
+       B    *R11                                     ;E55E return to the caller
+SYSCALL_CALL_POKEV_CALL_FETCH_NEXT
+       MOVB @SYSCALL_DATA_E512+1,@CARTVARS_VAR_799E  ;E560 copy byte SYSCALL_DATA_E512+1 to CARTVARS_VAR_799E [>EC]
+       INCT @CARTVARS_VAR_799A                       ;E566 add 2 to CARTVARS_VAR_799A
+       BL   @TOKEN_FETCH_NEXT                        ;E56A call TOKEN_FETCH_NEXT
+       B    @SUBPROGRAM_CALL_STATEMENT_E196          ;E56E go to SUBPROGRAM_CALL_STATEMENT_E196
+*
+* --- SYSCALL_CALL_PEEKV
+* Used for: CALL PEEKV
+SYSCALL_CALL_PEEKV
+       DECT R10                                      ;E572 make room on the return stack
+       MOV  R11,*R10                                 ;E574 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E576 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;E57A inline: require token >B3 (,)
+       JMP  SYSCALL_CALL_SAY_CALL_EXPRESSION         ;E57C go to SYSCALL_CALL_SAY_CALL_EXPRESSION
+*
+* --- SYSCALL_CALL_SAY
+* Used for: CALL SAY
+* Called from 1 place
+SYSCALL_CALL_SAY
+       DECT R10                                      ;E57E make room on the return stack
+       MOV  R11,*R10                                 ;E580 save the return address
+SYSCALL_CALL_SAY_CALL_EXPRESSION
+       BL   @PARSE_EXPRESSION                        ;E582 call PARSE_EXPRESSION
+SYSCALL_DATA_E586
+       DATA >B681                                    ;E586 inline: stop at token >B6 ()) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;E588 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  SYSCALL_CALL_SAY_GET_FAC                 ;E58E if equal (or zero), go to SYSCALL_CALL_SAY_GET_FAC
+       JLT  SYSCALL_CALL_SAY_CALL_FAC_TO_INTEGER     ;E590 if less, signed, go to SYSCALL_CALL_SAY_CALL_FAC_TO_INTEGER
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH ;E592 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH
+SYSCALL_CALL_SAY_CALL_FAC_TO_INTEGER
+       BL   @CONVERT_FAC_TO_INTEGER                  ;E596 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;E59A copy byte PAD_FAC_ERROR to R0
+       JNE  SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE ;E59E if not equal (or not zero), go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+SYSCALL_CALL_SAY_GET_FAC
+       MOV  @CARTVARS_VAR_799A,R5                    ;E5A0 copy CARTVARS_VAR_799A to R5
+       INCT @CARTVARS_VAR_799A                       ;E5A4 add 2 to CARTVARS_VAR_799A
+       MOV  *R10+,R11                                ;E5A8 restore the return address
+       MOV  @PAD_FAC,@CARTVARS_VAR_799E(R5)          ;E5AA copy PAD_FAC to entry R5 of CARTVARS_VAR_799E
+       B    *R11                                     ;E5B0 return to the caller
+*
+* --- SYSCALL_CALL_LINK
+* Used for: CALL LINK
+SYSCALL_CALL_LINK
+       DECT R10                                      ;E5B2 make room on the return stack
+       MOV  R11,*R10                                 ;E5B4 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E5B6 call VALUE_EXPECT_TOKEN
+SYSCALL_DATA_E5BA
+       DATA >B384                                    ;E5BA inline: require token >B3 (,)
+       JMP  SYSCALL_CALL_LOAD_EXPECT_NUMBER_SIGN     ;E5BC go to SYSCALL_CALL_LOAD_EXPECT_NUMBER_SIGN
+*
+* --- SYSCALL_CALL_LOAD
+* Used for: CALL LOAD
+SYSCALL_CALL_LOAD
+       DECT R10                                      ;E5BE make room on the return stack
+       MOV  R11,*R10                                 ;E5C0 save the return address
+SYSCALL_CALL_LOAD_EXPECT_NUMBER_SIGN
+       BL   @VALUE_EXPECT_TOKEN                      ;E5C2 call VALUE_EXPECT_TOKEN
+SYSCALL_DATA_E5C6
+       DATA >FD8C                                    ;E5C6 inline: require token >FD (#)
+       JMP  SYSCALL_CALL_SAY_CALL_EXPRESSION         ;E5C8 go to SYSCALL_CALL_SAY_CALL_EXPRESSION
+*
+* --- SYSCALL_CALL_VERSION
+* Used for: CALL VERSION
+SYSCALL_CALL_VERSION
+       DECT R10                                      ;E5CA make room on the return stack
+       MOV  R11,*R10                                 ;E5CC save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E5CE call VALUE_EXPECT_TOKEN
+SYSCALL_DATA_E5D2
+       DATA >B3B0                                    ;E5D2 inline: require token >B3 (,)
+       JMP  SYSCALL_CALL_SOUND_CALL_EXPRESSION       ;E5D4 go to SYSCALL_CALL_SOUND_CALL_EXPRESSION
+*
+* --- SYSCALL_CALL_SOUND
+* Used for: CALL SOUND
+SYSCALL_CALL_SOUND
+       DECT R10                                      ;E5D6 make room on the return stack
+       MOV  R11,*R10                                 ;E5D8 save the return address
+SYSCALL_CALL_SOUND_CALL_EXPRESSION
+       BL   @PARSE_EXPRESSION                        ;E5DA call PARSE_EXPRESSION
+SYSCALL_DATA_E5DE
+       DATA >B6B2                                    ;E5DE inline: stop at token >B6 ()) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;E5E0 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  SYSCALL_CALL_SOUND_GET_FAC               ;E5E6 if equal (or zero), go to SYSCALL_CALL_SOUND_GET_FAC
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH ;E5E8 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH
+SYSCALL_CALL_SOUND_GET_FAC
+       LI   R1,>7DF8                                 ;E5EC R1 = >7DF8
+       MOV  @CARTVARS_VAR_799A,R5                    ;E5F0 copy CARTVARS_VAR_799A to R5
+       INCT @CARTVARS_VAR_799A                       ;E5F4 add 2 to CARTVARS_VAR_799A
+       MOV  R1,@CARTVARS_VAR_799E(R5)                ;E5F8 copy R1 to entry R5 of CARTVARS_VAR_799E
+       MOV  @PAD_FAC+6,R2                            ;E5FC copy PAD_FAC+6 to R2
+       JNE  SYSCALL_CALL_SOUND_GET_FAC2              ;E600 if not equal (or not zero), go to SYSCALL_CALL_SOUND_GET_FAC2
+       CLR  *R1                                      ;E602 the value at R1 = 0
+       JMP  SYSCALL_CALL_SOUND_RETURN                ;E604 go to SYSCALL_CALL_SOUND_RETURN
+SYSCALL_CALL_SOUND_GET_FAC2
+       MOV  @PAD_FAC+4,R0                            ;E606 copy PAD_FAC+4 to R0
+       DEC  R0                                       ;E60A subtract 1 from R0
+       INC  R2                                       ;E60C add 1 to R2
+       BL   @BANKCALL_INDEXED                        ;E60E call BANKCALL_INDEXED
+       DATA >1223                                    ;E612 inline: call BANKCOPY_COPY_BYTES in bank 2
+SYSCALL_CALL_SOUND_RETURN
+       MOV  *R10+,R11                                ;E614 restore the return address
+       B    *R11                                     ;E616 return to the caller
+*
+* --- SYSCALL_RETURN_NUMBER_TO_VARIABLE
+* Called from 4 places
+SYSCALL_RETURN_NUMBER_TO_VARIABLE
+       DECT R10                                      ;E618 make room on the return stack
+       MOV  R11,*R10                                 ;E61A save the return address
+       BL   @VALUE_PUSH_FAC                          ;E61C call VALUE_PUSH_FAC
+       BL   @VALUE_EXPECT_TOKEN                      ;E620 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;E624 inline: require token >B3 (,)
+       BL   @VARIABLE_FIND                           ;E626 call VARIABLE_FIND
+       BL   @VALUE_POP_TO_ARG                        ;E62A call VALUE_POP_TO_ARG
+       BL   @VALUE_PUSH_FAC                          ;E62E call VALUE_PUSH_FAC
+       LI   R3,PAD_FAC                               ;E632 R3 = address of PAD_FAC
+       LI   R0,PAD_ARG                               ;E636 R0 = address of PAD_ARG
+       MOV  *R0+,*R3+                                ;E63A copy the value at R0 (then step R0) to the value at R3 (then step R3)
+       MOV  *R0+,*R3+                                ;E63C copy the value at R0 (then step R0) to the value at R3 (then step R3)
+       MOV  *R0+,*R3+                                ;E63E copy the value at R0 (then step R0) to the value at R3 (then step R3)
+       MOV  *R0,*R3                                  ;E640 copy the value at R0 to the value at R3
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;E642 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  SYSCALL_RETURN_NUMBER_TO_VARIABLE_CALL_ASSIGN ;E648 if not equal (or not zero), go to SYSCALL_RETURN_NUMBER_TO_VARIABLE_CALL_ASSIGN
+       MOV  @PAD_FAC+6,@PAD_LENGTH                   ;E64A copy PAD_FAC+6 to PAD_LENGTH
+       BL   @STRINGFN_ALLOCATE                       ;E650 call STRINGFN_ALLOCATE
+       LI   R0,>7DF9                                 ;E654 R0 = >7DF9
+       MOV  @PAD_STRING_PTR,R1                       ;E658 copy PAD_STRING_PTR to R1
+       MOV  @PAD_FAC+6,R2                            ;E65C copy PAD_FAC+6 to R2
+       JEQ  SYSCALL_RETURN_NUMBER_TO_VARIABLE_CALL_ASSIGN ;E660 if equal (or zero), go to SYSCALL_RETURN_NUMBER_TO_VARIABLE_CALL_ASSIGN
+       BL   @BANKCALL_INDEXED                        ;E662 call BANKCALL_INDEXED
+       DATA >1223                                    ;E666 inline: call BANKCOPY_COPY_BYTES in bank 2
+SYSCALL_RETURN_NUMBER_TO_VARIABLE_CALL_ASSIGN
+       BL   @VARIABLE_ASSIGN                         ;E668 call VARIABLE_ASSIGN
+       MOV  *R10+,R11                                ;E66C restore the return address
+       B    *R11                                     ;E66E return to the caller
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_SYNTAX_ERROR ;E670 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_SYNTAX_ERROR
+*
+* --- SYSCALL_READ_NUMBER_ARG
+* Called from 1 place
+SYSCALL_READ_NUMBER_ARG
+       DECT R10                                      ;E674 make room on the return stack
+       MOV  R11,*R10                                 ;E676 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E678 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;E67C inline: require token >B3 (,)
+       BL   @PARSE_EXPRESSION                        ;E67E call PARSE_EXPRESSION
+SYSCALL_DATA_E682
+       DATA >B6BE                                    ;E682 inline: stop at token >B6 ()) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;E684 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_STRING_NUMBER_MISMATCH ;E68A if higher, unsigned, go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_STRING_NUMBER_MISMATCH
+       JNE  SYSCALL_READ_NUMBER_ARG_RETURN           ;E68C if not equal (or not zero), go to SYSCALL_READ_NUMBER_ARG_RETURN
+       BL   @CONVERT_FAC_TO_REAL                     ;E68E call CONVERT_FAC_TO_REAL
+SYSCALL_READ_NUMBER_ARG_RETURN
+       MOV  *R10+,R11                                ;E692 restore the return address
+       B    *R11                                     ;E694 return to the caller
+SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE ;E696 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE
+SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_STRING_NUMBER_MISMATCH
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH ;E69A go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_STRING_NUMBER_MISMATCH
+*
+* --- SYSCALL_READ_FIRST_INTEGER_ARG
+* Read ( and a whole number
+* Called from 3 places
+SYSCALL_READ_FIRST_INTEGER_ARG
+       DECT R10                                      ;E69E make room on the return stack
+       MOV  R11,*R10                                 ;E6A0 save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E6A2 call VALUE_EXPECT_TOKEN
+SYSCALL_DATA_E6A6
+       DATA >B7C7                                    ;E6A6 inline: require token >B7 (()
+       JMP  SYSCALL_READ_NEXT_INTEGER_ARG_CALL_EXPRESSION ;E6A8 go to SYSCALL_READ_NEXT_INTEGER_ARG_CALL_EXPRESSION
+*
+* --- SYSCALL_READ_NEXT_INTEGER_ARG
+* Read a comma and a whole number
+* Called from 2 places
+SYSCALL_READ_NEXT_INTEGER_ARG
+       DECT R10                                      ;E6AA make room on the return stack
+       MOV  R11,*R10                                 ;E6AC save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;E6AE call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;E6B2 inline: require token >B3 (,)
+SYSCALL_READ_NEXT_INTEGER_ARG_CALL_EXPRESSION
+       BL   @PARSE_EXPRESSION                        ;E6B4 call PARSE_EXPRESSION
+       DATA >B600                                    ;E6B8 inline: stop at token >B6 ()) or lower priority
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_CHECK_FAC_TYPE ;E6BA go to SYSCALL_TO_INTEGER_IN_RANGE_CHECK_FAC_TYPE
+*
+* --- SYSCALL_TO_INTEGER_IN_RANGE
+* Called from 2 places
+SYSCALL_TO_INTEGER_IN_RANGE
+       DECT R10                                      ;E6BC make room on the return stack
+       MOV  R11,*R10                                 ;E6BE save the return address
+SYSCALL_TO_INTEGER_IN_RANGE_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;E6C0 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_STRING_NUMBER_MISMATCH ;E6C6 if higher, unsigned, go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_STRING_NUMBER_MISMATCH
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_GET_FAC      ;E6C8 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_GET_FAC
+       BL   @CONVERT_FAC_TO_INTEGER                  ;E6CA call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;E6CE copy byte PAD_FAC_ERROR to R0
+       JNE  SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE ;E6D2 if not equal (or not zero), go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+SYSCALL_TO_INTEGER_IN_RANGE_GET_FAC
+       MOV  *R10+,R11                                ;E6D4 restore the return address
+       MOV  @PAD_FAC,R1                              ;E6D6 copy PAD_FAC to R1
+       C    R1,*R11+                                 ;E6DA compare R1 with the value at R11 (then step R11)
+       JLT  SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE ;E6DC if less, signed, go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+       C    R1,*R11+                                 ;E6DE compare R1 with the value at R11 (then step R11)
+       JGT  SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE ;E6E0 if greater, signed, go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+       B    *R11                                     ;E6E2 return to the caller
+SYSCALL_TO_INTEGER_IN_RANGE_CHECK_SOUND_LIST
+       C    @PAD_SOUND_LIST,@SUBPROGRAM_DATA_DEAC    ;E6E4 compare PAD_SOUND_LIST with SUBPROGRAM_DATA_DEAC [>1EC0]
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_E6F4         ;E6EA if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_E6F4
+       BL   @BANKCALL_INDEXED                        ;E6EC call BANKCALL_INDEXED
+       DATA >100D                                    ;E6F0 inline: call SOUND_POLL_INTERRUPTS in bank 0
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_CHECK_SOUND_LIST ;E6F2 go to SYSCALL_TO_INTEGER_IN_RANGE_CHECK_SOUND_LIST
+SYSCALL_TO_INTEGER_IN_RANGE_E6F4
+       CLR  @CARTVARS_VAR_799A                       ;E6F4 CARTVARS_VAR_799A = 0
+       BL   @SYSCALL_READ_FIRST_INTEGER_ARG          ;E6F8 call SYSCALL_READ_FIRST_INTEGER_ARG
+       DATA >EF66                                    ;E6FC inline: argument for the call above
+       DATA >109A                                    ;E6FE constant, bytes 16 and 154
+       MOV  R1,R1                                    ;E700 test R1 against zero
+       JEQ  SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE ;E702 if equal (or zero), go to SYSCALL_READ_NUMBER_ARG_GO_TO_ERR_BAD_VALUE
+       JGT  SYSCALL_TO_INTEGER_IN_RANGE_E70C         ;E704 if greater, signed, go to SYSCALL_TO_INTEGER_IN_RANGE_E70C
+       NEG  R1                                       ;E706 negate R1
+       CLR  @PAD_SOUND_TIMER                         ;E708 PAD_SOUND_TIMER = 0
+SYSCALL_TO_INTEGER_IN_RANGE_E70C
+       CLR  R2                                       ;E70C R2 = 0
+       MPY  @SUBPROGRAM_DATA_DEAE,R1                 ;E70E multiply SUBPROGRAM_DATA_DEAE by R1
+       DIV  @SUBPROGRAM_DATA_DEB2,R1                 ;E712 divide by SUBPROGRAM_DATA_DEB2: value in R1
+       MOV  R1,R1                                    ;E716 test R1 against zero
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_E71C         ;E718 if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_E71C
+       INC  R1                                       ;E71A add 1 to R1
+SYSCALL_TO_INTEGER_IN_RANGE_E71C
+       MOVB @PAD_XB_WORKSPACE+3,@SUBPROGRAM_DATA_DEB6 ;E71C copy byte PAD_XB_WORKSPACE+3 to SUBPROGRAM_DATA_DEB6
+       MOVB @SUBPROGRAM_DATA_DEBA+1,@SUBPROGRAM_DATA_DEB4+1 ;E722 copy byte SUBPROGRAM_DATA_DEBA+1 to SUBPROGRAM_DATA_DEB4+1 [>FF]
+       LI   R0,SUBPROGRAM_DATA_DEBE                  ;E728 R0 = address of SUBPROGRAM_DATA_DEBE
+       LI   R1,PAD_VAR_8300                          ;E72C R1 = address of PAD_VAR_8300
+SYSCALL_TO_INTEGER_IN_RANGE_LOOP
+       MOV  *R0+,*R1+                                ;E730 copy the value at R0 (then step R0) to the value at R1 (then step R1)
+       CI   R1,>830A                                 ;E732 compare R1 with >830A
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_LOOP         ;E736 if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP
+SYSCALL_TO_INTEGER_IN_RANGE_LOOP2
+       BL   @SYSCALL_READ_NUMBER_ARG                 ;E738 call SYSCALL_READ_NUMBER_ARG
+       MOVB @PAD_FAC,R0                              ;E73C copy byte PAD_FAC to R0
+       JLT  SYSCALL_TO_INTEGER_IN_RANGE_E79A         ;E740 if less, signed, go to SYSCALL_TO_INTEGER_IN_RANGE_E79A
+       C    @CARTVARS_VAR_799A,@SUBPROGRAM_DATA_DEAE ;E742 compare CARTVARS_VAR_799A with SUBPROGRAM_DATA_DEAE [>0006]
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_CALL_CONSTANT_TO_ARG ;E748 if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_CALL_CONSTANT_TO_ARG
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE ;E74A go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE
+SYSCALL_TO_INTEGER_IN_RANGE_CALL_CONSTANT_TO_ARG
+       BL   @MOVE_CONSTANT_TO_ARG                    ;E74E call MOVE_CONSTANT_TO_ARG
+       DATA SUBPROGRAM_DATA_DEC8                     ;E752 inline: argument for the call above
+       BL   @ARITH_CALL                              ;E754 call ARITH_CALL
+       DATA >0400                                    ;E758 inline: operation 4 (divide)
+       BL   @SYSCALL_TO_INTEGER_IN_RANGE             ;E75A call SYSCALL_TO_INTEGER_IN_RANGE
+       DATA >0003                                    ;E75E inline: argument for the call above
+       DATA >03FF                                    ;E760 constant, bytes 3 and 255
+       SRC  R1,4                                     ;E762 shift R1 right, rotating by 4 bits
+       MOVB R1,R0                                    ;E764 copy byte R1 to R0
+       SRL  R0,4                                     ;E766 shift R0 right by 4 bits
+       MOVB R0,R1                                    ;E768 copy byte R0 to R1
+       MOV  @CARTVARS_VAR_799A,R7                    ;E76A copy CARTVARS_VAR_799A to R7
+       SOC  R1,@PAD_VAR_8300(R7)                     ;E76E turn on bits of R1 in entry R7 of PAD_VAR_8300
+       BL   @SYSCALL_READ_NEXT_INTEGER_ARG           ;E772 call SYSCALL_READ_NEXT_INTEGER_ARG
+       DATA >0000                                    ;E776 inline: argument for the call above
+       DATA >001E                                    ;E778 constant 30
+       SLA  R1,7                                     ;E77A shift R1 left by 7 bits
+       SOCB @SUBPROGRAM_DATA_DEBC+1,R1               ;E77C turn on bits of byte SUBPROGRAM_DATA_DEBC+1 in R1 [>F0]
+       INV  R1                                       ;E780 invert the bits of R1
+       MOV  @CARTVARS_VAR_799A,R7                    ;E782 copy CARTVARS_VAR_799A to R7
+       SRL  R7,1                                     ;E786 shift R7 right by 1 bit
+       SZCB R1,@PAD_COLUMN(R7)                       ;E788 turn off bits of byte R1 in entry R7 of PAD_COLUMN
+       INCT @CARTVARS_VAR_799A                       ;E78C add 2 to CARTVARS_VAR_799A
+SYSCALL_TO_INTEGER_IN_RANGE_LOOP3
+       CB   @PAD_CHAT,@SYSCALL_DATA_E586             ;E790 compare byte PAD_CHAT with SYSCALL_DATA_E586 [>B6]
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_LOOP2        ;E796 if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP2
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_GET_SOUND_TIMER ;E798 go to SYSCALL_TO_INTEGER_IN_RANGE_GET_SOUND_TIMER
+SYSCALL_TO_INTEGER_IN_RANGE_E79A
+       CB   @PAD_FILE_COLUMN+1,@SUBPROGRAM_DATA_DEBA+1 ;E79A compare byte PAD_FILE_COLUMN+1 with SUBPROGRAM_DATA_DEBA+1 [>FF]
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_CALL_TO_INTEGER_IN_RANGE ;E7A0 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_CALL_TO_INTEGER_IN_RANGE
+       B    @SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE ;E7A2 go to SUBPROGRAM_ERR_INCORRECT_ARGUMENT_LIST_ERR_BAD_VALUE
+SYSCALL_TO_INTEGER_IN_RANGE_CALL_TO_INTEGER_IN_RANGE
+       NEG  @PAD_FAC                                 ;E7A6 negate PAD_FAC
+       BL   @SYSCALL_TO_INTEGER_IN_RANGE             ;E7AA call SYSCALL_TO_INTEGER_IN_RANGE
+       DATA >0001                                    ;E7AE inline: argument for the call above
+       DATA >0008                                    ;E7B0 constant 8
+       DEC  R1                                       ;E7B2 subtract 1 from R1
+       SWPB R1                                       ;E7B4 swap the two bytes of R1
+       ORI  R1,>E000                                 ;E7B6 turn on bits >E000 in R1
+       MOVB R1,@PAD_FILE_COLUMN+1                    ;E7BA copy byte R1 to PAD_FILE_COLUMN+1
+       BL   @SYSCALL_READ_NEXT_INTEGER_ARG           ;E7BE call SYSCALL_READ_NEXT_INTEGER_ARG
+       DATA >0000                                    ;E7C2 inline: argument for the call above
+       DATA >001E                                    ;E7C4 constant 30
+       SLA  R1,7                                     ;E7C6 shift R1 left by 7 bits
+       SOCB @SUBPROGRAM_DATA_DEBC+1,R1               ;E7C8 turn on bits of byte SUBPROGRAM_DATA_DEBC+1 in R1 [>F0]
+       MOVB R1,@SUBPROGRAM_DATA_DEB4+1               ;E7CC copy byte R1 to SUBPROGRAM_DATA_DEB4+1
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_LOOP3        ;E7D0 go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP3
+SYSCALL_TO_INTEGER_IN_RANGE_GET_SOUND_TIMER
+       MOVB @PAD_SOUND_TIMER,R0                      ;E7D2 copy byte PAD_SOUND_TIMER to R0
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_CALL_WRITE_BLOCK ;E7D6 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_CALL_WRITE_BLOCK
+       BL   @BANKCALL_INDEXED                        ;E7D8 call BANKCALL_INDEXED
+       DATA >100D                                    ;E7DC inline: call SOUND_POLL_INTERRUPTS in bank 0
+       BL   @PARSE_TEST_BREAK_KEY                    ;E7DE call PARSE_TEST_BREAK_KEY
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_GET_SOUND_TIMER ;E7E2 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_GET_SOUND_TIMER
+       B    @TRACE_SHOW_LINE_GET_PROGRAM_PTR         ;E7E4 go to TRACE_SHOW_LINE_GET_PROGRAM_PTR
+SYSCALL_TO_INTEGER_IN_RANGE_CALL_WRITE_BLOCK
+       LI   R0,>1EC0                                 ;E7E8 R0 = >1EC0
+       LI   R1,SUBPROGRAM_DATA_DEB4                  ;E7EC R1 = address of SUBPROGRAM_DATA_DEB4
+       LI   R2,>0009                                 ;E7F0 R2 = >0009 (9)
+       BL   @BANKCALL_INDEXED                        ;E7F4 call BANKCALL_INDEXED
+       DATA >1614                                    ;E7F8 inline: call VDP_WRITE_BLOCK (no bank change)
+       LI   R0,PAD_VAR_8300                          ;E7FA R0 = address of PAD_VAR_8300
+       LI   R1,>8400                                 ;E7FE R1 = >8400
+       LI   R2,>000A                                 ;E802 R2 = >000A (10)
+SYSCALL_TO_INTEGER_IN_RANGE_LOOP4
+       MOVB *R0+,*R1                                 ;E806 copy the byte at R0 (then step R0) to the value at R1
+       DEC  R2                                       ;E808 subtract 1 from R2
+       JNE  SYSCALL_TO_INTEGER_IN_RANGE_LOOP4        ;E80A if not equal (or not zero), go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP4
+       MOV  @SUBPROGRAM_DATA_DEAC,@PAD_SOUND_LIST    ;E80C copy SUBPROGRAM_DATA_DEAC to PAD_SOUND_LIST [>1EC0]
+       MOVB @SYSDATA_CONST_0001+1,@PAD_SOUND_TIMER   ;E812 copy byte SYSDATA_CONST_0001+1 to PAD_SOUND_TIMER [>01]
+       SOCB @SYSDATA_CONST_0001+1,@PAD_GPL_WORKSPACE+29 ;E818 turn on bits of byte SYSDATA_CONST_0001+1 in PAD_GPL_WORKSPACE+29 [>01]
+       B    @SUBPROGRAM_CALL_SPGET_CALL_FETCH_NEXT   ;E81E go to SUBPROGRAM_CALL_SPGET_CALL_FETCH_NEXT
+SYSCALL_TO_INTEGER_IN_RANGE_E822
+       BL   @SYSCALL_READ_FIRST_INTEGER_ARG          ;E822 call SYSCALL_READ_FIRST_INTEGER_ARG
+       DATA >0000                                    ;E826 inline: argument for the call above
+       DATA >0002                                    ;E828 constant 2
+       SWPB R1                                       ;E82A swap the two bytes of R1
+       MOVB R1,@PAD_KEY_MODE                         ;E82C copy byte R1 to PAD_KEY_MODE
+       BL   @BANKCALL_INDEXED                        ;E830 call BANKCALL_INDEXED
+       DATA >1102                                    ;E834 inline: call CARDROM_ENTER in bank 1
+       MOVB @PAD_EXPONENT+1,R2                       ;E836 copy byte PAD_EXPONENT+1 to R2
+SYSCALL_TO_INTEGER_IN_RANGE_E83A
+       SRA  R2,8                                     ;E83A shift R2 right, keeping the sign by 8 bits
+       MOVB @PAD_EXPONENT,R3                         ;E83C copy byte PAD_EXPONENT to R3
+       SRA  R3,8                                     ;E840 shift R3 right, keeping the sign by 8 bits
+SYSCALL_TO_INTEGER_IN_RANGE_LOOP5
+       DECT R9                                       ;E842 make room on the data stack
+       MOV  R3,*R9                                   ;E844 push R3 on the data stack
+       MOV  R2,@PAD_FAC                              ;E846 copy R2 to PAD_FAC
+       MOVB @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;E84A copy byte SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>64]
+       BL   @SYSCALL_RETURN_NUMBER_TO_VARIABLE       ;E850 call SYSCALL_RETURN_NUMBER_TO_VARIABLE
+       MOVB @SYSDATA_TYPE_INTEGER,@PAD_FAC+2         ;E854 copy byte SYSDATA_TYPE_INTEGER to PAD_FAC+2 [>64]
+       MOV  *R9+,@PAD_FAC                            ;E85A pop from the data stack to PAD_FAC
+       BL   @SYSCALL_RETURN_NUMBER_TO_VARIABLE       ;E85E call SYSCALL_RETURN_NUMBER_TO_VARIABLE
+       B    @SUBPROGRAM_CALL_SPGET_CHECK_CHAT        ;E862 go to SUBPROGRAM_CALL_SPGET_CHECK_CHAT
+SYSCALL_TO_INTEGER_IN_RANGE_E866
+       BL   @SYSCALL_READ_FIRST_INTEGER_ARG          ;E866 call SYSCALL_READ_FIRST_INTEGER_ARG
+       DATA >0000                                    ;E86A inline: argument for the call above
+       DATA >0005                                    ;E86C constant 5
+       MOVB @PAD_XB_WORKSPACE+3,@PAD_KEY_MODE        ;E86E copy byte PAD_XB_WORKSPACE+3 to PAD_KEY_MODE
+       BL   @BANKCALL_INDEXED                        ;E874 call BANKCALL_INDEXED
+       DATA >1102                                    ;E878 inline: call CARDROM_ENTER in bank 1
+       CLR  R3                                       ;E87A R3 = 0
+       SETO R2                                       ;E87C R2 = >FFFF (all bits on)
+SYSCALL_TO_INTEGER_IN_RANGE_GET_KEY_VALUE
+       MOVB @PAD_KEY_VALUE,R2                        ;E87E copy byte PAD_KEY_VALUE to R2
+       CI   R2,>FFFF                                 ;E882 compare R2 with >FFFF (-1)
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_LOOP5        ;E886 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP5
+       SRL  R2,8                                     ;E888 shift R2 right by 8 bits
+       MOV  @PAD_GPL_STATUS,R4                       ;E88A copy PAD_GPL_STATUS to R4
+       COC  @SUBPROGRAM_DATA_DEB0,R4                 ;E88E test that all bits of SUBPROGRAM_DATA_DEB0 are on in R4 [>2000]
+       JEQ  SYSCALL_TO_INTEGER_IN_RANGE_E898         ;E892 if equal (or zero), go to SYSCALL_TO_INTEGER_IN_RANGE_E898
+       SETO R3                                       ;E894 R3 = >FFFF (all bits on)
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_LOOP5        ;E896 go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP5
+SYSCALL_TO_INTEGER_IN_RANGE_E898
+       INC  R3                                       ;E898 add 1 to R3
+       JMP  SYSCALL_TO_INTEGER_IN_RANGE_LOOP5        ;E89A go to SYSCALL_TO_INTEGER_IN_RANGE_LOOP5

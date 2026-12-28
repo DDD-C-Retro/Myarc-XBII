@@ -1,0 +1,544 @@
+* ======================================================================
+* Module SPEECH - Speech synthesizer access
+* Myarc Extended BASIC II v2.12.  Segment bank2: bank 2, from >31EC
+*
+* Low-level reads and writes for the speech synthesizer, used by CALL
+* SAY and CALL SPGET.
+*
+* Routines:
+*   SPEECH_SPGET
+*   SPEECH_SAY
+*   SPEECH_ADD_TO_LIST
+*   SPEECH_SET_UP_STRING_POINTERS
+*   SPEECH_SEND_ADDRESS
+*   SPEECH_FIND_PHRASE_START
+*   SPEECH_FIND_PHRASE
+*   SPEECH_SEARCH_WORD_TREE
+*   SPEECH_SEND_BYTE
+*   SPEECH_SKIP_SEPARATORS
+*   SPEECH_CLASSIFY_CHARACTER
+*   SPEECH_TEST_DIGIT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+SPEECH_DATA_31EC
+       DATA >0000                                    ;31EC constant 0
+SPEECH_DATA_31EE
+       DATA >0000                                    ;31EE constant 0
+SPEECH_DATA_31F0
+       DATA >0000                                    ;31F0 constant 0
+SPEECH_DATA_31F2
+       DATA >0000                                    ;31F2 constant 0
+SPEECH_DATA_31F4
+       DATA >0000                                    ;31F4 constant 0
+SPEECH_DATA_31F6
+       DATA >0010                                    ;31F6 constant 16
+SPEECH_DATA_31F8
+       DATA >5060                                    ;31F8 constant, bytes 80 and 96
+SPEECH_DATA_31FA
+       DATA >2006                                    ;31FA constant, bytes 32 and 6
+       DATA SPEECH_CLASSIFY_CHARACTER_35AC           ;31FC address of SPEECH_CLASSIFY_CHARACTER_35AC
+       DATA >2B00                                    ;31FE constant, bytes 43 and 0
+       DATA SPEECH_CLASSIFY_CHARACTER_35CC           ;3200 address of SPEECH_CLASSIFY_CHARACTER_35CC
+       DATA >2C12                                    ;3202 constant, bytes 44 and 18
+       DATA SPEECH_CLASSIFY_CHARACTER_35D8           ;3204 address of SPEECH_CLASSIFY_CHARACTER_35D8
+       DATA >2E3C                                    ;3206 constant, bytes 46 and 60
+       DATA SPEECH_CLASSIFY_CHARACTER_35C0           ;3208 address of SPEECH_CLASSIFY_CHARACTER_35C0
+       DATA >2D0C                                    ;320A constant, bytes 45 and 12
+       DATA SPEECH_CLASSIFY_CHARACTER_35CC           ;320C address of SPEECH_CLASSIFY_CHARACTER_35CC
+       DATA >3A30                                    ;320E constant, bytes 58 and 48
+       DATA SPEECH_CLASSIFY_CHARACTER_35D8           ;3210 address of SPEECH_CLASSIFY_CHARACTER_35D8
+       DATA >3B1E                                    ;3212 constant, bytes 59 and 30
+       DATA SPEECH_CLASSIFY_CHARACTER_35D8           ;3214 address of SPEECH_CLASSIFY_CHARACTER_35D8
+SPEECH_DATA_3216
+       DATA >003C                                    ;3216 constant 60
+SPEECH_DATA_3218
+       DATA >3039                                    ;3218 constant, bytes 48 and 57
+SPEECH_DATA_321A
+       DATA >4123                                    ;321A constant, bytes 65 and 35
+*
+* --- SPEECH_SPGET
+* Get the speech data of a word (call index >2D)
+* Used for: call index >2D
+* Called from 1 place
+SPEECH_SPGET
+       LWPI >8380                                    ;321C use workspace >8380
+       BL   @SPEECH_SET_UP_STRING_POINTERS           ;3220 call SPEECH_SET_UP_STRING_POINTERS
+       BL   @SPEECH_CLASSIFY_CHARACTER               ;3224 call SPEECH_CLASSIFY_CHARACTER
+       BL   @SPEECH_SKIP_SEPARATORS                  ;3228 call SPEECH_SKIP_SEPARATORS
+       CLR  R15                                      ;322C R15 = 0
+       BL   @SPEECH_FIND_PHRASE_START                ;322E call SPEECH_FIND_PHRASE_START
+       MOV  R15,R15                                  ;3232 test R15 against zero
+       JEQ  SPEECH_SPGET_3238                        ;3234 if equal (or zero), go to SPEECH_SPGET_3238
+       MOV  R8,R9                                    ;3236 copy R8 to R9
+SPEECH_SPGET_3238
+       BL   @SPEECH_FIND_PHRASE                      ;3238 call SPEECH_FIND_PHRASE
+       LI   R9,>7EFA                                 ;323C R9 = address of the second text buffer
+       MOV  R3,R2                                    ;3240 copy R3 to R2
+       AI   R2,>0300                                 ;3242 add >0300 (768) to R2
+       MOVB R2,*R9+                                  ;3246 copy byte R2 to the value at R9 (then step R9)
+       MOVB @SPEECH_DATA_31F8+1,*R9+                 ;3248 copy byte SPEECH_DATA_31F8+1 to the value at R9 (then step R9) [>60 '`']
+       MOVB @SPEECH_DATA_31F6,*R9+                   ;324C copy byte SPEECH_DATA_31F6 to the value at R9 (then step R9) [>00]
+       MOVB R3,*R9+                                  ;3250 copy byte R3 to the value at R9 (then step R9)
+       SRL  R3,8                                     ;3252 shift R3 right by 8 bits
+       JEQ  SPEECH_SPGET_3278                        ;3254 if equal (or zero), go to SPEECH_SPGET_3278
+       BL   @SPEECH_SEND_ADDRESS                     ;3256 call SPEECH_SEND_ADDRESS
+SPEECH_SPGET_LOOP
+       BL   @SPEECH_SEND_BYTE                        ;325A call SPEECH_SEND_BYTE
+       LI   R2,>0008                                 ;325E R2 = >0008 (8)
+       CLR  R1                                       ;3262 R1 = 0
+SPEECH_SPGET_LOOP2
+       SRL  R1,1                                     ;3264 shift R1 right by 1 bit
+       SLA  R0,1                                     ;3266 shift R0 left by 1 bit
+       JNC  SPEECH_SPGET_326E                        ;3268 if carry is clear, go to SPEECH_SPGET_326E
+       AI   R1,>8000                                 ;326A add >8000 to R1
+SPEECH_SPGET_326E
+       DEC  R2                                       ;326E subtract 1 from R2
+       JNE  SPEECH_SPGET_LOOP2                       ;3270 if not equal (or not zero), go to SPEECH_SPGET_LOOP2
+       MOVB R1,*R9+                                  ;3272 copy byte R1 to the value at R9 (then step R9)
+       DEC  R3                                       ;3274 subtract 1 from R3
+       JNE  SPEECH_SPGET_LOOP                        ;3276 if not equal (or not zero), go to SPEECH_SPGET_LOOP
+SPEECH_SPGET_3278
+       B    @SPEECH_ADD_TO_LIST_33D0                 ;3278 go to SPEECH_ADD_TO_LIST_33D0
+*
+* --- SPEECH_SAY
+* Speak a text or speech data (call index >2C)
+* Used for: call index >2C
+* Called from 1 place
+SPEECH_SAY
+       LWPI >8380                                    ;327C use workspace >8380
+       MOV  @PAD_LINE_STEP,R7                        ;3280 copy PAD_LINE_STEP to R7
+       LI   R3,>7EFA                                 ;3284 R3 = address of the second text buffer
+       MOV  R3,@SPEECH_DATA_31F2                     ;3288 copy R3 to SPEECH_DATA_31F2
+       BL   @SPEECH_SET_UP_STRING_POINTERS           ;328C call SPEECH_SET_UP_STRING_POINTERS
+       SRL  R7,1                                     ;3290 shift R7 right by 1 bit
+       JOC  SPEECH_SAY_335E                          ;3292 if carry is set, go to SPEECH_SAY_335E
+       CLR  @SPEECH_DATA_31EE                        ;3294 SPEECH_DATA_31EE = 0
+       BL   @SPEECH_CLASSIFY_CHARACTER               ;3298 call SPEECH_CLASSIFY_CHARACTER
+       BL   @SPEECH_SKIP_SEPARATORS                  ;329C call SPEECH_SKIP_SEPARATORS
+SPEECH_SAY_LOOP
+       C    R5,R10                                   ;32A0 compare R5 with R10
+       JH   SPEECH_SAY_32F8                          ;32A2 if higher, unsigned, go to SPEECH_SAY_32F8
+       BL   @SPEECH_FIND_PHRASE_START                ;32A4 call SPEECH_FIND_PHRASE_START
+       ABS  R15                                      ;32A8 make R15 positive
+       JNE  SPEECH_SAY_32BE                          ;32AA if not equal (or not zero), go to SPEECH_SAY_32BE
+       BL   @SPEECH_FIND_PHRASE                      ;32AC call SPEECH_FIND_PHRASE
+       ABS  @SPEECH_DATA_31F0                        ;32B0 make SPEECH_DATA_31F0 positive
+       JNE  SPEECH_SAY_32BA                          ;32B4 if not equal (or not zero), go to SPEECH_SAY_32BA
+       SETO R15                                      ;32B6 R15 = >FFFF (all bits on)
+       JMP  SPEECH_SAY_32BE                          ;32B8 go to SPEECH_SAY_32BE
+SPEECH_SAY_32BA
+       BL   @SPEECH_ADD_TO_LIST                      ;32BA call SPEECH_ADD_TO_LIST
+SPEECH_SAY_32BE
+       ABS  R15                                      ;32BE make R15 positive
+       JEQ  SPEECH_SAY_32EE                          ;32C0 if equal (or zero), go to SPEECH_SAY_32EE
+       MOV  R9,@SPEECH_DATA_31F4                     ;32C2 copy R9 to SPEECH_DATA_31F4
+       MOV  @SPEECH_DATA_3216,@SPEECH_DATA_31EE      ;32C6 copy SPEECH_DATA_3216 to SPEECH_DATA_31EE [>003C]
+SPEECH_SAY_LOOP2
+       C    R8,@SPEECH_DATA_31F4                     ;32CC compare R8 with SPEECH_DATA_31F4
+       JH   SPEECH_SAY_32EE                          ;32D0 if higher, unsigned, go to SPEECH_SAY_32EE
+       CB   *R8,@SPEECH_DATA_31FA                    ;32D2 compare the byte at R8 with SPEECH_DATA_31FA [>20]
+       JNE  SPEECH_SAY_32DC                          ;32D6 if not equal (or not zero), go to SPEECH_SAY_32DC
+       INC  R8                                       ;32D8 add 1 to R8
+       JMP  SPEECH_SAY_LOOP2                         ;32DA go to SPEECH_SAY_LOOP2
+SPEECH_SAY_32DC
+       MOV  R8,R9                                    ;32DC copy R8 to R9
+       BL   @SPEECH_FIND_PHRASE                      ;32DE call SPEECH_FIND_PHRASE
+       BL   @SPEECH_ADD_TO_LIST                      ;32E2 call SPEECH_ADD_TO_LIST
+       INC  R8                                       ;32E6 add 1 to R8
+       C    R8,@SPEECH_DATA_31F4                     ;32E8 compare R8 with SPEECH_DATA_31F4
+       JLE  SPEECH_SAY_LOOP2                         ;32EC if lower or same, unsigned, go to SPEECH_SAY_LOOP2
+SPEECH_SAY_32EE
+       CLR  @SPEECH_DATA_31EE                        ;32EE SPEECH_DATA_31EE = 0
+       BL   @SPEECH_SKIP_SEPARATORS                  ;32F2 call SPEECH_SKIP_SEPARATORS
+       JMP  SPEECH_SAY_LOOP                          ;32F6 go to SPEECH_SAY_LOOP
+SPEECH_SAY_32F8
+       C    @SPEECH_DATA_31EC,@SPEECH_CLASSIFY_CHARACTER_358A+2 ;32F8 compare SPEECH_DATA_31EC with SPEECH_CLASSIFY_CHARACTER_358A+2
+       JEQ  SPEECH_SAY_3306                          ;32FE if equal (or zero), go to SPEECH_SAY_3306
+       CLR  R4                                       ;3300 R4 = 0
+       BL   @SPEECH_ADD_TO_LIST                      ;3302 call SPEECH_ADD_TO_LIST
+SPEECH_SAY_3306
+       LI   R3,>7EFA                                 ;3306 R3 = address of the second text buffer
+SPEECH_SAY_LOOP3
+       C    R3,@SPEECH_DATA_31F2                     ;330A compare R3 with SPEECH_DATA_31F2
+       JHE  SPEECH_ADD_TO_LIST_33D0                  ;330E if higher or same, unsigned, go to SPEECH_ADD_TO_LIST_33D0
+SPEECH_SAY_LOOP4
+       BL   @PAD_VAR_8300                            ;3310 call PAD_VAR_8300
+       SLA  R0,1                                     ;3314 shift R0 left by 1 bit
+       JOC  SPEECH_SAY_LOOP4                         ;3316 if carry is set, go to SPEECH_SAY_LOOP4
+       MOVB *R3+,R1                                  ;3318 copy the byte at R3 (then step R3) to R1
+       INV  R1                                       ;331A invert the bits of R1
+       AI   R1,>0100                                 ;331C add >0100 (256) to R1
+       MOVB R1,@PAD_RANDOM_BYTE+1                    ;3320 copy byte R1 to PAD_RANDOM_BYTE+1
+       MOVB *R3+,R4                                  ;3324 copy the byte at R3 (then step R3) to R4
+       SWPB R4                                       ;3326 swap the two bytes of R4
+       MOVB *R3+,R4                                  ;3328 copy the byte at R3 (then step R3) to R4
+       SWPB R4                                       ;332A swap the two bytes of R4
+SPEECH_SAY_LOOP5
+       LWPI PAD_XB_WORKSPACE                         ;332C use workspace PAD_XB_WORKSPACE
+       DECT R10                                      ;3330 make room on the return stack
+       MOV  R11,*R10                                 ;3332 save the return address
+       BL   @BANKCALL_INDEXED                        ;3334 call BANKCALL_INDEXED
+       DATA >100D                                    ;3338 inline: call SOUND_POLL_INTERRUPTS in bank 0
+       MOV  *R10+,R11                                ;333A restore the return address
+       LWPI >8380                                    ;333C use workspace >8380
+       MOVB @PAD_RANDOM_BYTE+1,R0                    ;3340 copy byte PAD_RANDOM_BYTE+1 to R0
+       JLT  SPEECH_SAY_LOOP5                         ;3344 if less, signed, go to SPEECH_SAY_LOOP5
+       MOV  R4,R4                                    ;3346 test R4 against zero
+       JEQ  SPEECH_SAY_335C                          ;3348 if equal (or zero), go to SPEECH_SAY_335C
+       BL   @SPEECH_SEND_ADDRESS                     ;334A call SPEECH_SEND_ADDRESS
+       MOVB @SPEECH_DATA_31F8,@>9400                 ;334E copy byte SPEECH_DATA_31F8 to >9400 [>50 'P']
+SPEECH_SAY_3354
+       LI   R0,>0064                                 ;3354 R0 = >0064 (100)
+SPEECH_SAY_LOOP6
+       DEC  R0                                       ;3358 subtract 1 from R0
+       JNE  SPEECH_SAY_LOOP6                         ;335A if not equal (or not zero), go to SPEECH_SAY_LOOP6
+SPEECH_SAY_335C
+       JMP  SPEECH_SAY_LOOP3                         ;335C go to SPEECH_SAY_LOOP3
+SPEECH_SAY_335E
+       LI   R0,>1E03                                 ;335E error number: BAD VALUE
+       CB   *R5,@SPEECH_DATA_31F8+1                  ;3362 compare the byte at R5 with SPEECH_DATA_31F8+1 [>60 '`']
+       JNE  SPEECH_ADD_TO_LIST_GO_TO_TO_BANK_3       ;3366 if not equal (or not zero), go to SPEECH_ADD_TO_LIST_GO_TO_TO_BANK_3
+SPEECH_SAY_LOOP7
+       BL   @PAD_VAR_8300                            ;3368 call PAD_VAR_8300
+       MOV  R0,R0                                    ;336C test R0 against zero
+       JLT  SPEECH_SAY_LOOP7                         ;336E if less, signed, go to SPEECH_SAY_LOOP7
+       MOVB *R5+,@>9400                              ;3370 copy the byte at R5 (then step R5) to >9400
+       MOVB *R5+,R4                                  ;3374 copy the byte at R5 (then step R5) to R4
+       MOVB *R5+,@PAD_SPEECH_R4+1                    ;3376 copy the byte at R5 (then step R5) to PAD_SPEECH_R4+1
+       A    R5,R4                                    ;337A add R5 to R4
+       LI   R2,>0010                                 ;337C R2 = >0010 (16)
+SPEECH_SAY_LOOP8
+       MOVB *R5+,@>9400                              ;3380 copy the byte at R5 (then step R5) to >9400
+       C    R5,R10                                   ;3384 compare R5 with R10
+       JH   SPEECH_ADD_TO_LIST_33D0                  ;3386 if higher, unsigned, go to SPEECH_ADD_TO_LIST_33D0
+       C    R4,R5                                    ;3388 compare R4 with R5
+       JEQ  SPEECH_SAY_335E                          ;338A if equal (or zero), go to SPEECH_SAY_335E
+       DEC  R2                                       ;338C subtract 1 from R2
+       JNE  SPEECH_SAY_LOOP8                         ;338E if not equal (or not zero), go to SPEECH_SAY_LOOP8
+SPEECH_SAY_LOOP9
+       BL   @PAD_VAR_8300                            ;3390 call PAD_VAR_8300
+       SLA  R0,1                                     ;3394 shift R0 left by 1 bit
+       JNC  SPEECH_ADD_TO_LIST_33D0                  ;3396 if carry is clear, go to SPEECH_ADD_TO_LIST_33D0
+       SLA  R0,1                                     ;3398 shift R0 left by 1 bit
+       JNC  SPEECH_SAY_LOOP9                         ;339A if carry is clear, go to SPEECH_SAY_LOOP9
+       LI   R2,>0008                                 ;339C R2 = >0008 (8)
+       JMP  SPEECH_SAY_LOOP8                         ;33A0 go to SPEECH_SAY_LOOP8
+*
+* --- SPEECH_ADD_TO_LIST
+* Add a pause and a word address to the list of what to say
+* Called from 3 places
+SPEECH_ADD_TO_LIST
+       MOV  @SPEECH_DATA_31F2,R3                     ;33A2 copy SPEECH_DATA_31F2 to R3
+       CI   R3,>7FF9                                 ;33A6 compare R3 with >7FF9
+       JNE  SPEECH_ADD_TO_LIST_33B2                  ;33AA if not equal (or not zero), go to SPEECH_ADD_TO_LIST_33B2
+       LI   R0,>1503                                 ;33AC error number: INVALID ERROR NUMBER
+       JMP  SPEECH_ADD_TO_LIST_GO_TO_TO_BANK_3       ;33B0 go to SPEECH_ADD_TO_LIST_GO_TO_TO_BANK_3
+SPEECH_ADD_TO_LIST_33B2
+       MOV  @SPEECH_DATA_31EE,R1                     ;33B2 copy SPEECH_DATA_31EE to R1
+       CI   R1,>0080                                 ;33B6 compare R1 with >0080 (128)
+       JL   SPEECH_ADD_TO_LIST_33C0                  ;33BA if lower, unsigned, go to SPEECH_ADD_TO_LIST_33C0
+       LI   R1,>007F                                 ;33BC R1 = >007F (127)
+SPEECH_ADD_TO_LIST_33C0
+       SWPB R1                                       ;33C0 swap the two bytes of R1
+       MOVB R1,*R3+                                  ;33C2 copy byte R1 to the value at R3 (then step R3)
+       MOVB R4,*R3+                                  ;33C4 copy byte R4 to the value at R3 (then step R3)
+       MOVB @PAD_SPEECH_R4+1,*R3+                    ;33C6 copy byte PAD_SPEECH_R4+1 to the value at R3 (then step R3)
+       MOV  R3,@SPEECH_DATA_31F2                     ;33CA copy R3 to SPEECH_DATA_31F2
+       B    *R11                                     ;33CE return to the caller
+SPEECH_ADD_TO_LIST_33D0
+       CLR  R0                                       ;33D0 R0 = 0
+SPEECH_ADD_TO_LIST_GO_TO_TO_BANK_3
+       LWPI PAD_XB_WORKSPACE                         ;33D2 use workspace PAD_XB_WORKSPACE
+       MOV  @PAD_SPEECH_WORKSPACE,R0                 ;33D6 copy PAD_SPEECH_WORKSPACE to R0
+       B    @BANKRETURN_TO_BANK_3                    ;33DA go to BANKRETURN_TO_BANK_3
+*
+* --- SPEECH_SET_UP_STRING_POINTERS
+* Called from 2 places
+SPEECH_SET_UP_STRING_POINTERS
+       MOV  R11,R12                                  ;33DE copy R11 to R12
+       CLR  @SPEECH_DATA_31EC                        ;33E0 SPEECH_DATA_31EC = 0
+       LI   R5,>7DFA                                 ;33E4 R5 = address of the text buffer
+       MOVB *R5+,R10                                 ;33E8 copy the byte at R5 (then step R5) to R10
+       SRL  R10,8                                    ;33EA shift R10 right by 8 bits
+       A    R5,R10                                   ;33EC add R5 to R10
+       DEC  R10                                      ;33EE subtract 1 from R10
+       LI   R0,PAD_VAR_8300                          ;33F0 R0 = address of PAD_VAR_8300
+       LI   R1,SPEECH_SET_UP_STRING_POINTERS_340C    ;33F4 R1 = address of SPEECH_SET_UP_STRING_POINTERS_340C
+       LI   R2,>000C                                 ;33F8 R2 = >000C (12)
+SPEECH_SET_UP_STRING_POINTERS_LOOP
+       MOV  *R1+,*R0+                                ;33FC copy the value at R1 (then step R1) to the value at R0 (then step R0)
+       DECT R2                                       ;33FE subtract 2 from R2
+       JNE  SPEECH_SET_UP_STRING_POINTERS_LOOP       ;3400 if not equal (or not zero), go to SPEECH_SET_UP_STRING_POINTERS_LOOP
+SPEECH_SET_UP_STRING_POINTERS_LOOP2
+       BL   @PAD_VAR_8300                            ;3402 call PAD_VAR_8300
+       SLA  R0,1                                     ;3406 shift R0 left by 1 bit
+       JOC  SPEECH_SET_UP_STRING_POINTERS_LOOP2      ;3408 if carry is set, go to SPEECH_SET_UP_STRING_POINTERS_LOOP2
+       B    *R12                                     ;340A go to the address in R12
+SPEECH_SET_UP_STRING_POINTERS_340C
+       MOVB @>9000,R0                                ;340C copy byte >9000 to R0
+       JMP  SPEECH_SET_UP_STRING_POINTERS_3412       ;3410 go to SPEECH_SET_UP_STRING_POINTERS_3412
+SPEECH_SET_UP_STRING_POINTERS_3412
+       JMP  SPEECH_SET_UP_STRING_POINTERS_3414       ;3412 go to SPEECH_SET_UP_STRING_POINTERS_3414
+SPEECH_SET_UP_STRING_POINTERS_3414
+       JMP  SPEECH_SET_UP_STRING_POINTERS_RETURN     ;3414 go to SPEECH_SET_UP_STRING_POINTERS_RETURN
+SPEECH_SET_UP_STRING_POINTERS_RETURN
+       B    *R11                                     ;3416 return to the caller
+*
+* --- SPEECH_SEND_ADDRESS
+* Called from 7 places
+SPEECH_SEND_ADDRESS
+       MOV  R4,R1                                    ;3418 copy R4 to R1
+       SWPB R1                                       ;341A swap the two bytes of R1
+       LI   R2,>0004                                 ;341C R2 = >0004 (4)
+SPEECH_SEND_ADDRESS_LOOP
+       MOV  R1,R0                                    ;3420 copy R1 to R0
+       ANDI R0,>0F00                                 ;3422 keep only bits >0F00 of R0
+       AI   R0,>4000                                 ;3426 add >4000 to R0
+       MOVB R0,@>9400                                ;342A copy byte R0 to >9400
+       SRC  R1,4                                     ;342E shift R1 right, rotating by 4 bits
+       DEC  R2                                       ;3430 subtract 1 from R2
+       JNE  SPEECH_SEND_ADDRESS_LOOP                 ;3432 if not equal (or not zero), go to SPEECH_SEND_ADDRESS_LOOP
+       LI   R0,>4000                                 ;3434 R0 = >4000
+       MOVB R0,@>9400                                ;3438 copy byte R0 to >9400
+       LI   R1,>000A                                 ;343C R1 = >000A (10)
+SPEECH_SEND_ADDRESS_LOOP2
+       DEC  R1                                       ;3440 subtract 1 from R1
+       JNE  SPEECH_SEND_ADDRESS_LOOP2                ;3442 if not equal (or not zero), go to SPEECH_SEND_ADDRESS_LOOP2
+       B    *R11                                     ;3444 return to the caller
+*
+* --- SPEECH_FIND_PHRASE_START
+* Called from 2 places
+SPEECH_FIND_PHRASE_START
+       MOV  R11,R13                                  ;3446 copy R11 to R13
+       CLR  R15                                      ;3448 R15 = 0
+       CB   *R5,@SPEECH_DATA_321A+1                  ;344A compare the byte at R5 with SPEECH_DATA_321A+1 [>23 '#']
+       JNE  SPEECH_FIND_PHRASE_START_3488            ;344E if not equal (or not zero), go to SPEECH_FIND_PHRASE_START_3488
+       INC  R5                                       ;3450 add 1 to R5
+SPEECH_FIND_PHRASE_START_LOOP
+       C    R5,R10                                   ;3452 compare R5 with R10
+       JH   SPEECH_FIND_PHRASE_START_3476            ;3454 if higher, unsigned, go to SPEECH_FIND_PHRASE_START_3476
+       CB   *R5+,@SPEECH_DATA_31FA                   ;3456 compare the byte at R5 (then step R5) with SPEECH_DATA_31FA [>20]
+       JEQ  SPEECH_FIND_PHRASE_START_LOOP            ;345A if equal (or zero), go to SPEECH_FIND_PHRASE_START_LOOP
+       MOV  R5,R8                                    ;345C copy R5 to R8
+       DEC  R8                                       ;345E subtract 1 from R8
+SPEECH_FIND_PHRASE_START_LOOP2
+       C    R5,R10                                   ;3460 compare R5 with R10
+       JH   SPEECH_FIND_PHRASE_START_347E            ;3462 if higher, unsigned, go to SPEECH_FIND_PHRASE_START_347E
+       CB   *R5+,@SPEECH_DATA_321A+1                 ;3464 compare the byte at R5 (then step R5) with SPEECH_DATA_321A+1 [>23 '#']
+       JNE  SPEECH_FIND_PHRASE_START_LOOP2           ;3468 if not equal (or not zero), go to SPEECH_FIND_PHRASE_START_LOOP2
+       MOV  R5,R9                                    ;346A copy R5 to R9
+       DECT R9                                       ;346C subtract 2 from R9
+       C    R8,R9                                    ;346E compare R8 with R9
+       JLE  SPEECH_FIND_PHRASE_START_3482            ;3470 if lower or same, unsigned, go to SPEECH_FIND_PHRASE_START_3482
+       MOV  R8,R9                                    ;3472 copy R8 to R9
+       JMP  SPEECH_FIND_PHRASE_START_3482            ;3474 go to SPEECH_FIND_PHRASE_START_3482
+SPEECH_FIND_PHRASE_START_3476
+       MOV  R5,R8                                    ;3476 copy R5 to R8
+       DEC  R8                                       ;3478 subtract 1 from R8
+       MOV  R8,R9                                    ;347A copy R8 to R9
+       JMP  SPEECH_FIND_PHRASE_START_3482            ;347C go to SPEECH_FIND_PHRASE_START_3482
+SPEECH_FIND_PHRASE_START_347E
+       MOV  R5,R9                                    ;347E copy R5 to R9
+       DEC  R9                                       ;3480 subtract 1 from R9
+SPEECH_FIND_PHRASE_START_3482
+       BL   @SPEECH_CLASSIFY_CHARACTER               ;3482 call SPEECH_CLASSIFY_CHARACTER
+       JMP  SPEECH_FIND_PHRASE_START_34A2            ;3486 go to SPEECH_FIND_PHRASE_START_34A2
+SPEECH_FIND_PHRASE_START_3488
+       MOV  R5,R8                                    ;3488 copy R5 to R8
+       CB   *R5,@SPEECH_DATA_321A                    ;348A compare the byte at R5 with SPEECH_DATA_321A [>41 'A']
+       JHE  SPEECH_FIND_PHRASE_START_3492            ;348E if higher or same, unsigned, go to SPEECH_FIND_PHRASE_START_3492
+       SETO R15                                      ;3490 R15 = >FFFF (all bits on)
+SPEECH_FIND_PHRASE_START_3492
+       INC  R5                                       ;3492 add 1 to R5
+       BL   @SPEECH_CLASSIFY_CHARACTER               ;3494 call SPEECH_CLASSIFY_CHARACTER
+       CI   R7,>00FE                                 ;3498 compare R7 with >00FE (254)
+       JH   SPEECH_FIND_PHRASE_START_3492            ;349C if higher, unsigned, go to SPEECH_FIND_PHRASE_START_3492
+       MOV  R5,R9                                    ;349E copy R5 to R9
+       DEC  R9                                       ;34A0 subtract 1 from R9
+SPEECH_FIND_PHRASE_START_34A2
+       B    *R13                                     ;34A2 go to the address in R13
+*
+* --- SPEECH_FIND_PHRASE
+* Find a phrase in the speech ROM. R4 = its address, or that of UHOH
+* Called from 3 places
+SPEECH_FIND_PHRASE
+       MOV  R11,R14                                  ;34A4 copy R11 to R14
+       CLR  R4                                       ;34A6 R4 = 0
+       SETO @SPEECH_DATA_31F0                        ;34A8 SPEECH_DATA_31F0 = >FFFF (all bits on)
+SPEECH_FIND_PHRASE_LOOP
+       BL   @SPEECH_SEND_ADDRESS                     ;34AC call SPEECH_SEND_ADDRESS
+       BL   @SPEECH_SEND_BYTE                        ;34B0 call SPEECH_SEND_BYTE
+       CI   R0,>AA00                                 ;34B4 compare R0 with >AA00
+       JNE  SPEECH_FIND_PHRASE_34C8                  ;34B8 if not equal (or not zero), go to SPEECH_FIND_PHRASE_34C8
+       INC  R4                                       ;34BA add 1 to R4
+       BL   @SPEECH_SEARCH_WORD_TREE                 ;34BC call SPEECH_SEARCH_WORD_TREE
+       MOV  R0,R0                                    ;34C0 test R0 against zero
+       JEQ  SPEECH_FIND_PHRASE_34C8                  ;34C2 if equal (or zero), go to SPEECH_FIND_PHRASE_34C8
+       MOV  R0,R4                                    ;34C4 copy R0 to R4
+       JMP  SPEECH_FIND_PHRASE_RETURN                ;34C6 go to SPEECH_FIND_PHRASE_RETURN
+SPEECH_FIND_PHRASE_34C8
+       MOV  R4,R4                                    ;34C8 test R4 against zero
+       JLT  SPEECH_FIND_PHRASE_34D2                  ;34CA if less, signed, go to SPEECH_FIND_PHRASE_34D2
+       LI   R4,>8000                                 ;34CC R4 = >8000
+       JMP  SPEECH_FIND_PHRASE_LOOP                  ;34D0 go to SPEECH_FIND_PHRASE_LOOP
+SPEECH_FIND_PHRASE_34D2
+       LI   R4,>71F4                                 ;34D2 R4 = >71F4
+       LI   R3,>5100                                 ;34D6 R3 = >5100
+       CLR  @SPEECH_DATA_31F0                        ;34DA SPEECH_DATA_31F0 = 0
+SPEECH_FIND_PHRASE_RETURN
+       B    *R14                                     ;34DE go to the address in R14
+*
+* --- SPEECH_SEARCH_WORD_TREE
+* Walk through the word tree of the speech ROM
+* Called from 1 place
+SPEECH_SEARCH_WORD_TREE
+       MOV  R11,R13                                  ;34E0 copy R11 to R13
+SPEECH_SEARCH_WORD_TREE_LOOP
+       MOV  R9,R7                                    ;34E2 copy R9 to R7
+       S    R8,R7                                    ;34E4 subtract R8 from R7
+       INC  R7                                       ;34E6 add 1 to R7
+       MOV  R8,R6                                    ;34E8 copy R8 to R6
+       BL   @SPEECH_SEND_ADDRESS                     ;34EA call SPEECH_SEND_ADDRESS
+       BL   @SPEECH_SEND_BYTE                        ;34EE call SPEECH_SEND_BYTE
+       MOV  R0,R3                                    ;34F2 copy R0 to R3
+       SWPB R3                                       ;34F4 swap the two bytes of R3
+SPEECH_SEARCH_WORD_TREE_LOOP2
+       INC  R4                                       ;34F6 add 1 to R4
+       BL   @SPEECH_SEND_ADDRESS                     ;34F8 call SPEECH_SEND_ADDRESS
+       BL   @SPEECH_SEND_BYTE                        ;34FC call SPEECH_SEND_BYTE
+       CB   *R6+,R0                                  ;3500 compare the byte at R6 (then step R6) with R0
+       JEQ  SPEECH_SEARCH_WORD_TREE_3508             ;3502 if equal (or zero), go to SPEECH_SEARCH_WORD_TREE_3508
+       JH   SPEECH_SEARCH_WORD_TREE_3512             ;3504 if higher, unsigned, go to SPEECH_SEARCH_WORD_TREE_3512
+       JMP  SPEECH_SEARCH_WORD_TREE_351E             ;3506 go to SPEECH_SEARCH_WORD_TREE_351E
+SPEECH_SEARCH_WORD_TREE_3508
+       DEC  R3                                       ;3508 subtract 1 from R3
+       JNE  SPEECH_SEARCH_WORD_TREE_3518             ;350A if not equal (or not zero), go to SPEECH_SEARCH_WORD_TREE_3518
+       INC  R3                                       ;350C add 1 to R3
+       DEC  R7                                       ;350E subtract 1 from R7
+       JEQ  SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS2 ;3510 if equal (or zero), go to SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS2
+SPEECH_SEARCH_WORD_TREE_3512
+       LI   R6,>0002                                 ;3512 R6 = >0002 (2)
+       JMP  SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS ;3516 go to SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS
+SPEECH_SEARCH_WORD_TREE_3518
+       DEC  R7                                       ;3518 subtract 1 from R7
+       JNE  SPEECH_SEARCH_WORD_TREE_LOOP2            ;351A if not equal (or not zero), go to SPEECH_SEARCH_WORD_TREE_LOOP2
+       INC  R3                                       ;351C add 1 to R3
+SPEECH_SEARCH_WORD_TREE_351E
+       CLR  R6                                       ;351E R6 = 0
+SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS
+       A    R3,R4                                    ;3520 add R3 to R4
+       A    R6,R4                                    ;3522 add R6 to R4
+       BL   @SPEECH_SEND_ADDRESS                     ;3524 call SPEECH_SEND_ADDRESS
+       BL   @SPEECH_SEND_BYTE                        ;3528 call SPEECH_SEND_BYTE
+       MOV  R0,R1                                    ;352C copy R0 to R1
+       BL   @SPEECH_SEND_BYTE                        ;352E call SPEECH_SEND_BYTE
+       SWPB R0                                       ;3532 swap the two bytes of R0
+       A    R1,R0                                    ;3534 add R1 to R0
+       JEQ  SPEECH_SEARCH_WORD_TREE_355A             ;3536 if equal (or zero), go to SPEECH_SEARCH_WORD_TREE_355A
+       MOV  R0,R4                                    ;3538 copy R0 to R4
+       JMP  SPEECH_SEARCH_WORD_TREE_LOOP             ;353A go to SPEECH_SEARCH_WORD_TREE_LOOP
+SPEECH_SEARCH_WORD_TREE_CALL_SEND_ADDRESS2
+       AI   R4,>0006                                 ;353C add >0006 (6) to R4
+       BL   @SPEECH_SEND_ADDRESS                     ;3540 call SPEECH_SEND_ADDRESS
+       BL   @SPEECH_SEND_BYTE                        ;3544 call SPEECH_SEND_BYTE
+       MOV  R0,R1                                    ;3548 copy R0 to R1
+       BL   @SPEECH_SEND_BYTE                        ;354A call SPEECH_SEND_BYTE
+       SWPB R0                                       ;354E swap the two bytes of R0
+       A    R0,R1                                    ;3550 add R0 to R1
+       BL   @SPEECH_SEND_BYTE                        ;3552 call SPEECH_SEND_BYTE
+       MOV  R0,R3                                    ;3556 copy R0 to R3
+       MOV  R1,R0                                    ;3558 copy R1 to R0
+SPEECH_SEARCH_WORD_TREE_355A
+       B    *R13                                     ;355A go to the address in R13
+*
+* --- SPEECH_SEND_BYTE
+* Called from 9 places
+SPEECH_SEND_BYTE
+       MOVB @SPEECH_DATA_31F6+1,@>9400               ;355C copy byte SPEECH_DATA_31F6+1 to >9400 [>10]
+       LI   R0,>0003                                 ;3562 R0 = >0003 (3)
+SPEECH_SEND_BYTE_LOOP
+       DEC  R0                                       ;3566 subtract 1 from R0
+       JNE  SPEECH_SEND_BYTE_LOOP                    ;3568 if not equal (or not zero), go to SPEECH_SEND_BYTE_LOOP
+       B    @PAD_VAR_8300                            ;356A go to PAD_VAR_8300
+*
+* --- SPEECH_SKIP_SEPARATORS
+* Step over separators and add up the pauses they stand for
+* Called from 3 places
+SPEECH_SKIP_SEPARATORS
+       MOV  R11,R13                                  ;356E copy R11 to R13
+SPEECH_SKIP_SEPARATORS_LOOP
+       C    @SPEECH_DATA_31EC,@SPEECH_CLASSIFY_CHARACTER_358A+2 ;3570 compare SPEECH_DATA_31EC with SPEECH_CLASSIFY_CHARACTER_358A+2
+       JHE  SPEECH_SKIP_SEPARATORS_3586              ;3576 if higher or same, unsigned, go to SPEECH_SKIP_SEPARATORS_3586
+       A    @SPEECH_DATA_31EC,@SPEECH_DATA_31EE      ;3578 add SPEECH_DATA_31EC to SPEECH_DATA_31EE
+       INC  R5                                       ;357E add 1 to R5
+       BL   @SPEECH_CLASSIFY_CHARACTER               ;3580 call SPEECH_CLASSIFY_CHARACTER
+       JMP  SPEECH_SKIP_SEPARATORS_LOOP              ;3584 go to SPEECH_SKIP_SEPARATORS_LOOP
+SPEECH_SKIP_SEPARATORS_3586
+       B    *R13                                     ;3586 go to the address in R13
+*
+* --- SPEECH_CLASSIFY_CHARACTER
+* What does the character at R5 mean: letter, pause or sign of a number?
+* Called from 5 places
+SPEECH_CLASSIFY_CHARACTER
+       MOV  R11,R12                                  ;3588 copy R11 to R12
+SPEECH_CLASSIFY_CHARACTER_358A
+       LI   R7,>00FE                                 ;358A R7 = >00FE (254)
+       C    R5,R10                                   ;358E compare R5 with R10
+       JH   SPEECH_CLASSIFY_CHARACTER_35DE           ;3590 if higher, unsigned, go to SPEECH_CLASSIFY_CHARACTER_35DE
+       INC  R7                                       ;3592 add 1 to R7
+       LI   R6,SPEECH_DATA_31FA                      ;3594 R6 = address of SPEECH_DATA_31FA
+SPEECH_CLASSIFY_CHARACTER_LOOP
+       MOVB *R6,*R6                                  ;3598 test the byte at R6 against zero
+       JEQ  SPEECH_CLASSIFY_CHARACTER_35DE           ;359A if equal (or zero), go to SPEECH_CLASSIFY_CHARACTER_35DE
+       CB   *R5,*R6                                  ;359C compare the byte at R5 with the value at R6
+       JEQ  SPEECH_CLASSIFY_CHARACTER_35A6           ;359E if equal (or zero), go to SPEECH_CLASSIFY_CHARACTER_35A6
+       AI   R6,>0004                                 ;35A0 add >0004 (4) to R6
+       JMP  SPEECH_CLASSIFY_CHARACTER_LOOP           ;35A4 go to SPEECH_CLASSIFY_CHARACTER_LOOP
+SPEECH_CLASSIFY_CHARACTER_35A6
+       MOV  @>0002(R6),R11                           ;35A6 copy the field at R6+2 to R11
+       B    *R11                                     ;35AA return to the caller
+SPEECH_CLASSIFY_CHARACTER_35AC
+       CI   R5,>7DFB                                 ;35AC compare R5 with >7DFB
+       JEQ  SPEECH_CLASSIFY_CHARACTER_35D8           ;35B0 if equal (or zero), go to SPEECH_CLASSIFY_CHARACTER_35D8
+       MOVB @>FFFF(R5),R0                            ;35B2 copy the byte at R5-1 to R0
+       CB   R0,@SPEECH_DATA_31FA                     ;35B6 compare byte R0 with SPEECH_DATA_31FA [>20]
+       JNE  SPEECH_CLASSIFY_CHARACTER_35D8           ;35BA if not equal (or not zero), go to SPEECH_CLASSIFY_CHARACTER_35D8
+       CLR  R7                                       ;35BC R7 = 0
+       JMP  SPEECH_CLASSIFY_CHARACTER_35DE           ;35BE go to SPEECH_CLASSIFY_CHARACTER_35DE
+SPEECH_CLASSIFY_CHARACTER_35C0
+       DEC  R5                                       ;35C0 subtract 1 from R5
+       BL   @SPEECH_TEST_DIGIT                       ;35C2 call SPEECH_TEST_DIGIT
+       INC  R5                                       ;35C6 add 1 to R5
+       MOV  R0,R0                                    ;35C8 test R0 against zero
+       JEQ  SPEECH_CLASSIFY_CHARACTER_35D8           ;35CA if equal (or zero), go to SPEECH_CLASSIFY_CHARACTER_35D8
+SPEECH_CLASSIFY_CHARACTER_35CC
+       INC  R5                                       ;35CC add 1 to R5
+       BL   @SPEECH_TEST_DIGIT                       ;35CE call SPEECH_TEST_DIGIT
+       DEC  R5                                       ;35D2 subtract 1 from R5
+       MOV  R0,R0                                    ;35D4 test R0 against zero
+       JNE  SPEECH_CLASSIFY_CHARACTER_35DE           ;35D6 if not equal (or not zero), go to SPEECH_CLASSIFY_CHARACTER_35DE
+SPEECH_CLASSIFY_CHARACTER_35D8
+       MOVB @>0001(R6),R7                            ;35D8 copy the byte at R6+1 to R7
+       SRL  R7,8                                     ;35DC shift R7 right by 8 bits
+SPEECH_CLASSIFY_CHARACTER_35DE
+       MOV  R7,@SPEECH_DATA_31EC                     ;35DE copy R7 to SPEECH_DATA_31EC
+       B    *R12                                     ;35E2 go to the address in R12
+*
+* --- SPEECH_TEST_DIGIT
+* R0 = >FFFF if the character at R5 is a digit
+* Called from 2 places
+SPEECH_TEST_DIGIT
+       CLR  R0                                       ;35E4 R0 = 0
+       C    R5,R10                                   ;35E6 compare R5 with R10
+       JH   SPEECH_TEST_DIGIT_RETURN                 ;35E8 if higher, unsigned, go to SPEECH_TEST_DIGIT_RETURN
+       CI   R5,>7DFA                                 ;35EA compare R5 with >7DFA
+       JLE  SPEECH_TEST_DIGIT_RETURN                 ;35EE if lower or same, unsigned, go to SPEECH_TEST_DIGIT_RETURN
+       CB   *R5,@SPEECH_DATA_3218                    ;35F0 compare the byte at R5 with SPEECH_DATA_3218 [>30 '0']
+       JL   SPEECH_TEST_DIGIT_RETURN                 ;35F4 if lower, unsigned, go to SPEECH_TEST_DIGIT_RETURN
+       CB   *R5,@SPEECH_DATA_3218+1                  ;35F6 compare the byte at R5 with SPEECH_DATA_3218+1 [>39 '9']
+       JH   SPEECH_TEST_DIGIT_RETURN                 ;35FA if higher, unsigned, go to SPEECH_TEST_DIGIT_RETURN
+       SETO R0                                       ;35FC R0 = >FFFF (all bits on)
+SPEECH_TEST_DIGIT_RETURN
+       B    *R11                                     ;35FE return to the caller

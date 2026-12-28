@@ -1,0 +1,365 @@
+* ======================================================================
+* Module CARTVARS - Run-time variables in cartridge RAM
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >792C
+*
+* Variables that every bank can see. Do not move them: values change
+* while XB II runs. The bytes here are leftovers from when the original
+* disk was saved.
+*
+* Routines:
+*   CARTVARS_SAVED_R1
+*   CARTVARS_GRAPHICS_MODE
+*   CARTVARS_IO_ERROR
+*   CARTVARS_MEMORY_LOW
+*   CARTVARS_MEMORY_HIGH
+*   CARTVARS_INPUT_INDEX
+*   CARTVARS_INPUT_LENGTH
+*   CARTVARS_ARGUMENTS
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+CARTVARS_VAR_792C
+       DATA >0F53                                    ;792C value >0F53, bytes 15 and 83
+CARTVARS_VAR_792E
+       TEXT 'TRING   FREE '                          ;792E text
+       BYTE >0F                                      ;793B byte value 15
+       TEXT 'PROGRAM  FREE '                         ;793C text
+CARTVARS_VAR_794A
+       DATA >0F56                                    ;794A value >0F56, bytes 15 and 86
+       TEXT 'ARIABLE FREE '                          ;794C text
+       BYTE >00                                      ;7959 byte value 0
+       DATA >0F0F                                    ;795A value >0F0F, bytes 15 and 15
+CARTVARS_GROM_ADDRESS
+       DATA >0379                                    ;795C value 889
+CARTVARS_VAR_795E
+       DATA >0F0F                                    ;795E value >0F0F, bytes 15 and 15
+CARTVARS_VAR_7960
+       DATA >F0B0                                    ;7960 value >F0B0, bytes 240 and 176
+CARTVARS_VAR_7962
+       DATA >F2F0                                    ;7962 value >F2F0, bytes 242 and 240
+CARTVARS_ARGUMENT_KINDS
+       DATA >F0F0                                    ;7964 value >F0F0, bytes 240 and 240
+       DATA >F0F0                                    ;7966 value >F0F0, bytes 240 and 240
+       DATA >0F0F                                    ;7968 value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;796A value >0F0F, bytes 15 and 15
+CARTVARS_VAR_796C
+       DATA >0F0F                                    ;796C value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;796E value >0F0F, bytes 15 and 15
+       DATA >B0F0                                    ;7970 value >B0F0, bytes 176 and 240
+       DATA >F0F8                                    ;7972 value >F0F8, bytes 240 and 248
+CARTVARS_SELECTED_FILE
+       DATA >F0F0                                    ;7974 value >F0F0, bytes 240 and 240
+CARTVARS_SUB_DEPTH
+       DATA >0000                                    ;7976 value 0
+CARTVARS_USE_VIDEO_MEMORY
+       DATA >0F0F                                    ;7978 value >0F0F, bytes 15 and 15
+CARTVARS_PEEK_ADDRESS
+       DATA >0F0F                                    ;797A value >0F0F, bytes 15 and 15
+CARTVARS_NEW_LINE_LENGTH
+       DATA >0F0F                                    ;797C value >0F0F, bytes 15 and 15
+CARTVARS_NEW_LINE_NUMBER
+       DATA >0F0F                                    ;797E value >0F0F, bytes 15 and 15
+CARTVARS_NEW_LINE_ADDRESS
+       DATA >F0F0                                    ;7980 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_7982
+       DATA >F0F0                                    ;7982 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_7984
+       DATA >F0D0                                    ;7984 value >F0D0, bytes 240 and 208
+CARTVARS_NUMBER_WIDTH
+       DATA >F0F0                                    ;7986 value >F0F0, bytes 240 and 240
+CARTVARS_OLD_LINE_LENGTH
+       DATA >0F0F                                    ;7988 value >0F0F, bytes 15 and 15
+CARTVARS_OLD_LINE_NUMBER
+       DATA >0F0F                                    ;798A value >0F0F, bytes 15 and 15
+CARTVARS_OLD_LINE_ADDRESS
+       DATA >0F0F                                    ;798C value >0F0F, bytes 15 and 15
+CARTVARS_VAR_798E
+       DATA >0F0F                                    ;798E value >0F0F, bytes 15 and 15
+CARTVARS_VAR_7990
+       DATA >F0F0                                    ;7990 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_7992
+       DATA >F070                                    ;7992 value >F070, bytes 240 and 112
+CARTVARS_VAR_7994
+       DATA >F0F0                                    ;7994 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_7996
+       DATA >70F3                                    ;7996 value >70F3, bytes 112 and 243
+CARTVARS_VAR_7998
+       DATA >0F0F                                    ;7998 value >0F0F, bytes 15 and 15
+CARTVARS_VAR_799A
+       DATA >0F0F                                    ;799A value >0F0F, bytes 15 and 15
+CARTVARS_VAR_799C
+       DATA >0F0F                                    ;799C value >0F0F, bytes 15 and 15
+CARTVARS_VAR_799E
+       DATA >0F0F                                    ;799E value >0F0F, bytes 15 and 15
+       DATA >F0E0                                    ;79A0 value >F0E0, bytes 240 and 224
+       DATA >F0E0                                    ;79A2 value >F0E0, bytes 240 and 224
+       DATA >F0F0                                    ;79A4 value >F0F0, bytes 240 and 240
+       DATA >F0F0                                    ;79A6 value >F0F0, bytes 240 and 240
+       DATA >0F0F                                    ;79A8 value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79AA value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79AC value >0F0F, bytes 15 and 15
+CARTVARS_OPTION_BASE
+       DATA >0000                                    ;79AE value 0
+CARTVARS_VAR_79B0
+       DATA >0000                                    ;79B0 value 0
+CARTVARS_VAR_79B2
+       DATA >F0F0                                    ;79B2 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_79B4
+       DATA >F0F0                                    ;79B4 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_79B6
+       DATA >F0F0                                    ;79B6 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_79B8
+       DATA >0F0F                                    ;79B8 value >0F0F, bytes 15 and 15
+CARTVARS_VAR_79BA
+       DATA >0F0F                                    ;79BA value >0F0F, bytes 15 and 15
+CARTVARS_VAR_79BC
+       DATA >0F0F                                    ;79BC value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79BE value >0F0F, bytes 15 and 15
+       DATA >F0F8                                    ;79C0 value >F0F8, bytes 240 and 248
+CARTVARS_IMAGE_START
+       DATA >B070                                    ;79C2 value >B070, bytes 176 and 112
+CARTVARS_IMAGE_MORE_FILES
+       DATA >F0F0                                    ;79C4 value >F0F0, bytes 240 and 240
+CARTVARS_IMAGE_LENGTH
+       DATA >F8B0                                    ;79C6 value >F8B0, bytes 248 and 176
+CARTVARS_IMAGE_ADDRESS
+       DATA >0F0F                                    ;79C8 value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79CA value >0F0F, bytes 15 and 15
+CARTVARS_VAR_79CC
+       DATA >0F0F                                    ;79CC value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79CE value >0F0F, bytes 15 and 15
+CARTVARS_VAR_79D0
+       DATA >F0F0                                    ;79D0 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_79D2
+       DATA >F0F0                                    ;79D2 value >F0F0, bytes 240 and 240
+CARTVARS_VAR_79D4
+       DATA >F0F0                                    ;79D4 value >F0F0, bytes 240 and 240
+CARTVARS_LINK_ASSIGN
+       DATA >F0F0                                    ;79D6 value >F0F0, bytes 240 and 240
+CARTVARS_LINK_ELEMENT
+       DATA >0F0F                                    ;79D8 value >0F0F, bytes 15 and 15
+*
+* --- CARTVARS_SAVED_R1
+CARTVARS_SAVED_R1
+       DATA >0F07                                    ;79DA value >0F07, bytes 15 and 7
+CARTVARS_LINK_STRING
+       DATA >0F0F                                    ;79DC value >0F0F, bytes 15 and 15
+CARTVARS_VAR_79DE
+       DATA >0F0F                                    ;79DE value >0F0F, bytes 15 and 15
+CARTVARS_SAVED_VALUE_STACK
+       DATA >F0F0                                    ;79E0 value >F0F0, bytes 240 and 240
+CARTVARS_ARGUMENTS_BASE
+       DATA >FCF0                                    ;79E2 value >FCF0, bytes 252 and 240
+*
+* --- CARTVARS_GRAPHICS_MODE
+CARTVARS_GRAPHICS_MODE
+       DATA >F0D0                                    ;79E4 value >F0D0, bytes 240 and 208
+CARTVARS_WORD_COUNT
+       DATA >0004                                    ;79E6 value 4
+CARTVARS_WORD_1
+       DATA >7CF8                                    ;79E8 value >7CF8, bytes 124 and 248
+CARTVARS_WORD_2
+       DATA >7CFD                                    ;79EA value >7CFD, bytes 124 and 253
+CARTVARS_WORD_3
+       DATA >7D03                                    ;79EC value >7D03, bytes 125 and 3
+       DATA >7D16                                    ;79EE value >7D16, bytes 125 and 22
+       DATA >7D18                                    ;79F0 value >7D18, bytes 125 and 24
+       DATA >F4F0                                    ;79F2 value >F4F0, bytes 244 and 240
+       DATA >F0F0                                    ;79F4 value >F0F0, bytes 240 and 240
+       DATA >F0F2                                    ;79F6 value >F0F2, bytes 240 and 242
+       DATA >0F0F                                    ;79F8 value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79FA value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79FC value >0F0F, bytes 15 and 15
+       DATA >0F0F                                    ;79FE value >0F0F, bytes 15 and 15
+       TEXT ':       '                               ;7A00 text
+CARTVARS_FIRST_START
+       DATA >0000                                    ;7A08 value 0
+CARTVARS_VAR_7A0A
+       TEXT '`|`>S   '                               ;7A0A text
+CARTVARS_CONTINUE_LINE
+       DATA >0000                                    ;7A12 value 0
+CARTVARS_CONTINUE_STACK
+       DATA >3650                                    ;7A14 value >3650, bytes 54 and 80
+CARTVARS_ON_ERROR_LINE
+       DATA >0000                                    ;7A16 value 0
+CARTVARS_VAR_7A18
+       DATA >5547                                    ;7A18 value >5547, bytes 85 and 71
+CARTVARS_CONTINUE_FLAGS
+       DATA >4720                                    ;7A1A value >4720, bytes 71 and 32
+*
+* --- CARTVARS_IO_ERROR
+CARTVARS_IO_ERROR
+       DATA >0000                                    ;7A1C value 0
+CARTVARS_FILE_ERROR_CODE
+       DATA >0104                                    ;7A1E value 260
+CARTVARS_VAR_7A20
+       TEXT '                        '               ;7A20 text
+CARTVARS_FREE_VIDEO_MEMORY
+       DATA >1000                                    ;7A38 value >1000, bytes 16 and 0
+CARTVARS_TOKEN_OUTPUT_PTR
+       DATA >7D16                                    ;7A3A value >7D16, bytes 125 and 22
+*
+* --- CARTVARS_MEMORY_LOW
+CARTVARS_MEMORY_LOW
+       DATA >A000                                    ;7A3C value >A000, bytes 160 and 0
+*
+* --- CARTVARS_MEMORY_HIGH
+CARTVARS_MEMORY_HIGH
+       DATA >FFE8                                    ;7A3E value >FFE8, bytes 255 and 232
+CARTVARS_VAR_7A40
+       DATA >0532                                    ;7A40 value >0532, bytes 5 and 50
+CARTVARS_VAR_7A42
+       TEXT '4552      0085'                         ;7A42 text
+CARTVARS_VAR_7A50
+       DATA >02E0                                    ;7A50 value 736
+       DATA >83E0                                    ;7A52 value >83E0, bytes 131 and 224
+       DATA >020C                                    ;7A54 value 524
+       DATA >1F00                                    ;7A56 value >1F00, bytes 31 and 0
+CARTVARS_STANDARD_INTERRUPT
+       DATA MOTION_INTERRUPT                         ;7A58 address of MOTION_INTERRUPT
+CARTVARS_USER_INTERRUPT
+       BSS  130                                      ;7A5A reserve 130 bytes
+CARTVARS_VAR_7ADC
+       DATA >045B                                    ;7ADC value >045B, bytes 4 and 91
+CARTVARS_PROMPT_START
+       DATA >0200                                    ;7ADE value 512
+CARTVARS_ACCEPT_POSITION
+       DATA >0D00                                    ;7AE0 value >0D00, bytes 13 and 0
+CARTVARS_INPUT_START
+       DATA >045B                                    ;7AE2 value >045B, bytes 4 and 91
+CARTVARS_RANDOM_SEED
+       DATA >4203                                    ;7AE4 value >4203, bytes 66 and 3
+       DATA >2315                                    ;7AE6 value >2315, bytes 35 and 21
+       DATA >0000                                    ;7AE8 value 0
+       DATA >0000                                    ;7AEA value 0
+CARTVARS_RANDOM_SEED_2
+       DATA >4302                                    ;7AEC value >4302, bytes 67 and 2
+       DATA >3E2A                                    ;7AEE value >3E2A, bytes 62 and 42
+       DATA >1700                                    ;7AF0 value >1700, bytes 23 and 0
+       DATA >0000                                    ;7AF2 value 0
+*
+* --- CARTVARS_INPUT_INDEX
+CARTVARS_INPUT_INDEX
+       DATA >0020                                    ;7AF4 value 32
+*
+* --- CARTVARS_INPUT_LENGTH
+CARTVARS_INPUT_LENGTH
+       DATA >001F                                    ;7AF6 value 31
+CARTVARS_INPUT_BUFFER
+       TEXT 'CALL LOAD("WDS1.139.SAVXB/OBJ")         ' ;7AF8 text
+       DATA >20C4                                    ;7B20 value >20C4, bytes 32 and 196
+       DATA >1306                                    ;7B22 value >1306, bytes 19 and 6
+       DATA >0420                                    ;7B24 value >0420, bytes 4 and 32
+       DATA >7BEC                                    ;7B26 value >7BEC, bytes 123 and 236
+       DATA >DC81                                    ;7B28 value >DC81, bytes 220 and 129
+       DATA >9801                                    ;7B2A value >9801, bytes 152 and 1
+       DATA >7F72                                    ;7B2C value >7F72, bytes 127 and 114
+       DATA >16F6                                    ;7B2E value >16F6, bytes 22 and 246
+       DATA >C104                                    ;7B30 value >C104, bytes 193 and 4
+       DATA >1352                                    ;7B32 value >1352, bytes 19 and 82
+       DATA >04E0                                    ;7B34 value >04E0, bytes 4 and 224
+       DATA >83D0                                    ;7B36 value >83D0, bytes 131 and 208
+       DATA >C804                                    ;7B38 value >C804, bytes 200 and 4
+       DATA >8354                                    ;7B3A value >8354, bytes 131 and 84
+       DATA >C804                                    ;7B3C value >C804, bytes 200 and 4
+       DATA >7C0C                                    ;7B3E value >7C0C, bytes 124 and 12
+       DATA >0584                                    ;7B40 value >0584, bytes 5 and 132
+       DATA >A804                                    ;7B42 value >A804, bytes 168 and 4
+       DATA >8356                                    ;7B44 value >8356, bytes 131 and 86
+       DATA >C820                                    ;7B46 value >C820, bytes 200 and 32
+       DATA >8356                                    ;7B48 value >8356, bytes 131 and 86
+       DATA >7C0E                                    ;7B4A value >7C0E, bytes 124 and 14
+       DATA >02E0                                    ;7B4C value 736
+       DATA >83E0                                    ;7B4E value >83E0, bytes 131 and 224
+       DATA >04C1                                    ;7B50 value >04C1, bytes 4 and 193
+       DATA >020C                                    ;7B52 value 524
+       DATA >0F00                                    ;7B54 value >0F00, bytes 15 and 0
+       DATA >C30C                                    ;7B56 value >C30C, bytes 195 and 12
+       DATA >1301                                    ;7B58 value >1301, bytes 19 and 1
+       DATA >1E00                                    ;7B5A value >1E00, bytes 30 and 0
+       DATA >022C                                    ;7B5C value 556
+       DATA >0100                                    ;7B5E value 256
+       DATA >04E0                                    ;7B60 value >04E0, bytes 4 and 224
+       DATA >83D0                                    ;7B62 value >83D0, bytes 131 and 208
+       DATA >028C                                    ;7B64 value 652
+       DATA >2000                                    ;7B66 value >2000, bytes 32 and 0
+       DATA >1335                                    ;7B68 value >1335, bytes 19 and 53
+       DATA >C80C                                    ;7B6A value >C80C, bytes 200 and 12
+       DATA >83D0                                    ;7B6C value >83D0, bytes 131 and 208
+       DATA >1D00                                    ;7B6E value >1D00, bytes 29 and 0
+       DATA >0202                                    ;7B70 value 514
+       DATA >4000                                    ;7B72 value >4000, bytes 64 and 0
+       DATA >9812                                    ;7B74 value >9812, bytes 152 and 18
+       DATA >7F70                                    ;7B76 value >7F70, bytes 127 and 112
+       DATA >16EE                                    ;7B78 value >16EE, bytes 22 and 238
+       DATA >A0A0                                    ;7B7A value >A0A0, bytes 160 and 160
+       DATA >7C2C                                    ;7B7C value >7C2C, bytes 124 and 44
+       DATA >1003                                    ;7B7E value >1003, bytes 16 and 3
+       DATA >C0A0                                    ;7B80 value >C0A0, bytes 192 and 160
+       DATA >83D2                                    ;7B82 value >83D2, bytes 131 and 210
+       DATA >1D00                                    ;7B84 value >1D00, bytes 29 and 0
+       DATA >C092                                    ;7B86 value >C092, bytes 192 and 146
+       DATA >13E6                                    ;7B88 value >13E6, bytes 19 and 230
+       DATA >C802                                    ;7B8A value >C802, bytes 200 and 2
+       DATA >83D2                                    ;7B8C value >83D2, bytes 131 and 210
+       DATA >05C2                                    ;7B8E value >05C2, bytes 5 and 194
+       DATA >C272                                    ;7B90 value >C272, bytes 194 and 114
+       DATA >D160                                    ;7B92 value >D160, bytes 209 and 96
+       DATA >8355                                    ;7B94 value >8355, bytes 131 and 85
+       DATA >1309                                    ;7B96 value >1309, bytes 19 and 9
+       DATA >9C85                                    ;7B98 value >9C85, bytes 156 and 133
+       DATA >16F2                                    ;7B9A value >16F2, bytes 22 and 242
+       DATA >0985                                    ;7B9C value >0985, bytes 9 and 133
+       DATA >0206                                    ;7B9E value 518
+       DATA >7C14                                    ;7BA0 value >7C14, bytes 124 and 20
+       DATA >9CB6                                    ;7BA2 value >9CB6, bytes 156 and 182
+       DATA >16ED                                    ;7BA4 value >16ED, bytes 22 and 237
+       DATA >0605                                    ;7BA6 value >0605, bytes 6 and 5
+       DATA >16FC                                    ;7BA8 value >16FC, bytes 22 and 252
+       DATA >0581                                    ;7BAA value >0581, bytes 5 and 129
+       DATA >C801                                    ;7BAC value >C801, bytes 200 and 1
+       DATA >7C10                                    ;7BAE value >7C10, bytes 124 and 16
+       DATA >C809                                    ;7BB0 value >C809, bytes 200 and 9
+       DATA >7C0A                                    ;7BB2 value >7C0A, bytes 124 and 10
+       DATA >C80C                                    ;7BB4 value >C80C, bytes 200 and 12
+       DATA >7C08                                    ;7BB6 value >7C08, bytes 124 and 8
+       DATA >0699                                    ;7BB8 value >0699, bytes 6 and 153
+       DATA >10E2                                    ;7BBA value >10E2, bytes 16 and 226
+       DATA >1E00                                    ;7BBC value >1E00, bytes 30 and 0
+       DATA >020C                                    ;7BBE value 524
+       DATA >1F00                                    ;7BC0 value >1F00, bytes 31 and 0
+       DATA >1D00                                    ;7BC2 value >1D00, bytes 29 and 0
+       DATA >02E0                                    ;7BC4 value 736
+       DATA >7C22                                    ;7BC6 value >7C22, bytes 124 and 34
+       DATA >C009                                    ;7BC8 value >C009, bytes 192 and 9
+       DATA >0420                                    ;7BCA value >0420, bytes 4 and 32
+       DATA >7BEC                                    ;7BCC value >7BEC, bytes 123 and 236
+       DATA >09D1                                    ;7BCE value >09D1, bytes 9 and 209
+       DATA >1604                                    ;7BD0 value >1604, bytes 22 and 4
+       DATA >0380                                    ;7BD2 value 896
+       DATA >02E0                                    ;7BD4 value 736
+       DATA >7C22                                    ;7BD6 value >7C22, bytes 124 and 34
+       DATA >04C1                                    ;7BD8 value >04C1, bytes 4 and 193
+       DATA >06C1                                    ;7BDA value >06C1, bytes 6 and 193
+       DATA >D741                                    ;7BDC value >D741, bytes 215 and 65
+       DATA >F3E0                                    ;7BDE value >F3E0, bytes 243 and 224
+       DATA >0420                                    ;7BE0 value >0420, bytes 4 and 32
+       DATA >7BE6                                    ;7BE2 value >7BE6, bytes 123 and 230
+       DATA >045B                                    ;7BE4 value >045B, bytes 4 and 91
+       DATA >7D84                                    ;7BE6 value >7D84, bytes 125 and 132
+       DATA >7BEA                                    ;7BE8 value >7BEA, bytes 123 and 234
+       DATA >C320                                    ;7BEA value >C320, bytes 195 and 32
+       DATA >7FFA                                    ;7BEC value >7FFA, bytes 127 and 250
+       DATA >0200                                    ;7BEE value 512
+       DATA >0F00                                    ;7BF0 value >0F00, bytes 15 and 0
+       DATA >0201                                    ;7BF2 value 513
+       DATA >7CF8                                    ;7BF4 value >7CF8, bytes 124 and 248
+       DATA >0202                                    ;7BF6 value 514
+*
+* --- CARTVARS_ARGUMENTS
+CARTVARS_ARGUMENTS
+       DATA >0014                                    ;7BF8 value 20
+       DATA >0420                                    ;---- value >0420, bytes 4 and 32
+       DATA >2024                                    ;7BFC value >2024, bytes 32 and 36
+       DATA >0201                                    ;7BFE value 513

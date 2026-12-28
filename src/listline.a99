@@ -1,0 +1,241 @@
+* ======================================================================
+* Module LISTLINE - Turn a tokenized line back into text
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >396E
+*
+* Expands one tokenized program line into readable text for LIST and
+* line editing.
+*
+* Routines:
+*   LISTLINE_EXPAND_LINE
+*   LISTLINE_COPY_PROGRAM_TEXT
+*   LISTLINE_COPY_NUMBER_TEXT
+*   LISTLINE_READ_TEXT_LENGTH
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- LISTLINE_EXPAND_LINE
+* Used for: call index >0C
+* Called from 2 places
+LISTLINE_EXPAND_LINE
+       DECT R10                                      ;396E make room on the return stack
+       MOV  R11,*R10                                 ;3970 save the return address
+       LI   R4,CARTVARS_ARGUMENTS+1                  ;3972 R4 = address of CARTVARS_ARGUMENTS+1
+       MOV  @PAD_LINE_PTR,R0                         ;3976 copy PAD_LINE_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;397A call BANKCALL_INDEXED
+       DATA >1024                                    ;397E inline: call BANKCOPY_READ_WORD in bank 0
+       SLA  R1,1                                     ;3980 shift R1 left by 1 bit
+       SRL  R1,1                                     ;3982 shift R1 right by 1 bit
+       MOV  R1,@PAD_ARG+2                            ;3984 copy R1 to PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;3988 call INTTEXT_TO_DIGITS
+       BL   @LISTLINE_COPY_NUMBER_TEXT               ;398C call LISTLINE_COPY_NUMBER_TEXT
+       MOV  R4,R5                                    ;3990 copy R4 to R5
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R4+             ;3992 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R4 (then step R4)
+       MOV  @PAD_LINE_PTR,R0                         ;3996 copy PAD_LINE_PTR to R0
+       INCT R0                                       ;399A add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;399C call BANKCALL_INDEXED
+       DATA >1024                                    ;39A0 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_PROGRAM_PTR                      ;39A2 copy R1 to PAD_PROGRAM_PTR
+       CLR  R8                                       ;39A6 R8 = 0
+       BL   @TOKEN_FETCH_NEXT                        ;39A8 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;39AC test byte R8 against zero
+       JGT  LISTLINE_EXPAND_LINE_39BE                ;39AE if greater, signed, go to LISTLINE_EXPAND_LINE_39BE
+       B    @LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN ;39B0 go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;39B4 call TOKEN_FETCH_NEXT
+       MOVB R8,R8                                    ;39B8 test byte R8 against zero
+       JEQ  LISTLINE_EXPAND_LINE_39C4                ;39BA if equal (or zero), go to LISTLINE_EXPAND_LINE_39C4
+       JLT  LISTLINE_EXPAND_LINE_39D8                ;39BC if less, signed, go to LISTLINE_EXPAND_LINE_39D8
+LISTLINE_EXPAND_LINE_39BE
+       MOV  R4,R5                                    ;39BE copy R4 to R5
+       MOVB R8,*R4+                                  ;39C0 copy byte R8 to the value at R4 (then step R4)
+       JMP  LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT     ;39C2 go to LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT
+LISTLINE_EXPAND_LINE_39C4
+       MOVB @TOKENIZE_DATA_3962+1,*R4                ;39C4 copy byte TOKENIZE_DATA_3962+1 to the value at R4 [>00]
+       LI   R0,CARTVARS_ARGUMENTS                    ;39C8 R0 = address of CARTVARS_ARGUMENTS
+       S    R0,R4                                    ;39CC subtract R0 from R4
+       DEC  R4                                       ;39CE subtract 1 from R4
+       SWPB R4                                       ;39D0 swap the two bytes of R4
+       MOVB R4,*R0                                   ;39D2 copy byte R4 to the value at R0
+       B    @BANKRETURN_TO_BANK_3                    ;39D4 go to BANKRETURN_TO_BANK_3
+LISTLINE_EXPAND_LINE_39D8
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;39D8 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JL   LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK  ;39DC if lower, unsigned, go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK
+       CB   R8,@TOKENIZE_DATA_3964+1                 ;39DE compare byte R8 with TOKENIZE_DATA_3964+1 [>B5 :]
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK  ;39E2 if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK
+       CB   R8,@TOKENIZE_DATA_3966                   ;39E4 compare byte R8 with TOKENIZE_DATA_3966 [>BA OR]
+       JL   LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;39E8 if lower, unsigned, go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK  ;39EA if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK
+       CB   R8,@TOKENIZE_DATA_3966+1                 ;39EC compare byte R8 with TOKENIZE_DATA_3966+1 [>BD NOT]
+       JLE  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK  ;39F0 if lower or same, unsigned, go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK
+       CB   R8,@TOKENIZE_DATA_3964                   ;39F2 compare byte R8 with TOKENIZE_DATA_3964 [>C5 ^]
+       JL   LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;39F6 if lower, unsigned, go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       CB   R8,@PRESCAN_DATA_26CA                    ;39F8 compare byte R8 with PRESCAN_DATA_26CA [>C7]
+       JEQ  LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH2 ;39FC if equal (or zero), go to LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH2
+       CB   R8,@PRESCAN_DATA_26CC                    ;39FE compare byte R8 with PRESCAN_DATA_26CC [>C9]
+       JEQ  LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT2    ;3A02 if equal (or zero), go to LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT2
+       CB   R8,@PRESCAN_DATA_26CA+1                  ;3A04 compare byte R8 with PRESCAN_DATA_26CA+1 [>C8]
+       JEQ  LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH ;3A08 if equal (or zero), go to LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH
+       JMP  LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A0A go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK
+       CB   *R5,@SYSDATA_SCREEN_BLANK+1              ;3A0C compare the byte at R5 with SYSDATA_SCREEN_BLANK+1
+       JEQ  LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A10 if equal (or zero), go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       MOV  R4,R5                                    ;3A12 copy R4 to R5
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R4+             ;3A14 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R4 (then step R4)
+       JMP  LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A18 go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH
+       BL   @LISTLINE_READ_TEXT_LENGTH               ;3A1A call LISTLINE_READ_TEXT_LENGTH
+       BL   @LISTLINE_COPY_PROGRAM_TEXT              ;3A1E call LISTLINE_COPY_PROGRAM_TEXT
+LISTLINE_EXPAND_LINE_LOOP
+       BL   @TOKEN_FETCH_NEXT                        ;3A22 call TOKEN_FETCH_NEXT
+       MOV  R4,R5                                    ;3A26 copy R4 to R5
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R4+             ;3A28 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R4 (then step R4)
+       MOVB R8,R8                                    ;3A2C test byte R8 against zero
+       JEQ  LISTLINE_EXPAND_LINE_39C4                ;3A2E if equal (or zero), go to LISTLINE_EXPAND_LINE_39C4
+       JGT  LISTLINE_EXPAND_LINE_39BE                ;3A30 if greater, signed, go to LISTLINE_EXPAND_LINE_39BE
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;3A32 compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JL   LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A36 if lower, unsigned, go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       CB   R8,@TOKENIZE_DATA_3966                   ;3A38 compare byte R8 with TOKENIZE_DATA_3966 [>BA OR]
+       JL   LISTLINE_EXPAND_LINE_3A4A                ;3A3C if lower, unsigned, go to LISTLINE_EXPAND_LINE_3A4A
+       CB   R8,@TOKENIZE_DATA_3966+1                 ;3A3E compare byte R8 with TOKENIZE_DATA_3966+1 [>BD NOT]
+       JL   LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A42 if lower, unsigned, go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       CB   R8,@TOKENIZE_DATA_3964                   ;3A44 compare byte R8 with TOKENIZE_DATA_3964 [>C5 ^]
+       JH   LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A48 if higher, unsigned, go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+LISTLINE_EXPAND_LINE_3A4A
+       DEC  R4                                       ;3A4A subtract 1 from R4
+       DEC  R5                                       ;3A4C subtract 1 from R5
+       JMP  LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN  ;3A4E go to LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+LISTLINE_EXPAND_LINE_CALL_READ_TEXT_LENGTH2
+       MOVB @TOKENIZE_DATA_3962,*R4+                 ;3A50 copy byte TOKENIZE_DATA_3962 to the value at R4 (then step R4) [>22 '"']
+       BL   @LISTLINE_READ_TEXT_LENGTH               ;3A54 call LISTLINE_READ_TEXT_LENGTH
+       MOV  R2,R2                                    ;3A58 test R2 against zero
+       JEQ  LISTLINE_EXPAND_LINE_3A60                ;3A5A if equal (or zero), go to LISTLINE_EXPAND_LINE_3A60
+       BL   @LISTLINE_COPY_PROGRAM_TEXT              ;3A5C call LISTLINE_COPY_PROGRAM_TEXT
+LISTLINE_EXPAND_LINE_3A60
+       MOV  R4,R5                                    ;3A60 copy R4 to R5
+       MOVB @TOKENIZE_DATA_3962,*R4+                 ;3A62 copy byte TOKENIZE_DATA_3962 to the value at R4 (then step R4) [>22 '"']
+       JMP  LISTLINE_EXPAND_LINE_LOOP                ;3A66 go to LISTLINE_EXPAND_LINE_LOOP
+LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT2
+       BL   @TOKEN_FETCH_NEXT                        ;3A68 call TOKEN_FETCH_NEXT
+       SWPB R8                                       ;3A6C swap the two bytes of R8
+       BL   @TOKEN_FETCH_NEXT                        ;3A6E call TOKEN_FETCH_NEXT
+       SWPB R8                                       ;3A72 swap the two bytes of R8
+       MOV  R8,@PAD_ARG+2                            ;3A74 copy R8 to PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;3A78 call INTTEXT_TO_DIGITS
+       BL   @LISTLINE_COPY_NUMBER_TEXT               ;3A7C call LISTLINE_COPY_NUMBER_TEXT
+       JMP  LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT     ;3A80 go to LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT
+LISTLINE_EXPAND_LINE_GET_INDEX_BY_TOKEN
+       MOV  R8,R3                                    ;3A82 copy R8 to R3
+       ANDI R3,>7F00                                 ;3A84 keep only bits >7F00 of R3
+       SRL  R3,7                                     ;3A88 shift R3 right by 7 bits
+       MOV  @KEYWORD_INDEX_BY_TOKEN(R3),R0           ;3A8A copy entry R3 of KEYWORD_INDEX_BY_TOKEN to R0
+       MOV  R0,R1                                    ;3A8E copy R0 to R1
+       INC  R1                                       ;3A90 add 1 to R1
+       MOVB *R1+,R2                                  ;3A92 copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;3A94 shift R2 right by 8 bits
+LISTLINE_EXPAND_LINE_LOOP2
+       MOVB *R1+,*R4+                                ;3A96 copy the byte at R1 (then step R1) to the value at R4 (then step R4)
+       DEC  R2                                       ;3A98 subtract 1 from R2
+       JNE  LISTLINE_EXPAND_LINE_LOOP2               ;3A9A if not equal (or not zero), go to LISTLINE_EXPAND_LINE_LOOP2
+       MOV  R4,R5                                    ;3A9C copy R4 to R5
+       DEC  R5                                       ;3A9E subtract 1 from R5
+       CB   R8,@PRESCAN_DATA_26CC+1                  ;3AA0 compare byte R8 with PRESCAN_DATA_26CC+1 [>EC ALL]
+       JH   LISTLINE_EXPAND_LINE_3AF6                ;3AA4 if higher, unsigned, go to LISTLINE_EXPAND_LINE_3AF6
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3AA6 if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@PRESCAN_DATA_26AC+1                  ;3AA8 compare byte R8 with PRESCAN_DATA_26AC+1 [>82 ::]
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3AAC if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@PRESCAN_DATA_26AE                    ;3AAE compare byte R8 with PRESCAN_DATA_26AE [>83 !]
+       JEQ  LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3AB2 if equal (or zero), go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26BC                    ;3AB4 compare byte R8 with PRESCAN_DATA_26BC [>9A REM]
+       JEQ  LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3AB8 if equal (or zero), go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       CB   R8,@PRESCAN_DATA_26C6+1                  ;3ABA compare byte R8 with PRESCAN_DATA_26C6+1 [>B3 ,]
+       JL   LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3ABE if lower, unsigned, go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@TOKENIZE_DATA_3964+1                 ;3AC0 compare byte R8 with TOKENIZE_DATA_3964+1 [>B5 :]
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3AC4 if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@TOKENIZE_DATA_3966                   ;3AC6 compare byte R8 with TOKENIZE_DATA_3966 [>BA OR]
+       JL   LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3ACA if lower, unsigned, go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3ACC if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@TOKENIZE_DATA_3966+1                 ;3ACE compare byte R8 with TOKENIZE_DATA_3966+1 [>BD NOT]
+       JLE  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3AD2 if lower or same, unsigned, go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@TOKENIZE_DATA_396C                   ;3AD4 compare byte R8 with TOKENIZE_DATA_396C [>DE REC]
+       JEQ  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3AD8 if equal (or zero), go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   R8,@PRESCAN_DATA_26CC                    ;3ADA compare byte R8 with PRESCAN_DATA_26CC [>C9]
+       JH   LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3ADE if higher, unsigned, go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       CB   R8,@TOKENIZE_DATA_3964                   ;3AE0 compare byte R8 with TOKENIZE_DATA_3964 [>C5 ^]
+       JL   LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3AE4 if lower, unsigned, go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+       CB   *R5,@SYSDATA_SCREEN_BLANK+1              ;3AE6 compare the byte at R5 with SYSDATA_SCREEN_BLANK+1
+       JEQ  LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3AEA if equal (or zero), go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       MOV  R4,R5                                    ;3AEC copy R4 to R5
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R4+             ;3AEE copy byte SYSDATA_SCREEN_BLANK+1 to the value at R4 (then step R4)
+LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       B    @LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT    ;3AF2 go to LISTLINE_EXPAND_LINE_CALL_FETCH_NEXT
+LISTLINE_EXPAND_LINE_3AF6
+       CB   R8,@TOKENIZE_DATA_396A                   ;3AF6 compare byte R8 with TOKENIZE_DATA_396A [>FD #]
+       JEQ  LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3AFA if equal (or zero), go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       CB   R8,@TOKENIZE_DATA_396A+1                 ;3AFC compare byte R8 with TOKENIZE_DATA_396A+1 [>F0 AT]
+       JEQ  LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT ;3B00 if equal (or zero), go to LISTLINE_EXPAND_LINE_GO_TO_EXPAND_LINE_CALL_FETCH_NEXT
+       JMP  LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2 ;3B02 go to LISTLINE_EXPAND_LINE_CHECK_SCREEN_BLANK2
+*
+* --- LISTLINE_COPY_PROGRAM_TEXT
+* Called from 2 places
+LISTLINE_COPY_PROGRAM_TEXT
+       DECT R10                                      ;3B04 make room on the return stack
+       MOV  R11,*R10                                 ;3B06 save the return address
+       MOV  @PAD_PROGRAM_PTR,R0                      ;3B08 copy PAD_PROGRAM_PTR to R0
+       MOV  R4,R1                                    ;3B0C copy R4 to R1
+       BL   @BANKCALL_INDEXED                        ;3B0E call BANKCALL_INDEXED
+       DATA >1023                                    ;3B12 inline: call BANKCOPY_COPY_BYTES in bank 0
+       DEC  R0                                       ;3B14 subtract 1 from R0
+       MOV  R0,@PAD_PROGRAM_PTR                      ;3B16 copy R0 to PAD_PROGRAM_PTR
+       MOV  R1,R4                                    ;3B1A copy R1 to R4
+       MOV  R4,R5                                    ;3B1C copy R4 to R5
+       DEC  R5                                       ;3B1E subtract 1 from R5
+       BL   @TOKEN_FETCH_NEXT                        ;3B20 call TOKEN_FETCH_NEXT
+LISTLINE_COPY_PROGRAM_TEXT_RETURN
+       MOV  *R10+,R11                                ;3B24 restore the return address
+       B    *R11                                     ;3B26 return to the caller
+*
+* --- LISTLINE_COPY_NUMBER_TEXT
+* Called from 2 places
+LISTLINE_COPY_NUMBER_TEXT
+       LI   R1,CARTVARS_VAR_7A40                     ;3B28 R1 = address of CARTVARS_VAR_7A40
+       MOVB *R1+,R2                                  ;3B2C copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;3B2E shift R2 right by 8 bits
+LISTLINE_COPY_NUMBER_TEXT_LOOP
+       MOVB *R1+,*R4+                                ;3B30 copy the byte at R1 (then step R1) to the value at R4 (then step R4)
+       DEC  R2                                       ;3B32 subtract 1 from R2
+       JNE  LISTLINE_COPY_NUMBER_TEXT_LOOP           ;3B34 if not equal (or not zero), go to LISTLINE_COPY_NUMBER_TEXT_LOOP
+       MOV  R4,R5                                    ;3B36 copy R4 to R5
+       DEC  R5                                       ;3B38 subtract 1 from R5
+       B    *R11                                     ;3B3A return to the caller
+*
+* --- LISTLINE_READ_TEXT_LENGTH
+* Called from 2 places
+LISTLINE_READ_TEXT_LENGTH
+       DECT R10                                      ;3B3C make room on the return stack
+       MOV  R11,*R10                                 ;3B3E save the return address
+       BL   @TOKEN_FETCH_NEXT                        ;3B40 call TOKEN_FETCH_NEXT
+       MOV  R8,R2                                    ;3B44 copy R8 to R2
+       SRL  R2,8                                     ;3B46 shift R2 right by 8 bits
+       JMP  LISTLINE_COPY_PROGRAM_TEXT_RETURN        ;3B48 go to LISTLINE_COPY_PROGRAM_TEXT_RETURN
+LISTLINE_DATA_3B4A
+       DATA >0002                                    ;3B4A constant 2
+LISTLINE_DATA_3B4C
+       DATA >0004                                    ;3B4C constant 4
+LISTLINE_DATA_3B4E
+       DATA >0008                                    ;3B4E constant 8
+LISTLINE_DATA_3B50
+       DATA >0010                                    ;3B50 constant 16
+LISTLINE_DATA_3B52
+       DATA >2710                                    ;3B52 constant, bytes 39 and 16
+       DATA >03E8                                    ;3B54 constant, bytes 3 and 232
+       DATA >0064                                    ;3B56 constant 100
+LISTLINE_DATA_3B58
+       DATA >000A                                    ;3B58 constant 10
+       DATA >0001                                    ;3B5A constant 1
+LISTLINE_TEXT_E0
+       TEXT ' *.E0'                                  ;3B5C text
+       BYTE >0A                                      ;3B61 byte value 10
+LISTLINE_DATA_3B62
+       DATA >5963                                    ;3B62 constant, bytes 89 and 99

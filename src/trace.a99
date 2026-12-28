@@ -1,0 +1,205 @@
+* ======================================================================
+* Module TRACE - TRACE, UNTRACE, BREAK and UNBREAK
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >CFDC
+*
+* Shows line numbers while tracing, and sets or clears breakpoints.
+*
+* Routines:
+*   TRACE_SHOW_LINE
+*   TRACE_TRACE_STATEMENT
+*   TRACE_UNTRACE_STATEMENT
+*   TRACE_BREAK_STATEMENT
+*   TRACE_UNBREAK_STATEMENT
+*   TRACE_CLEAR_ALL_BREAKPOINTS
+*   TRACE_READ_LINE_ENTRY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- TRACE_SHOW_LINE
+* Called from 1 place
+TRACE_SHOW_LINE
+       DECT R10                                      ;CFDC make room on the return stack
+       MOV  R11,*R10                                 ;CFDE save the return address
+       MOV  @PAD_LINE_PTR,R0                         ;CFE0 copy PAD_LINE_PTR to R0
+       JEQ  TRACE_SHOW_LINE_RETURN                   ;CFE4 if equal (or zero), go to TRACE_SHOW_LINE_RETURN
+       BL   @BANKCALL_INDEXED                        ;CFE6 call BANKCALL_INDEXED
+       DATA >1024                                    ;CFEA inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_ARG+2                            ;CFEC copy R1 to PAD_ARG+2
+       JEQ  TRACE_SHOW_LINE_RETURN                   ;CFF0 if equal (or zero), go to TRACE_SHOW_LINE_RETURN
+       BL   @INTTEXT_TO_DIGITS                       ;CFF2 call INTTEXT_TO_DIGITS
+       LI   R4,CARTVARS_ARGUMENTS+1                  ;CFF6 R4 = address of CARTVARS_ARGUMENTS+1
+       LI   R0,CARTVARS_VAR_7A40                     ;CFFA R0 = address of CARTVARS_VAR_7A40
+       MOVB *R0+,R2                                  ;CFFE copy the byte at R0 (then step R0) to R2
+       SRL  R2,8                                     ;D000 shift R2 right by 8 bits
+       MOV  R2,R5                                    ;D002 copy R2 to R5
+       LI   R1,>3C00                                 ;D004 R1 = >3C00
+       MOVB R1,*R4+                                  ;D008 copy byte R1 to the value at R4 (then step R4)
+TRACE_SHOW_LINE_LOOP
+       MOVB *R0+,*R4+                                ;D00A copy the byte at R0 (then step R0) to the value at R4 (then step R4)
+       DEC  R2                                       ;D00C subtract 1 from R2
+       JNE  TRACE_SHOW_LINE_LOOP                     ;D00E if not equal (or not zero), go to TRACE_SHOW_LINE_LOOP
+       LI   R1,>3E00                                 ;D010 R1 = >3E00
+       MOVB R1,*R4                                   ;D014 copy byte R1 to the value at R4
+       INCT R5                                       ;D016 add 2 to R5
+       SWPB R5                                       ;D018 swap the two bytes of R5
+       MOVB R5,@CARTVARS_ARGUMENTS                   ;D01A copy byte R5 to CARTVARS_ARGUMENTS
+       LI   R0,CARTVARS_ARGUMENTS                    ;D01E R0 = address of CARTVARS_ARGUMENTS
+       DECT R9                                       ;D022 make room on the data stack
+       MOV  R0,*R9                                   ;D024 push R0 on the data stack
+       DEC  @PAD_PRINT_POS                           ;D026 subtract 1 from PAD_PRINT_POS
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;D02A call SCREENTEXT_PRINT_CHARACTER
+       CLR  @CARTVARS_IO_ERROR                       ;D02E CARTVARS_IO_ERROR = 0
+       CLR  R0                                       ;D032 R0 = 0
+TRACE_SHOW_LINE_RETURN
+       MOV  *R10+,R11                                ;D034 restore the return address
+       B    *R11                                     ;D036 return to the caller
+TRACE_SHOW_LINE_D038
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;D038 call FLAGTEST_PROGRAM_RUNNING
+       JNE  TRACE_SHOW_LINE_CALL_SUBPROGRAM          ;D03C if not equal (or not zero), go to TRACE_SHOW_LINE_CALL_SUBPROGRAM
+       MOV  @PAD_LINE_PTR,@PAD_FAC+8                 ;D03E copy PAD_LINE_PTR to PAD_FAC+8
+       BL   @TRACE_READ_LINE_ENTRY                   ;D044 call TRACE_READ_LINE_ENTRY
+TRACE_SHOW_LINE_GET_PROGRAM_PTR
+       MOV  @PAD_PROGRAM_PTR,@CARTVARS_VAR_7A0A+4    ;D048 copy PAD_PROGRAM_PTR to CARTVARS_VAR_7A0A+4
+       MOV  @PAD_LINE_PTR,@CARTVARS_CONTINUE_LINE    ;D04E copy PAD_LINE_PTR to CARTVARS_CONTINUE_LINE
+       MOV  @PAD_VALUE_STACK,@CARTVARS_CONTINUE_STACK ;D054 copy PAD_VALUE_STACK to CARTVARS_CONTINUE_STACK
+       MOV  @PAD_COMMAND_COUNT,@CARTVARS_VAR_7A0A+6  ;D05A copy PAD_COMMAND_COUNT to CARTVARS_VAR_7A0A+6
+       MOV  @PAD_VAR_833A,@CARTVARS_VAR_7A18         ;D060 copy PAD_VAR_833A to CARTVARS_VAR_7A18
+       MOV  @PAD_FLAGS,@CARTVARS_CONTINUE_FLAGS      ;D066 copy PAD_FLAGS to CARTVARS_CONTINUE_FLAGS
+TRACE_SHOW_LINE_CALL_SUBPROGRAM
+       LI   R4,>0217                                 ;D06C R4 = >0217 (535)
+       BL   @BANKCALL_SUBPROGRAM                     ;D070 call BANKCALL_SUBPROGRAM
+       BL   @BANKCALL_INDEXED                        ;D074 call BANKCALL_INDEXED
+       DATA >1101                                    ;D078 inline: call CARDROM_ENTER in bank 1
+       LI   R0,TRACE_DATA_D0C0                       ;D07A R0 = address of TRACE_DATA_D0C0
+       DECT R9                                       ;D07E make room on the data stack
+       MOV  R0,*R9                                   ;D080 push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;D082 call SCREENTEXT_PRINT_TEXT
+       MOV  @PAD_LINE_PTR,R0                         ;D086 copy PAD_LINE_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;D08A call BANKCALL_INDEXED
+       DATA >1024                                    ;D08E inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_ARG+2                            ;D090 copy R1 to PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;D094 call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;D098 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;D09C make room on the data stack
+       MOV  R0,*R9                                   ;D09E push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;D0A0 call SCREENTEXT_PRINT_CHARACTER
+       BL   @BANKCALL_INDEXED                        ;D0A4 call BANKCALL_INDEXED
+       DATA >1611                                    ;D0A8 inline: call VDP_SCROLL_SCREEN (no bank change)
+       LI   R1,>000A                                 ;D0AA R1 = >000A (10)
+       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0AE turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       LI   R9,SYSDATA_DATA_STACK_TOP                ;D0B4 R9 = address of SYSDATA_DATA_STACK_TOP
+       LI   R10,SYSDATA_RETURN_STACK_TOP             ;D0B8 R10 = address of SYSDATA_RETURN_STACK_TOP
+       B    @STARTUP_NEW_COMMAND_CALL_PRINT_LINE     ;D0BC go to STARTUP_NEW_COMMAND_CALL_PRINT_LINE
+TRACE_DATA_D0C0
+       DATA >0E42                                    ;D0C0 constant, bytes 14 and 66
+       TEXT 'REAKPOINT IN '                          ;D0C2 text
+       BYTE >00                                      ;D0CF byte value 0
+*
+* --- TRACE_TRACE_STATEMENT
+* Used for: statement TRACE
+TRACE_TRACE_STATEMENT
+       LI   R1,>0018                                 ;D0D0 R1 = >0018 (24)
+       SOC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0D4 turn on bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+TRACE_TRACE_STATEMENT_LOOP
+       B    @PARSE_EXPRESSION_GET_CHAT               ;D0DA go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- TRACE_UNTRACE_STATEMENT
+* Used for: statement UNTRACE
+TRACE_UNTRACE_STATEMENT
+       LI   R1,>0018                                 ;D0DE R1 = >0018 (24)
+       SZC  @SYSDATA_CONST_8000(R1),@PAD_FLAGS       ;D0E2 turn off bits of entry R1 of SYSDATA_CONST_8000 in PAD_FLAGS
+       JMP  TRACE_TRACE_STATEMENT_LOOP               ;D0E8 go to TRACE_TRACE_STATEMENT_LOOP
+*
+* --- TRACE_BREAK_STATEMENT
+* Used for: statement BREAK
+TRACE_BREAK_STATEMENT
+       MOV  @PAD_LINE_PTR,@CARTVARS_CONTINUE_LINE    ;D0EA copy PAD_LINE_PTR to CARTVARS_CONTINUE_LINE
+       SETO @PAD_ARG                                 ;D0F0 PAD_ARG = >FFFF (all bits on)
+       BL   @VALUE_TEST_STATEMENT_END                ;D0F4 call VALUE_TEST_STATEMENT_END
+       JNE  TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD   ;D0F8 if not equal (or not zero), go to TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD
+       BL   @FLAGTEST_PROGRAM_RUNNING                ;D0FA call FLAGTEST_PROGRAM_RUNNING
+       JEQ  TRACE_BREAK_STATEMENT_STEP_PROGRAM_PTR   ;D0FE if equal (or zero), go to TRACE_BREAK_STATEMENT_STEP_PROGRAM_PTR
+       LI   R0,>0303                                 ;D100 error number: SYNTAX ERROR
+TRACE_BREAK_STATEMENT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;D104 call ERROR_REPORT
+TRACE_BREAK_STATEMENT_STEP_PROGRAM_PTR
+       DEC  @PAD_PROGRAM_PTR                         ;D108 subtract 1 from PAD_PROGRAM_PTR
+       B    @TRACE_SHOW_LINE_GET_PROGRAM_PTR         ;D10C go to TRACE_SHOW_LINE_GET_PROGRAM_PTR
+*
+* --- TRACE_UNBREAK_STATEMENT
+* Used for: statement UNBREAK
+TRACE_UNBREAK_STATEMENT
+       MOV  @PAD_LINE_PTR,@CARTVARS_CONTINUE_LINE    ;D110 copy PAD_LINE_PTR to CARTVARS_CONTINUE_LINE
+       CLR  @PAD_ARG                                 ;D116 PAD_ARG = 0
+       BL   @VALUE_TEST_STATEMENT_END                ;D11A call VALUE_TEST_STATEMENT_END
+       JEQ  TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS ;D11E if equal (or zero), go to TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS
+TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD
+       BL   @PROGREAD_NEXT_WORD                      ;D120 call PROGREAD_NEXT_WORD
+       BL   @BANKCALL_INDEXED                        ;D124 call BANKCALL_INDEXED
+       DATA >1705                                    ;D128 inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;D12A copy PAD_LINE_PTR to R0
+       JEQ  TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND ;D12E if equal (or zero), go to TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND
+       BL   @BANKCALL_INDEXED                        ;D130 call BANKCALL_INDEXED
+       DATA >1024                                    ;D134 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  @PAD_ARG,R0                              ;D136 copy PAD_ARG to R0
+       JEQ  TRACE_UNBREAK_STATEMENT_D144             ;D13A if equal (or zero), go to TRACE_UNBREAK_STATEMENT_D144
+       CLR  R12                                      ;D13C R12 = 0
+       SOC  @SYSDATA_CONST_8000(R12),R1              ;D13E turn on bits of entry R12 of SYSDATA_CONST_8000 in R1
+       JMP  TRACE_UNBREAK_STATEMENT_GET_LINE_PTR     ;D142 go to TRACE_UNBREAK_STATEMENT_GET_LINE_PTR
+TRACE_UNBREAK_STATEMENT_D144
+       SLA  R1,1                                     ;D144 shift R1 left by 1 bit
+       SRL  R1,1                                     ;D146 shift R1 right by 1 bit
+TRACE_UNBREAK_STATEMENT_GET_LINE_PTR
+       MOV  @PAD_LINE_PTR,R0                         ;D148 copy PAD_LINE_PTR to R0
+       BL   @BANKCALL_INDEXED                        ;D14C call BANKCALL_INDEXED
+       DATA >1027                                    ;D150 inline: call BANKCOPY_WRITE_WORD in bank 0
+TRACE_UNBREAK_STATEMENT_LOOP
+       BL   @VALUE_TEST_STATEMENT_END                ;D152 call VALUE_TEST_STATEMENT_END
+       JEQ  TRACE_UNBREAK_STATEMENT_SET_LINE_PTR     ;D156 if equal (or zero), go to TRACE_UNBREAK_STATEMENT_SET_LINE_PTR
+       BL   @VALUE_EXPECT_TOKEN                      ;D158 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;D15C inline: require token >B3 (,)
+       JMP  TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD   ;D15E go to TRACE_UNBREAK_STATEMENT_CALL_NEXT_WORD
+       BL   @ERROR_WARNING                           ;D160 call ERROR_WARNING
+       DATA >2E00                                    ;D164 inline: argument for the call above
+       JMP  TRACE_UNBREAK_STATEMENT_LOOP             ;D166 go to TRACE_UNBREAK_STATEMENT_LOOP
+TRACE_UNBREAK_STATEMENT_CALL_CLEAR_ALL_BREAKPOINTS
+       BL   @TRACE_CLEAR_ALL_BREAKPOINTS             ;D168 call TRACE_CLEAR_ALL_BREAKPOINTS
+TRACE_UNBREAK_STATEMENT_SET_LINE_PTR
+       MOV  @CARTVARS_CONTINUE_LINE,@PAD_LINE_PTR    ;D16C copy CARTVARS_CONTINUE_LINE to PAD_LINE_PTR
+       B    @PARSE_EXPRESSION_GET_CHAT               ;D172 go to PARSE_EXPRESSION_GET_CHAT
+TRACE_UNBREAK_STATEMENT_ERR_LINE_NOT_FOUND
+       LI   R0,>1603                                 ;D176 error number: LINE NOT FOUND
+       JMP  TRACE_BREAK_STATEMENT_RAISE_ERROR        ;D17A go to TRACE_BREAK_STATEMENT_RAISE_ERROR
+*
+* --- TRACE_CLEAR_ALL_BREAKPOINTS
+* Called from 3 places
+TRACE_CLEAR_ALL_BREAKPOINTS
+       DECT R10                                      ;D17C make room on the return stack
+       MOV  R11,*R10                                 ;D17E save the return address
+       MOV  @PAD_LINE_TABLE_START,@PAD_FAC+8         ;D180 copy PAD_LINE_TABLE_START to PAD_FAC+8
+TRACE_CLEAR_ALL_BREAKPOINTS_LOOP
+       BL   @TRACE_READ_LINE_ENTRY                   ;D186 call TRACE_READ_LINE_ENTRY
+       S    @SYSDATA_CONST_0004,@PAD_FAC+8           ;D18A subtract SYSDATA_CONST_0004 from PAD_FAC+8 [>0004]
+       C    @PAD_FAC+8,@PAD_LINE_TABLE_END           ;D190 compare PAD_FAC+8 with PAD_LINE_TABLE_END
+       JHE  TRACE_CLEAR_ALL_BREAKPOINTS_LOOP         ;D196 if higher or same, unsigned, go to TRACE_CLEAR_ALL_BREAKPOINTS_LOOP
+       MOV  *R10+,R11                                ;D198 restore the return address
+       B    *R11                                     ;D19A return to the caller
+*
+* --- TRACE_READ_LINE_ENTRY
+* Called from 2 places
+TRACE_READ_LINE_ENTRY
+       DECT R10                                      ;D19C make room on the return stack
+       MOV  R11,*R10                                 ;D19E save the return address
+       MOV  @PAD_FAC+8,R0                            ;D1A0 copy PAD_FAC+8 to R0
+       BL   @BANKCALL_INDEXED                        ;D1A4 call BANKCALL_INDEXED
+       DATA >1024                                    ;D1A8 inline: call BANKCOPY_READ_WORD in bank 0
+       ANDI R1,>7FFF                                 ;D1AA keep only bits >7FFF of R1
+       BL   @BANKCALL_INDEXED                        ;D1AE call BANKCALL_INDEXED
+       DATA >1027                                    ;D1B2 inline: call BANKCOPY_WRITE_WORD in bank 0
+       MOV  *R10+,R11                                ;D1B4 restore the return address
+       B    *R11                                     ;D1B6 return to the caller
+TRACE_DATA_D1B8
+       DATA >C783                                    ;D1B8 constant, bytes 199 and 131
+TRACE_DATA_D1BA
+       DATA PARSE_NEXT_STATEMENT_D2B4                ;D1BA address of PARSE_NEXT_STATEMENT_D2B4

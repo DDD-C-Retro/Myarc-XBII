@@ -1,0 +1,183 @@
+* ======================================================================
+* Module VDP - Video memory access and scrolling
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >68FA
+*
+* Reads and writes video memory, one byte or a block at a time, and
+* scrolls the screen. Scrolling is most of the cost of PRINT.
+*
+* Routines:
+*   VDP_READ_BYTE
+*   VDP_READ_BLOCK
+*   VDP_WRITE_BYTE
+*   VDP_WRITE_BLOCK
+*   VDP_SET_ADDRESS
+*   VDP_SCROLL_SCREEN
+*   VDP_BLANK_LINE_BUFFER
+*   VDP_CLEAR_SCREEN
+*   VDP_CLEAR_LINES
+*   VDP_GET_WINDOW
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- VDP_READ_BYTE
+* Used for: call index >13
+* Called from 10 places
+VDP_READ_BYTE
+       DECT R10                                      ;68FA make room on the return stack
+       MOV  R11,*R10                                 ;68FC save the return address
+       BL   @VDP_SET_ADDRESS                         ;68FE call VDP_SET_ADDRESS
+       CLR  R1                                       ;6902 R1 = 0
+       MOVB @CONSOLE_VDP_READ,R1                     ;6904 read a byte of video memory to R1
+       JMP  VDP_RETURN                               ;6908 go to VDP_RETURN
+*
+* --- VDP_READ_BLOCK
+* Used for: call index >15
+* Called from 7 places
+VDP_READ_BLOCK
+       DECT R10                                      ;690A make room on the return stack
+       MOV  R11,*R10                                 ;690C save the return address
+       BL   @VDP_SET_ADDRESS                         ;690E call VDP_SET_ADDRESS
+VDP_READ_LOOP
+       MOVB @CONSOLE_VDP_READ,*R1+                   ;6912 read a byte of video memory to the value at R1 (then step R1)
+       DEC  R2                                       ;6916 subtract 1 from R2
+       JNE  VDP_READ_LOOP                            ;6918 if not equal (or not zero), go to VDP_READ_LOOP
+       JMP  VDP_RETURN                               ;691A go to VDP_RETURN
+*
+* --- VDP_WRITE_BYTE
+* Used for: call index >12
+* Called from 9 places
+VDP_WRITE_BYTE
+       DECT R10                                      ;691C make room on the return stack
+       MOV  R11,*R10                                 ;691E save the return address
+       ORI  R0,>4000                                 ;6920 turn on bits >4000 in R0
+       BL   @VDP_SET_ADDRESS                         ;6924 call VDP_SET_ADDRESS
+       MOVB R1,@CONSOLE_VDP_WRITE                    ;6928 write R1 to video memory
+       JMP  VDP_RETURN                               ;692C go to VDP_RETURN
+*
+* --- VDP_WRITE_BLOCK
+* Used for: call index >14
+* Called from 14 places
+VDP_WRITE_BLOCK
+       DECT R10                                      ;692E make room on the return stack
+       MOV  R11,*R10                                 ;6930 save the return address
+       ORI  R0,>4000                                 ;6932 turn on bits >4000 in R0
+       BL   @VDP_SET_ADDRESS                         ;6936 call VDP_SET_ADDRESS
+VDP_WRITE_LOOP
+       MOVB *R1+,@CONSOLE_VDP_WRITE                  ;693A write the value at R1 (then step R1) to video memory
+       DEC  R2                                       ;693E subtract 1 from R2
+       JNE  VDP_WRITE_LOOP                           ;6940 if not equal (or not zero), go to VDP_WRITE_LOOP
+VDP_RETURN
+       MOV  *R10+,R11                                ;6942 restore the return address
+       B    *R11                                     ;6944 return to the caller
+*
+* --- VDP_SET_ADDRESS
+* Called from 4 places
+VDP_SET_ADDRESS
+       SWPB R0                                       ;6946 swap the two bytes of R0
+       MOVB R0,@CONSOLE_VDP_ADDRESS                  ;6948 send address byte R0 to the video chip
+       SWPB R0                                       ;694C swap the two bytes of R0
+       MOVB R0,@CONSOLE_VDP_ADDRESS                  ;694E send address byte R0 to the video chip
+       B    *R11                                     ;6952 return to the caller
+*
+* --- VDP_SCROLL_SCREEN
+* Used for: call index >11
+* Called from 19 places
+VDP_SCROLL_SCREEN
+       LWPI >8380                                    ;6954 use workspace >8380
+       MOV  @PAD_XB_WORKSPACE+20,R10                 ;6958 copy PAD_XB_WORKSPACE+20 to R10
+       BL   @VDP_GET_WINDOW                          ;695C call VDP_GET_WINDOW
+       JEQ  VDP_SCROLL_SCREEN_CALL_BLANK_LINE_BUFFER ;6960 if equal (or zero), go to VDP_SCROLL_SCREEN_CALL_BLANK_LINE_BUFFER
+VDP_SCROLL_SCREEN_LOOP
+       A    @SYSDATA_SCREEN_WIDTH,R6                 ;6962 add SYSDATA_SCREEN_WIDTH to R6
+       LI   R1,>7D9C                                 ;6966 R1 = >7D9C
+       MOV  R6,R0                                    ;696A copy R6 to R0
+       MOV  R7,R2                                    ;696C copy R7 to R2
+       BL   @VDP_READ_BLOCK                          ;696E call VDP_READ_BLOCK
+       MOV  R7,R2                                    ;6972 copy R7 to R2
+       LI   R1,>7D9C                                 ;6974 R1 = >7D9C
+       S    @SYSDATA_SCREEN_WIDTH,R6                 ;6978 subtract SYSDATA_SCREEN_WIDTH from R6
+       MOV  R6,R0                                    ;697C copy R6 to R0
+       BL   @VDP_WRITE_BLOCK                         ;697E call VDP_WRITE_BLOCK
+       A    @SYSDATA_SCREEN_WIDTH,R6                 ;6982 add SYSDATA_SCREEN_WIDTH to R6
+       DEC  R8                                       ;6986 subtract 1 from R8
+       JNE  VDP_SCROLL_SCREEN_LOOP                   ;6988 if not equal (or not zero), go to VDP_SCROLL_SCREEN_LOOP
+VDP_SCROLL_SCREEN_CALL_BLANK_LINE_BUFFER
+       BL   @VDP_BLANK_LINE_BUFFER                   ;698A call VDP_BLANK_LINE_BUFFER
+       LI   R1,>7D9C                                 ;698E R1 = >7D9C
+       MOV  R7,R2                                    ;6992 copy R7 to R2
+       MOV  R6,R0                                    ;6994 copy R6 to R0
+       BL   @VDP_WRITE_BLOCK                         ;6996 call VDP_WRITE_BLOCK
+       MOVB @SYSDATA_MARGINS,R0                      ;699A copy byte SYSDATA_MARGINS to R0
+       SRL  R0,8                                     ;699E shift R0 right by 8 bits
+       A    @SYSDATA_VAR_60B2,R0                     ;69A0 add SYSDATA_VAR_60B2 to R0
+       MOV  R0,@PAD_PRINT_POS                        ;69A4 copy R0 to PAD_PRINT_POS
+VDP_SCROLL_SCREEN_LOOP2
+       LWPI PAD_XB_WORKSPACE                         ;69A8 use workspace PAD_XB_WORKSPACE
+       B    *R11                                     ;69AC return to the caller
+*
+* --- VDP_BLANK_LINE_BUFFER
+* Used for: call index >17
+* Called from 3 places
+VDP_BLANK_LINE_BUFFER
+       LI   R0,>7D9C                                 ;69AE R0 = >7D9C
+VDP_BLANK_LINE_BUFFER_LOOP
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R0+             ;69B2 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R0 (then step R0)
+       CI   R0,>7DEF                                 ;69B6 compare R0 with >7DEF
+       JNE  VDP_BLANK_LINE_BUFFER_LOOP               ;69BA if not equal (or not zero), go to VDP_BLANK_LINE_BUFFER_LOOP
+       B    *R11                                     ;69BC return to the caller
+*
+* --- VDP_CLEAR_SCREEN
+* Used for: call index >10
+* Called from 3 places
+VDP_CLEAR_SCREEN
+       LWPI >8380                                    ;69BE use workspace >8380
+       LI   R8,>0018                                 ;69C2 R8 = >0018 (24)
+       MOV  @SYSDATA_SCREEN_WIDTH,R7                 ;69C6 copy SYSDATA_SCREEN_WIDTH to R7
+       CLR  R6                                       ;69CA R6 = 0
+       JMP  VDP_CLEAR_LINES_CALL_BLANK_LINE_BUFFER   ;69CC go to VDP_CLEAR_LINES_CALL_BLANK_LINE_BUFFER
+*
+* --- VDP_CLEAR_LINES
+* Used for: call index >16
+* Called from 1 place
+VDP_CLEAR_LINES
+       LWPI >8380                                    ;69CE use workspace >8380
+       BL   @VDP_GET_WINDOW                          ;69D2 call VDP_GET_WINDOW
+       INC  R8                                       ;69D6 add 1 to R8
+VDP_CLEAR_LINES_CALL_BLANK_LINE_BUFFER
+       MOV  @PAD_XB_WORKSPACE+20,R10                 ;69D8 copy PAD_XB_WORKSPACE+20 to R10
+       BL   @VDP_BLANK_LINE_BUFFER                   ;69DC call VDP_BLANK_LINE_BUFFER
+VDP_CLEAR_LINES_LOOP
+       MOV  R6,R0                                    ;69E0 copy R6 to R0
+       MOV  R7,R2                                    ;69E2 copy R7 to R2
+       LI   R1,>7D9C                                 ;69E4 R1 = >7D9C
+       BL   @VDP_WRITE_BLOCK                         ;69E8 call VDP_WRITE_BLOCK
+       A    @SYSDATA_SCREEN_WIDTH,R6                 ;69EC add SYSDATA_SCREEN_WIDTH to R6
+       DEC  R8                                       ;69F0 subtract 1 from R8
+       JNE  VDP_CLEAR_LINES_LOOP                     ;69F2 if not equal (or not zero), go to VDP_CLEAR_LINES_LOOP
+       MOVB @SYSDATA_MARGINS,R6                      ;69F4 copy byte SYSDATA_MARGINS to R6
+       SRL  R6,8                                     ;69F8 shift R6 right by 8 bits
+       A    @SYSDATA_VAR_60B2,R6                     ;69FA add SYSDATA_VAR_60B2 to R6
+       MOV  R6,@PAD_CURSOR                           ;69FE copy R6 to PAD_CURSOR
+       MOV  R6,@PAD_PRINT_POS                        ;6A02 copy R6 to PAD_PRINT_POS
+       JMP  VDP_SCROLL_SCREEN_LOOP2                  ;6A06 go to VDP_SCROLL_SCREEN_LOOP2
+*
+* --- VDP_GET_WINDOW
+* Called from 2 places
+VDP_GET_WINDOW
+       MOV  @SYSDATA_SCREEN_WIDTH,R7                 ;6A08 copy SYSDATA_SCREEN_WIDTH to R7
+       MOVB @SYSDATA_MARGINS+1,R3                    ;6A0C copy byte SYSDATA_MARGINS+1 to R3
+       SRL  R3,8                                     ;6A10 shift R3 right by 8 bits
+       S    R3,R7                                    ;6A12 subtract R3 from R7
+       MOVB @SYSDATA_MARGINS,R3                      ;6A14 copy byte SYSDATA_MARGINS to R3
+       SRL  R3,8                                     ;6A18 shift R3 right by 8 bits
+       S    R3,R7                                    ;6A1A subtract R3 from R7
+       MOVB @SYSDATA_LAST_ROW,R4                     ;6A1C copy byte SYSDATA_LAST_ROW to R4
+       SRL  R4,8                                     ;6A20 shift R4 right by 8 bits
+       MOV  R4,R5                                    ;6A22 copy R4 to R5
+       MPY  @SYSDATA_SCREEN_WIDTH,R5                 ;6A24 multiply SYSDATA_SCREEN_WIDTH by R5
+       A    R3,R6                                    ;6A28 add R3 to R6
+       MOVB @SYSDATA_LAST_ROW+1,R8                   ;6A2A copy byte SYSDATA_LAST_ROW+1 to R8
+       SRL  R8,8                                     ;6A2E shift R8 right by 8 bits
+       S    R4,R8                                    ;6A30 subtract R4 from R8
+       B    *R11                                     ;6A32 return to the caller

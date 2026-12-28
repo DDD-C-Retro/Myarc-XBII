@@ -1,0 +1,193 @@
+* ======================================================================
+* Module VALUE - Value stack and token checks
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >C9E6
+*
+* Pushes and pops 8-byte values, and checks for expected tokens and
+* statement ends.
+*
+* Routines:
+*   VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+*   VALUE_PUSH_FAC
+*   VALUE_POP_TO_FAC
+*   VALUE_POP_TO_ARG
+*   VALUE_EXPECT_TOKEN
+*   VALUE_MATCH_NUMBER_TYPES
+*   VALUE_TEST_STATEMENT_END
+*   VALUE_TEST_SEPARATOR
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+* Called from 11 places
+VALUE_PUSH_LEFT_AND_PARSE_RIGHT
+       DECT R10                                      ;C9E6 subtract 2 from R10
+       CI   R10,>6000                                ;C9E8 compare R10 with >6000
+       JL   VALUE_PUSH_FAC_ERR_STACK_OVERFLOW        ;C9EC if lower, unsigned, go to VALUE_PUSH_FAC_ERR_STACK_OVERFLOW
+       MOV  R11,*R10                                 ;C9EE save the return address
+       LI   R11,PARSE_EXPRESSION_D1CE                ;C9F0 R11 = address of PARSE_EXPRESSION_D1CE
+*
+* --- VALUE_PUSH_FAC
+* Called from 61 places
+VALUE_PUSH_FAC
+       A    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;C9F4 add SYSDATA_CONST_0008 to PAD_VALUE_STACK [>0008]
+       MOV  @PAD_VALUE_STACK,R0                      ;C9FA copy PAD_VALUE_STACK to R0
+       CI   R0,>4000                                 ;C9FE compare R0 with >4000
+       JH   VALUE_PUSH_FAC_ERR_STACK_OVERFLOW        ;CA02 if higher, unsigned, go to VALUE_PUSH_FAC_ERR_STACK_OVERFLOW
+       LI   R3,PAD_FAC                               ;CA04 R3 = address of PAD_FAC
+       MOV  *R3+,*R0+                                ;CA08 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA0A copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA0C copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3,*R0                                  ;CA0E copy the value at R3 to the value at R0
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CA10 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  VALUE_PUSH_FAC_RETURN                    ;CA16 if not equal (or not zero), go to VALUE_PUSH_FAC_RETURN
+       C    @PAD_FAC,@SYSDATA_CONST_001C             ;CA18 compare PAD_FAC with SYSDATA_CONST_001C [>001C]
+       JEQ  VALUE_PUSH_FAC_GET_VALUE_STACK           ;CA1E if equal (or zero), go to VALUE_PUSH_FAC_GET_VALUE_STACK
+VALUE_PUSH_FAC_RETURN
+       B    *R11                                     ;CA20 return to the caller
+VALUE_PUSH_FAC_GET_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,R1                      ;CA22 copy PAD_VALUE_STACK to R1
+       AI   R1,>0004                                 ;CA26 add >0004 (4) to R1
+VALUE_PUSH_FAC_LOOP
+       DECT R10                                      ;CA2A make room on the return stack
+       MOV  R11,*R10                                 ;CA2C save the return address
+       MOV  @PAD_FAC+4,R0                            ;CA2E copy PAD_FAC+4 to R0
+VALUE_PUSH_FAC_LOOP2
+       JEQ  VALUE_PUSH_FAC_RETURN2                   ;CA32 if equal (or zero), go to VALUE_PUSH_FAC_RETURN2
+       AI   R0,>FFFC                                 ;CA34 add >FFFC (-4) to R0
+       BL   @BANKCALL_INDEXED                        ;CA38 call BANKCALL_INDEXED
+       DATA >1227                                    ;CA3C inline: call BANKCOPY_WRITE_WORD in bank 2
+VALUE_PUSH_FAC_RETURN2
+       MOV  *R10+,R11                                ;CA3E restore the return address
+       B    *R11                                     ;CA40 return to the caller
+VALUE_PUSH_FAC_ERR_STACK_OVERFLOW
+       LI   R0,>0C03                                 ;CA42 error number: STACK OVERFLOW
+VALUE_PUSH_FAC_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;CA46 call ERROR_REPORT
+*
+* --- VALUE_POP_TO_FAC
+* Called from 26 places
+VALUE_POP_TO_FAC
+       LI   R0,PAD_FAC                               ;CA4A R0 = address of PAD_FAC
+       MOV  @PAD_VALUE_STACK,R3                      ;CA4E copy PAD_VALUE_STACK to R3
+       MOV  *R3+,*R0+                                ;CA52 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA54 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA56 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3,*R0                                  ;CA58 copy the value at R3 to the value at R0
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;CA5A subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       MOV  @PAD_VALUE_STACK,R3                      ;CA60 copy PAD_VALUE_STACK to R3
+       CI   R3,>3650                                 ;CA64 compare R3 with >3650
+       JL   VALUE_POP_TO_FAC_ERR_STACK_OVERFLOW      ;CA68 if lower, unsigned, go to VALUE_POP_TO_FAC_ERR_STACK_OVERFLOW
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CA6A compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  VALUE_POP_TO_FAC_RETURN                  ;CA70 if not equal (or not zero), go to VALUE_POP_TO_FAC_RETURN
+       C    @PAD_FAC,@SYSDATA_CONST_001C             ;CA72 compare PAD_FAC with SYSDATA_CONST_001C [>001C]
+       JEQ  VALUE_POP_TO_FAC_CA7C                    ;CA78 if equal (or zero), go to VALUE_POP_TO_FAC_CA7C
+VALUE_POP_TO_FAC_RETURN
+       B    *R11                                     ;CA7A return to the caller
+VALUE_POP_TO_FAC_CA7C
+       CLR  R1                                       ;CA7C R1 = 0
+       JMP  VALUE_PUSH_FAC_LOOP                      ;CA7E go to VALUE_PUSH_FAC_LOOP
+VALUE_POP_TO_FAC_ERR_STACK_OVERFLOW
+       LI   R0,>0C03                                 ;CA80 error number: STACK OVERFLOW
+VALUE_POP_TO_FAC_LOOP
+       JMP  VALUE_PUSH_FAC_RAISE_ERROR               ;CA84 go to VALUE_PUSH_FAC_RAISE_ERROR
+*
+* --- VALUE_POP_TO_ARG
+* Called from 10 places
+VALUE_POP_TO_ARG
+       LI   R0,PAD_ARG                               ;CA86 R0 = address of PAD_ARG
+       MOV  @PAD_VALUE_STACK,R3                      ;CA8A copy PAD_VALUE_STACK to R3
+       MOV  *R3+,*R0+                                ;CA8E copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA90 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3+,*R0+                                ;CA92 copy the value at R3 (then step R3) to the value at R0 (then step R0)
+       MOV  *R3,*R0                                  ;CA94 copy the value at R3 to the value at R0
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;CA96 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       MOV  @PAD_VALUE_STACK,R3                      ;CA9C copy PAD_VALUE_STACK to R3
+       CI   R3,>3650                                 ;CAA0 compare R3 with >3650
+       JL   VALUE_POP_TO_FAC_ERR_STACK_OVERFLOW      ;CAA4 if lower, unsigned, go to VALUE_POP_TO_FAC_ERR_STACK_OVERFLOW
+       CB   @PAD_ARG+2,@SYSDATA_TYPE_STRING          ;CAA6 compare byte PAD_ARG+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  VALUE_POP_TO_ARG_RETURN                  ;CAAC if not equal (or not zero), go to VALUE_POP_TO_ARG_RETURN
+       C    @PAD_ARG,@SYSDATA_CONST_001C             ;CAAE compare PAD_ARG with SYSDATA_CONST_001C [>001C]
+       JEQ  VALUE_POP_TO_ARG_GET_ARG                 ;CAB4 if equal (or zero), go to VALUE_POP_TO_ARG_GET_ARG
+VALUE_POP_TO_ARG_RETURN
+       B    *R11                                     ;CAB6 return to the caller
+VALUE_POP_TO_ARG_GET_ARG
+       DECT R10                                      ;CAB8 make room on the return stack
+       MOV  R11,*R10                                 ;CABA save the return address
+       CLR  R1                                       ;CABC R1 = 0
+       MOV  @PAD_ARG+4,R0                            ;CABE copy PAD_ARG+4 to R0
+       JMP  VALUE_PUSH_FAC_LOOP2                     ;CAC2 go to VALUE_PUSH_FAC_LOOP2
+*
+* --- VALUE_EXPECT_TOKEN
+* Called from 55 places
+VALUE_EXPECT_TOKEN
+       MOV  *R11+,R0                                 ;CAC4 copy the value at R11 (then step R11) to R0
+       DECT R10                                      ;CAC6 make room on the return stack
+       MOV  R11,*R10                                 ;CAC8 save the return address
+       CB   @PAD_CHAT,R0                             ;CACA compare byte PAD_CHAT with R0
+       JNE  VALUE_EXPECT_TOKEN_ERR_SYNTAX_ERROR      ;CACE if not equal (or not zero), go to VALUE_EXPECT_TOKEN_ERR_SYNTAX_ERROR
+       BL   @TOKEN_FETCH_NEXT                        ;CAD0 call TOKEN_FETCH_NEXT
+       MOV  *R10+,R11                                ;CAD4 restore the return address
+       B    *R11                                     ;CAD6 return to the caller
+VALUE_EXPECT_TOKEN_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;CAD8 error number: SYNTAX ERROR
+VALUE_EXPECT_TOKEN_LOOP
+       JMP  VALUE_POP_TO_FAC_LOOP                    ;CADC go to VALUE_POP_TO_FAC_LOOP
+*
+* --- VALUE_MATCH_NUMBER_TYPES
+* Called from 1 place
+VALUE_MATCH_NUMBER_TYPES
+       MOV  @PAD_VALUE_STACK,R6                      ;CADE copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SYSDATA_TYPE_INTEGER         ;CAE2 compare the byte at R6+2 with SYSDATA_TYPE_INTEGER [>64 'd']
+       JEQ  VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE  ;CAE8 if equal (or zero), go to VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE
+       JH   VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE2 ;CAEA if higher, unsigned, go to VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE2
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;CAEC compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JL   VALUE_MATCH_NUMBER_TYPES_CB14            ;CAF2 if lower, unsigned, go to VALUE_MATCH_NUMBER_TYPES_CB14
+       JH   VALUE_MATCH_NUMBER_TYPES_ERR_STRING_NUMBER_MISMATCH ;CAF4 if higher, unsigned, go to VALUE_MATCH_NUMBER_TYPES_ERR_STRING_NUMBER_MISMATCH
+       DECT R10                                      ;CAF6 make room on the return stack
+       MOV  R11,*R10                                 ;CAF8 save the return address
+       BL   @CONVERT_FAC_TO_REAL                     ;CAFA call CONVERT_FAC_TO_REAL
+       JMP  VALUE_MATCH_NUMBER_TYPES_CB12            ;CAFE go to VALUE_MATCH_NUMBER_TYPES_CB12
+VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;CB00 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  VALUE_MATCH_NUMBER_TYPES_CB18            ;CB06 if equal (or zero), go to VALUE_MATCH_NUMBER_TYPES_CB18
+       JH   VALUE_MATCH_NUMBER_TYPES_ERR_STRING_NUMBER_MISMATCH ;CB08 if higher, unsigned, go to VALUE_MATCH_NUMBER_TYPES_ERR_STRING_NUMBER_MISMATCH
+       DECT R10                                      ;CB0A make room on the return stack
+       MOV  R11,*R10                                 ;CB0C save the return address
+       BL   @CONVERT_STACK_TOP_TO_REAL               ;CB0E call CONVERT_STACK_TOP_TO_REAL
+VALUE_MATCH_NUMBER_TYPES_CB12
+       MOV  *R10+,R11                                ;CB12 restore the return address
+VALUE_MATCH_NUMBER_TYPES_CB14
+       INCT R11                                      ;CB14 add 2 to R11
+       B    *R11                                     ;CB16 return to the caller
+VALUE_MATCH_NUMBER_TYPES_CB18
+       C    *R11+,*R11+                              ;CB18 compare the value at R11 (then step R11) with the value at R11 (then step R11)
+VALUE_MATCH_NUMBER_TYPES_RETURN
+       B    *R11                                     ;CB1A return to the caller
+VALUE_MATCH_NUMBER_TYPES_CHECK_FAC_TYPE2
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;CB1C compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  VALUE_MATCH_NUMBER_TYPES_RETURN          ;CB22 if equal (or zero), go to VALUE_MATCH_NUMBER_TYPES_RETURN
+VALUE_MATCH_NUMBER_TYPES_ERR_STRING_NUMBER_MISMATCH
+       LI   R0,>0703                                 ;CB24 error number: STRING-NUMBER MISMATCH
+       JMP  VALUE_EXPECT_TOKEN_LOOP                  ;CB28 go to VALUE_EXPECT_TOKEN_LOOP
+*
+* --- VALUE_TEST_STATEMENT_END
+* Called from 31 places
+VALUE_TEST_STATEMENT_END
+       MOVB R8,R8                                    ;CB2A test byte R8 against zero
+       JEQ  VALUE_TEST_STATEMENT_END_RETURN          ;CB2C if equal (or zero), go to VALUE_TEST_STATEMENT_END_RETURN
+       JGT  VALUE_TEST_STATEMENT_END_RETURN          ;CB2E if greater, signed, go to VALUE_TEST_STATEMENT_END_RETURN
+       CB   R8,@TRACE_DATA_D1B8+1                    ;CB30 compare byte R8 with TRACE_DATA_D1B8+1 [>83 !]
+       JH   VALUE_TEST_STATEMENT_END_RETURN          ;CB34 if higher, unsigned, go to VALUE_TEST_STATEMENT_END_RETURN
+       CB   R8,R8                                    ;CB36 compare byte R8 with R8
+VALUE_TEST_STATEMENT_END_RETURN
+       B    *R11                                     ;CB38 return to the caller
+*
+* --- VALUE_TEST_SEPARATOR
+* Called from 3 places
+VALUE_TEST_SEPARATOR
+       MOVB R8,R8                                    ;CB3A test byte R8 against zero
+       JEQ  VALUE_TEST_SEPARATOR_RETURN              ;CB3C if equal (or zero), go to VALUE_TEST_SEPARATOR_RETURN
+       CB   R8,@TRACE_DATA_D1B8+1                    ;CB3E compare byte R8 with TRACE_DATA_D1B8+1 [>83 !]
+VALUE_TEST_SEPARATOR_RETURN
+       B    *R11                                     ;CB42 return to the caller

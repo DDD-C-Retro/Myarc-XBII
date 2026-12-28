@@ -1,0 +1,407 @@
+* ======================================================================
+* Module SUBNAME - Built-in CALL subprogram names
+* Myarc Extended BASIC II v2.12.  Segment bank1: bank 1, from >3272
+*
+* Linked list of the built-in CALL names. Each entry holds a link, a
+* routine number, a length and the name.
+*
+* Routines:
+*   SUBNAME_NAME_CHAR
+*   SUBNAME_NAME_CHARPAT
+*   SUBNAME_NAME_CHARSET
+*   SUBNAME_NAME_CIRCLE
+*   SUBNAME_NAME_CLEAR
+*   SUBNAME_NAME_COINC
+*   SUBNAME_NAME_COLOR
+*   SUBNAME_NAME_DCOLOR
+*   SUBNAME_NAME_DELSPRITE
+*   SUBNAME_NAME_DISTANCE
+*   SUBNAME_NAME_DRAW
+*   SUBNAME_NAME_DRAWTO
+*   SUBNAME_NAME_FILL
+*   SUBNAME_NAME_GCHAR
+*   SUBNAME_NAME_GRAPHICS
+*   SUBNAME_NAME_HCHAR
+*   SUBNAME_NAME_JOYST
+*   SUBNAME_NAME_KEY
+*   SUBNAME_NAME_LOCATE
+*   SUBNAME_NAME_MAGNIFY
+*   SUBNAME_NAME_MARGINS
+*   SUBNAME_NAME_MOTION
+*   SUBNAME_NAME_PATTERN
+*   SUBNAME_NAME_POINT
+*   SUBNAME_NAME_POSITION
+*   SUBNAME_NAME_RECTANGLE
+*   SUBNAME_NAME_SCREEN
+*   SUBNAME_NAME_SPRITE
+*   SUBNAME_NAME_VCHAR
+*   SUBNAME_NAME_WRITE
+*   SUBNAME_NAME_VERSION
+*   SUBNAME_NAME_SOUND
+*   SUBNAME_NAME_ERR
+*   SUBNAME_NAME_INIT
+*   SUBNAME_NAME_LINK
+*   SUBNAME_NAME_LOAD
+*   SUBNAME_NAME_PEEK
+*   SUBNAME_NAME_POKEV
+*   SUBNAME_NAME_PEEKV
+*   SUBNAME_NAME_SAY
+*   SUBNAME_NAME_SPGET
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- SUBNAME_NAME_CHAR
+SUBNAME_NAME_CHAR
+       DATA SUBNAME_NAME_CHARPAT                     ;3272 address of SUBNAME_NAME_CHARPAT
+       DATA >028F                                    ;3274 constant 655
+       DATA >0443                                    ;3276 constant, bytes 4 and 67
+       DATA >4841                                    ;3278 constant, bytes 72 and 65
+       DATA >5200                                    ;327A constant, bytes 82 and 0
+*
+* --- SUBNAME_NAME_CHARPAT
+SUBNAME_NAME_CHARPAT
+       DATA SUBNAME_NAME_CHARSET                     ;327C address of SUBNAME_NAME_CHARSET
+       DATA >0290                                    ;327E constant 656
+       DATA >0743                                    ;3280 constant, bytes 7 and 67
+       TEXT 'HARPAT'                                 ;3282 text
+*
+* --- SUBNAME_NAME_CHARSET
+SUBNAME_NAME_CHARSET
+       DATA SUBNAME_NAME_CIRCLE                      ;3288 address of SUBNAME_NAME_CIRCLE
+       DATA >0291                                    ;328A constant 657
+       DATA >0743                                    ;328C constant, bytes 7 and 67
+       TEXT 'HARSET'                                 ;328E text
+*
+* --- SUBNAME_NAME_CIRCLE
+SUBNAME_NAME_CIRCLE
+       DATA SUBNAME_NAME_CLEAR                       ;3294 address of SUBNAME_NAME_CLEAR
+       DATA >0299                                    ;3296 constant 665
+       DATA >0643                                    ;3298 constant, bytes 6 and 67
+       TEXT 'IRCLE'                                  ;329A text
+       BYTE >00                                      ;329F byte value 0
+*
+* --- SUBNAME_NAME_CLEAR
+SUBNAME_NAME_CLEAR
+       DATA SUBNAME_NAME_COINC                       ;32A0 address of SUBNAME_NAME_COINC
+       DATA >0292                                    ;32A2 constant 658
+       DATA >0543                                    ;32A4 constant, bytes 5 and 67
+       DATA >4C45                                    ;32A6 constant, bytes 76 and 69
+       DATA >4152                                    ;32A8 constant, bytes 65 and 82
+*
+* --- SUBNAME_NAME_COINC
+SUBNAME_NAME_COINC
+       DATA SUBNAME_NAME_COLOR                       ;32AA address of SUBNAME_NAME_COLOR
+       DATA >0293                                    ;32AC constant 659
+       DATA >0543                                    ;32AE constant, bytes 5 and 67
+       DATA >4F49                                    ;32B0 constant, bytes 79 and 73
+       DATA >4E43                                    ;32B2 constant, bytes 78 and 67
+*
+* --- SUBNAME_NAME_COLOR
+SUBNAME_NAME_COLOR
+       DATA SUBNAME_NAME_DCOLOR                      ;32B4 address of SUBNAME_NAME_DCOLOR
+       DATA >0294                                    ;32B6 constant 660
+       DATA >0543                                    ;32B8 constant, bytes 5 and 67
+       DATA >4F4C                                    ;32BA constant, bytes 79 and 76
+       DATA >4F52                                    ;32BC constant, bytes 79 and 82
+*
+* --- SUBNAME_NAME_DCOLOR
+SUBNAME_NAME_DCOLOR
+       DATA SUBNAME_NAME_DELSPRITE                   ;32BE address of SUBNAME_NAME_DELSPRITE
+       DATA >0295                                    ;32C0 constant 661
+       DATA >0644                                    ;32C2 constant, bytes 6 and 68
+       TEXT 'COLOR'                                  ;32C4 text
+       BYTE >00                                      ;32C9 byte value 0
+*
+* --- SUBNAME_NAME_DELSPRITE
+SUBNAME_NAME_DELSPRITE
+       DATA SUBNAME_NAME_DISTANCE                    ;32CA address of SUBNAME_NAME_DISTANCE
+       DATA >0280                                    ;32CC constant 640
+       DATA >0944                                    ;32CE constant, bytes 9 and 68
+       TEXT 'ELSPRITE'                               ;32D0 text
+*
+* --- SUBNAME_NAME_DISTANCE
+SUBNAME_NAME_DISTANCE
+       DATA SUBNAME_NAME_DRAW                        ;32D8 address of SUBNAME_NAME_DRAW
+       DATA >0281                                    ;32DA constant 641
+       DATA >0844                                    ;32DC constant, bytes 8 and 68
+       TEXT 'ISTANCE'                                ;32DE text
+       BYTE >00                                      ;32E5 byte value 0
+*
+* --- SUBNAME_NAME_DRAW
+SUBNAME_NAME_DRAW
+       DATA SUBNAME_NAME_DRAWTO                      ;32E6 address of SUBNAME_NAME_DRAWTO
+       DATA >029A                                    ;32E8 constant 666
+       DATA >0444                                    ;32EA constant, bytes 4 and 68
+       DATA >5241                                    ;32EC constant, bytes 82 and 65
+       DATA >5700                                    ;32EE constant, bytes 87 and 0
+*
+* --- SUBNAME_NAME_DRAWTO
+SUBNAME_NAME_DRAWTO
+       DATA SUBNAME_NAME_FILL                        ;32F0 address of SUBNAME_NAME_FILL
+       DATA >0282                                    ;32F2 constant 642
+       DATA >0644                                    ;32F4 constant, bytes 6 and 68
+       TEXT 'RAWTO'                                  ;32F6 text
+       BYTE >00                                      ;32FB byte value 0
+*
+* --- SUBNAME_NAME_FILL
+SUBNAME_NAME_FILL
+       DATA SUBNAME_NAME_GCHAR                       ;32FC address of SUBNAME_NAME_GCHAR
+       DATA >0283                                    ;32FE constant 643
+       DATA >0446                                    ;3300 constant, bytes 4 and 70
+       DATA >494C                                    ;3302 constant, bytes 73 and 76
+       DATA >4C00                                    ;3304 constant, bytes 76 and 0
+*
+* --- SUBNAME_NAME_GCHAR
+SUBNAME_NAME_GCHAR
+       DATA SUBNAME_NAME_GRAPHICS                    ;3306 address of SUBNAME_NAME_GRAPHICS
+       DATA >0284                                    ;3308 constant 644
+       DATA >0547                                    ;330A constant, bytes 5 and 71
+       DATA >4348                                    ;330C constant, bytes 67 and 72
+       DATA >4152                                    ;330E constant, bytes 65 and 82
+*
+* --- SUBNAME_NAME_GRAPHICS
+SUBNAME_NAME_GRAPHICS
+       DATA SUBNAME_NAME_HCHAR                       ;3310 address of SUBNAME_NAME_HCHAR
+       DATA >0298                                    ;3312 constant 664
+       DATA >0847                                    ;3314 constant, bytes 8 and 71
+       TEXT 'RAPHICS'                                ;3316 text
+       BYTE >00                                      ;331D byte value 0
+*
+* --- SUBNAME_NAME_HCHAR
+SUBNAME_NAME_HCHAR
+       DATA SUBNAME_NAME_JOYST                       ;331E address of SUBNAME_NAME_JOYST
+       DATA >0285                                    ;3320 constant 645
+       DATA >0548                                    ;3322 constant, bytes 5 and 72
+       DATA >4348                                    ;3324 constant, bytes 67 and 72
+       DATA >4152                                    ;3326 constant, bytes 65 and 82
+*
+* --- SUBNAME_NAME_JOYST
+SUBNAME_NAME_JOYST
+       DATA SUBNAME_NAME_KEY                         ;3328 address of SUBNAME_NAME_KEY
+       DATA >002C                                    ;332A constant 44
+       DATA >054A                                    ;332C constant, bytes 5 and 74
+       DATA >4F59                                    ;332E constant, bytes 79 and 89
+       DATA >5354                                    ;3330 constant, bytes 83 and 84
+*
+* --- SUBNAME_NAME_KEY
+SUBNAME_NAME_KEY
+       DATA SUBNAME_NAME_LOCATE                      ;3332 address of SUBNAME_NAME_LOCATE
+       DATA >002B                                    ;3334 constant 43
+       DATA >034B                                    ;3336 constant 843
+       DATA >4559                                    ;3338 constant, bytes 69 and 89
+*
+* --- SUBNAME_NAME_LOCATE
+SUBNAME_NAME_LOCATE
+       DATA SUBNAME_NAME_MAGNIFY                     ;333A address of SUBNAME_NAME_MAGNIFY
+       DATA >0286                                    ;333C constant 646
+       DATA >064C                                    ;333E constant, bytes 6 and 76
+       TEXT 'OCATE'                                  ;3340 text
+       BYTE >00                                      ;3345 byte value 0
+*
+* --- SUBNAME_NAME_MAGNIFY
+SUBNAME_NAME_MAGNIFY
+       DATA SUBNAME_NAME_MARGINS                     ;3346 address of SUBNAME_NAME_MARGINS
+       DATA >0287                                    ;3348 constant 647
+       DATA >074D                                    ;334A constant, bytes 7 and 77
+       TEXT 'AGNIFY'                                 ;334C text
+*
+* --- SUBNAME_NAME_MARGINS
+SUBNAME_NAME_MARGINS
+       DATA SUBNAME_NAME_MOTION                      ;3352 address of SUBNAME_NAME_MOTION
+       DATA >029B                                    ;3354 constant 667
+       DATA >074D                                    ;3356 constant, bytes 7 and 77
+       TEXT 'ARGINS'                                 ;3358 text
+*
+* --- SUBNAME_NAME_MOTION
+SUBNAME_NAME_MOTION
+       DATA SUBNAME_NAME_PATTERN                     ;335E address of SUBNAME_NAME_PATTERN
+       DATA >0288                                    ;3360 constant 648
+       DATA >064D                                    ;3362 constant, bytes 6 and 77
+       TEXT 'OTION'                                  ;3364 text
+       BYTE >00                                      ;3369 byte value 0
+*
+* --- SUBNAME_NAME_PATTERN
+SUBNAME_NAME_PATTERN
+       DATA SUBNAME_NAME_POINT                       ;336A address of SUBNAME_NAME_POINT
+       DATA >0289                                    ;336C constant 649
+       DATA >0750                                    ;336E constant, bytes 7 and 80
+       TEXT 'ATTERN'                                 ;3370 text
+*
+* --- SUBNAME_NAME_POINT
+SUBNAME_NAME_POINT
+       DATA SUBNAME_NAME_POSITION                    ;3376 address of SUBNAME_NAME_POSITION
+       DATA >028B                                    ;3378 constant 651
+       DATA >0550                                    ;337A constant, bytes 5 and 80
+       DATA >4F49                                    ;337C constant, bytes 79 and 73
+       DATA >4E54                                    ;337E constant, bytes 78 and 84
+*
+* --- SUBNAME_NAME_POSITION
+SUBNAME_NAME_POSITION
+       DATA SUBNAME_NAME_RECTANGLE                   ;3380 address of SUBNAME_NAME_RECTANGLE
+       DATA >029D                                    ;3382 constant 669
+       DATA >0850                                    ;3384 constant, bytes 8 and 80
+       TEXT 'OSITION'                                ;3386 text
+       BYTE >00                                      ;338D byte value 0
+*
+* --- SUBNAME_NAME_RECTANGLE
+SUBNAME_NAME_RECTANGLE
+       DATA SUBNAME_NAME_SCREEN                      ;338E address of SUBNAME_NAME_SCREEN
+       DATA >028A                                    ;3390 constant 650
+       DATA >0952                                    ;3392 constant, bytes 9 and 82
+       TEXT 'ECTANGLE'                               ;3394 text
+*
+* --- SUBNAME_NAME_SCREEN
+SUBNAME_NAME_SCREEN
+       DATA SUBNAME_NAME_SPRITE                      ;339C address of SUBNAME_NAME_SPRITE
+       DATA >028C                                    ;339E constant 652
+       DATA >0653                                    ;33A0 constant, bytes 6 and 83
+       TEXT 'CREEN'                                  ;33A2 text
+       BYTE >00                                      ;33A7 byte value 0
+*
+* --- SUBNAME_NAME_SPRITE
+SUBNAME_NAME_SPRITE
+       DATA SUBNAME_NAME_VCHAR                       ;33A8 address of SUBNAME_NAME_VCHAR
+       DATA >028D                                    ;33AA constant 653
+       DATA >0653                                    ;33AC constant, bytes 6 and 83
+       TEXT 'PRITE'                                  ;33AE text
+       BYTE >00                                      ;33B3 byte value 0
+*
+* --- SUBNAME_NAME_VCHAR
+SUBNAME_NAME_VCHAR
+       DATA SUBNAME_NAME_WRITE                       ;33B4 address of SUBNAME_NAME_WRITE
+       DATA >028E                                    ;33B6 constant 654
+       DATA >0556                                    ;33B8 constant, bytes 5 and 86
+       DATA >4348                                    ;33BA constant, bytes 67 and 72
+       DATA >4152                                    ;33BC constant, bytes 65 and 82
+*
+* --- SUBNAME_NAME_WRITE
+SUBNAME_NAME_WRITE
+       DATA SUBNAME_NAME_VERSION                     ;33BE address of SUBNAME_NAME_VERSION
+       DATA >029C                                    ;33C0 constant 668
+       DATA >0557                                    ;33C2 constant, bytes 5 and 87
+       DATA >5249                                    ;33C4 constant, bytes 82 and 73
+       DATA >5445                                    ;33C6 constant, bytes 84 and 69
+*
+* --- SUBNAME_NAME_VERSION
+SUBNAME_NAME_VERSION
+       DATA SUBNAME_NAME_SOUND                       ;33C8 address of SUBNAME_NAME_SOUND
+       DATA >002A                                    ;33CA constant 42
+       DATA >0756                                    ;33CC constant, bytes 7 and 86
+       TEXT 'ERSION'                                 ;33CE text
+*
+* --- SUBNAME_NAME_SOUND
+SUBNAME_NAME_SOUND
+       DATA SUBNAME_NAME_ERR                         ;33D4 address of SUBNAME_NAME_ERR
+       DATA >0029                                    ;33D6 constant 41
+       DATA >0553                                    ;33D8 constant, bytes 5 and 83
+       DATA >4F55                                    ;33DA constant, bytes 79 and 85
+       DATA >4E44                                    ;33DC constant, bytes 78 and 68
+*
+* --- SUBNAME_NAME_ERR
+SUBNAME_NAME_ERR
+       DATA SUBNAME_NAME_INIT                        ;33DE address of SUBNAME_NAME_INIT
+       DATA >0028                                    ;33E0 constant 40
+       DATA >0345                                    ;33E2 constant 837
+       DATA >5252                                    ;33E4 constant, bytes 82 and 82
+*
+* --- SUBNAME_NAME_INIT
+SUBNAME_NAME_INIT
+       DATA SUBNAME_NAME_LINK                        ;33E6 address of SUBNAME_NAME_LINK
+       DATA >0027                                    ;33E8 constant 39
+       DATA >0449                                    ;33EA constant, bytes 4 and 73
+       DATA >4E49                                    ;33EC constant, bytes 78 and 73
+       DATA >5400                                    ;33EE constant, bytes 84 and 0
+*
+* --- SUBNAME_NAME_LINK
+SUBNAME_NAME_LINK
+       DATA SUBNAME_NAME_LOAD                        ;33F0 address of SUBNAME_NAME_LOAD
+       DATA >0026                                    ;33F2 constant 38
+       DATA >044C                                    ;33F4 constant, bytes 4 and 76
+       DATA >494E                                    ;33F6 constant, bytes 73 and 78
+       DATA >4B00                                    ;33F8 constant, bytes 75 and 0
+*
+* --- SUBNAME_NAME_LOAD
+SUBNAME_NAME_LOAD
+       DATA SUBNAME_NAME_PEEK                        ;33FA address of SUBNAME_NAME_PEEK
+       DATA >0025                                    ;33FC constant 37
+       DATA >044C                                    ;33FE constant, bytes 4 and 76
+       DATA >4F41                                    ;3400 constant, bytes 79 and 65
+       DATA >4400                                    ;3402 constant, bytes 68 and 0
+*
+* --- SUBNAME_NAME_PEEK
+SUBNAME_NAME_PEEK
+       DATA SUBNAME_NAME_POKEV                       ;3404 address of SUBNAME_NAME_POKEV
+       DATA >0024                                    ;3406 constant 36
+       DATA >0450                                    ;3408 constant, bytes 4 and 80
+       DATA >4545                                    ;340A constant, bytes 69 and 69
+       DATA >4B00                                    ;340C constant, bytes 75 and 0
+*
+* --- SUBNAME_NAME_POKEV
+SUBNAME_NAME_POKEV
+       DATA SUBNAME_NAME_PEEKV                       ;340E address of SUBNAME_NAME_PEEKV
+       DATA >0023                                    ;3410 constant 35
+       DATA >0550                                    ;3412 constant, bytes 5 and 80
+       DATA >4F4B                                    ;3414 constant, bytes 79 and 75
+       DATA >4556                                    ;3416 constant, bytes 69 and 86
+*
+* --- SUBNAME_NAME_PEEKV
+SUBNAME_NAME_PEEKV
+       DATA SUBNAME_NAME_SAY                         ;3418 address of SUBNAME_NAME_SAY
+       DATA >0022                                    ;341A constant 34
+       DATA >0550                                    ;341C constant, bytes 5 and 80
+       DATA >4545                                    ;341E constant, bytes 69 and 69
+       DATA >4B56                                    ;3420 constant, bytes 75 and 86
+*
+* --- SUBNAME_NAME_SAY
+SUBNAME_NAME_SAY
+       DATA SUBNAME_NAME_SPGET                       ;3422 address of SUBNAME_NAME_SPGET
+       DATA >0021                                    ;3424 constant 33
+       DATA >0353                                    ;3426 constant 851
+       DATA >4159                                    ;3428 constant, bytes 65 and 89
+*
+* --- SUBNAME_NAME_SPGET
+SUBNAME_NAME_SPGET
+       DATA >0000                                    ;342A constant 0
+       DATA >0020                                    ;342C constant 32
+       DATA >0553                                    ;342E constant, bytes 5 and 83
+SUBNAME_TEXT_PGET_ALL
+       TEXT 'PGET)ALL'                               ;3430 text
+       DATA >FFFF                                    ;3438 constant, bytes 255 and 255
+       DATA >FFFF                                    ;343A constant, bytes 255 and 255
+       DATA >0000                                    ;343C constant 0
+       DATA >0000                                    ;343E constant 0
+       DATA >0000                                    ;3440 constant 0
+       DATA >0000                                    ;3442 constant 0
+       DATA >FFFF                                    ;3444 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3446 constant, bytes 255 and 255
+       DATA >0000                                    ;3448 constant 0
+       DATA >0000                                    ;344A constant 0
+       DATA >FFFF                                    ;344C constant, bytes 255 and 255
+       DATA >FFFF                                    ;344E constant, bytes 255 and 255
+       DATA >FFFF                                    ;3450 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3452 constant, bytes 255 and 255
+       DATA >0000                                    ;3454 constant 0
+       DATA >0000                                    ;3456 constant 0
+       DATA >FFFF                                    ;3458 constant, bytes 255 and 255
+       DATA >FFFF                                    ;345A constant, bytes 255 and 255
+       DATA >0000                                    ;345C constant 0
+       DATA >0000                                    ;345E constant 0
+       DATA >0000                                    ;3460 constant 0
+       DATA >0000                                    ;3462 constant 0
+       DATA >FFFF                                    ;3464 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3466 constant, bytes 255 and 255
+       DATA >0000                                    ;3468 constant 0
+       DATA >0000                                    ;346A constant 0
+       DATA >FFFF                                    ;346C constant, bytes 255 and 255
+       DATA >FFFF                                    ;346E constant, bytes 255 and 255
+       DATA >FFFF                                    ;3470 constant, bytes 255 and 255
+       DATA >FFFF                                    ;3472 constant, bytes 255 and 255
+       DATA >0000                                    ;3474 constant 0
+       DATA >0000                                    ;3476 constant 0
+       DATA >FFFF                                    ;3478 constant, bytes 255 and 255
+       DATA >FFFF                                    ;347A constant, bytes 255 and 255
+       DATA >0000                                    ;347C constant 0
+       DATA >0000                                    ;347E constant 0
+       DATA >0000                                    ;3480 constant 0
+       DATA >0000                                    ;3482 constant 0

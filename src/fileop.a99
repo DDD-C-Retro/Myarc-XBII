@@ -1,0 +1,326 @@
+* ======================================================================
+* Module FILEOP - File operations of the device routines
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6CC0
+*
+* Open, close, read, write, restore, load, save and delete. Makes the PAB in
+* video memory and calls the device.
+*
+* Routines:
+*   FILEOP_OPEN
+*   FILEOP_WRITE_CURRENT_PAB
+*   FILEOP_WRITE_PAB
+*   FILEOP_WRITE_PAB_FROM_R1
+*   FILEOP_CLOSE
+*   FILEOP_DELETE
+*   FILEOP_READ
+*   FILEOP_SET_BUFFER_ADDRESS
+*   FILEOP_WRITE
+*   FILEOP_RESTORE
+*   FILEOP_LOAD
+*   FILEOP_SAVE
+*   FILEOP_READ_RECORD_NUMBER
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+FILEOP_LOW_MEMORY_DATA_6CC0
+       BYTE >07,>09                                  ;6CC0 opcodes: delete, status
+FILEOP_LOW_MEMORY_DATA_6CC2
+       BYTE >05,>06                                  ;6CC2 opcodes: load, save
+*
+* --- FILEOP_OPEN
+* Open a file (opcode 0)
+FILEOP_OPEN
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6CC4 call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_DEVICE                      ;6CC8 call DEVICE_CALL_DEVICE
+       JNE  FILEOP_OPEN_6CD2                         ;6CCC if not equal (or not zero), go to FILEOP_OPEN_6CD2
+       B    @FILEOP_SET_BUFFER_ADDRESS_6E08          ;6CCE go to FILEOP_SET_BUFFER_ADDRESS_6E08
+FILEOP_OPEN_6CD2
+       LI   R1,SYSDATA_FILE_RECORD                   ;6CD2 R1 = address of SYSDATA_FILE_RECORD
+       LI   R2,ASMRUN_DATA_74E2                      ;6CD6 R2 = address of ASMRUN_DATA_74E2
+       MOVB *R2,@>0008(R1)                           ;6CDA copy the byte at R2 to the field at R1+8
+       MOV  @>0002(R2),@>000A(R1)                    ;6CDE copy the field at R2+2 to the field at R1+10
+       MOVB @>0009(R2),@>0009(R1)                    ;6CE4 copy the byte at R2+9 to the field at R1+9
+       MOV  @>0004(R2),@>000C(R1)                    ;6CEA copy the field at R2+4 to the field at R1+12
+       CLR  R0                                       ;6CF0 R0 = 0
+       MOVB R0,@>0003(R1)                            ;6CF2 copy byte R0 to the field at R1+3
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6CF6 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0004                                 ;6CFA add >0004 (4) to R0
+       LI   R2,>0001                                 ;6CFE R2 = >0001 (1)
+       AI   R1,>0012                                 ;6D02 add >0012 (18) to R1
+       BL   @VDP_READ_BLOCK                          ;6D06 call VDP_READ_BLOCK
+FILEOP_OPEN_6D0A
+       CLR  R0                                       ;6D0A R0 = 0
+FILEOP_OPEN_LOOP
+       MOV  *R10+,R11                                ;6D0C restore the return address
+       MOV  @PAD_FILE_ENTRY,R1                       ;6D0E copy PAD_FILE_ENTRY to R1
+       MOVB @SYSDATA_FILE_NUMBER+1,@>0003(R1)        ;6D12 copy byte SYSDATA_FILE_NUMBER+1 to the field at R1+3
+       MOV  @SYSDATA_PAB_RECORD_NUMBER,@>0014(R1)    ;6D18 copy SYSDATA_PAB_RECORD_NUMBER to the field at R1+20
+       B    *R11                                     ;6D1E return to the caller
+*
+* --- FILEOP_WRITE_CURRENT_PAB
+* Write the file record to video memory for the device
+* Called from 7 places
+FILEOP_WRITE_CURRENT_PAB
+       LI   R1,SYSDATA_FILE_RECORD                   ;6D20 R1 = address of SYSDATA_FILE_RECORD
+*
+* --- FILEOP_WRITE_PAB
+* Called from 1 place
+FILEOP_WRITE_PAB
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6D24 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       MOV  @>0006(R1),R2                            ;6D28 copy the field at R1+6 to R2
+*
+* --- FILEOP_WRITE_PAB_FROM_R1
+* Write the file record at R1 to R0 in video memory
+* Called from 2 places
+FILEOP_WRITE_PAB_FROM_R1
+       AI   R0,>0009                                 ;6D2C add >0009 (9) to R0
+       MOV  R0,@PAD_FAC12                            ;6D30 copy R0 to PAD_FAC12
+       AI   R0,>FFF7                                 ;6D34 add >FFF7 (-9) to R0
+       MOV  R11,R12                                  ;6D38 copy R11 to R12
+       AI   R1,>000E                                 ;6D3A add >000E (14) to R1
+       BL   @VDP_WRITE_BLOCK                         ;6D3E call VDP_WRITE_BLOCK
+FILEOP_WRITE_PAB_FROM_R1_6D42
+       B    *R12                                     ;6D42 go to the address in R12
+       LI   R0,>0B03                                 ;6D44 error number: MEMORY FULL
+FILEOP_WRITE_PAB_FROM_R1_LOOP
+       JMP  FILEOP_OPEN_LOOP                         ;6D48 go to FILEOP_OPEN_LOOP
+*
+* --- FILEOP_CLOSE
+* Close a file (opcode 1)
+FILEOP_CLOSE
+       LI   R3,FILEOP_CLOSE_6D6E                     ;6D4A R3 = address of FILEOP_CLOSE_6D6E
+FILEOP_CLOSE_6D4E
+       MOV  R3,@CARTVARS_VAR_7A42                    ;6D4E copy R3 to CARTVARS_VAR_7A42
+       SETO @CARTVARS_VAR_7A40                       ;6D52 CARTVARS_VAR_7A40 = >FFFF (all bits on)
+       LI   R1,SYSDATA_FILE_RECORD                   ;6D56 R1 = address of SYSDATA_FILE_RECORD
+       CB   @>000E(R1),@SYSDATA_CONST_0003+1         ;6D5A compare the byte at R1+14 with SYSDATA_CONST_0003+1 [>03]
+       JNE  FILEOP_CLOSE_6D6C                        ;6D60 if not equal (or not zero), go to FILEOP_CLOSE_6D6C
+       MOVB @>0003(R1),R7                            ;6D62 copy the byte at R1+3 to R7
+       JEQ  FILEOP_CLOSE_6D6C                        ;6D66 if equal (or zero), go to FILEOP_CLOSE_6D6C
+       B    @FILEOP_WRITE_6E36                       ;6D68 go to FILEOP_WRITE_6E36
+FILEOP_CLOSE_6D6C
+       B    *R3                                      ;6D6C go to the address in R3
+FILEOP_CLOSE_6D6E
+       LI   R1,SYSDATA_FILE_RECORD                   ;6D6E R1 = address of SYSDATA_FILE_RECORD
+       MOVB @SYSDATA_CONST_0001+1,@>000E(R1)         ;6D72 copy byte SYSDATA_CONST_0001+1 to the field at R1+14 [>01]
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6D78 call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_FOR_OPEN_FILE               ;6D7C call DEVICE_CALL_FOR_OPEN_FILE
+       JEQ  FILEOP_SET_BUFFER_ADDRESS_6E08           ;6D80 if equal (or zero), go to FILEOP_SET_BUFFER_ADDRESS_6E08
+       JMP  FILEOP_OPEN_6D0A                         ;6D82 go to FILEOP_OPEN_6D0A
+*
+* --- FILEOP_DELETE
+* Delete a file (opcode 7)
+FILEOP_DELETE
+       LI   R3,FILEOP_DELETE_6D8A                    ;6D84 R3 = address of FILEOP_DELETE_6D8A
+       JMP  FILEOP_CLOSE_6D4E                        ;6D88 go to FILEOP_CLOSE_6D4E
+FILEOP_DELETE_6D8A
+       MOVB @FILEOP_LOW_MEMORY_DATA_6CC0,@>000E(R1)  ;6D8A copy byte FILEOP_LOW_MEMORY_DATA_6CC0 to the field at R1+14
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6D90 call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_DEVICE                      ;6D94 call DEVICE_CALL_DEVICE
+       JEQ  FILEOP_SET_BUFFER_ADDRESS_6E08           ;6D98 if equal (or zero), go to FILEOP_SET_BUFFER_ADDRESS_6E08
+       JMP  FILEOP_OPEN_6D0A                         ;6D9A go to FILEOP_OPEN_6D0A
+*
+* --- FILEOP_READ
+* Read a record (opcode 2)
+FILEOP_READ
+       LI   R3,FILEOP_READ_6DA2                      ;6D9C R3 = address of FILEOP_READ_6DA2
+       JMP  FILEOP_CLOSE_6D4E                        ;6DA0 go to FILEOP_CLOSE_6D4E
+FILEOP_READ_6DA2
+       MOVB @SYSDATA_CONST_0002+1,@>000E(R1)         ;6DA2 copy byte SYSDATA_CONST_0002+1 to the field at R1+14 [>02]
+       BL   @FILEOP_SET_BUFFER_ADDRESS               ;6DA8 call FILEOP_SET_BUFFER_ADDRESS
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6DAC call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_FOR_OPEN_FILE               ;6DB0 call DEVICE_CALL_FOR_OPEN_FILE
+       JEQ  FILEOP_SET_BUFFER_ADDRESS_6E08           ;6DB4 if equal (or zero), go to FILEOP_SET_BUFFER_ADDRESS_6E08
+       BL   @FILEOP_READ_RECORD_NUMBER               ;6DB6 call FILEOP_READ_RECORD_NUMBER
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6DBA copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0005                                 ;6DBE add >0005 (5) to R0
+       BL   @VDP_READ_BYTE                           ;6DC2 call VDP_READ_BYTE
+       LI   R3,SYSDATA_FILE_RECORD                   ;6DC6 R3 = address of SYSDATA_FILE_RECORD
+       MOVB R1,@>0013(R3)                            ;6DCA copy byte R1 to the field at R3+19
+       JEQ  FILEOP_READ_6DF2                         ;6DCE if equal (or zero), go to FILEOP_READ_6DF2
+       MOV  R1,R2                                    ;6DD0 copy R1 to R2
+       MOV  @>0004(R3),R1                            ;6DD2 copy the field at R3+4 to R1
+       MOVB R2,*R1+                                  ;6DD6 copy byte R2 to the value at R1 (then step R1)
+       SRL  R2,8                                     ;6DD8 shift R2 right by 8 bits
+       MOV  @>0010(R3),R0                            ;6DDA copy the field at R3+16 to R0
+       BL   @VDP_READ_BLOCK                          ;6DDE call VDP_READ_BLOCK
+       MOV  @>0013(R3),R1                            ;6DE2 copy the field at R3+19 to R1
+       SRL  R1,8                                     ;6DE6 shift R1 right by 8 bits
+       MOV  R1,@PAD_FAC                              ;6DE8 copy R1 to PAD_FAC
+       MOVB @SYSDATA_CONST_0001,@>0003(R3)           ;6DEC copy byte SYSDATA_CONST_0001 to the field at R3+3 [>00]
+FILEOP_READ_6DF2
+       JMP  FILEOP_OPEN_6D0A                         ;6DF2 go to FILEOP_OPEN_6D0A
+*
+* --- FILEOP_SET_BUFFER_ADDRESS
+* Set the address of the record buffer in video memory
+* Called from 2 places
+FILEOP_SET_BUFFER_ADDRESS
+       MOV  @>0006(R1),R7                            ;6DF4 copy the field at R1+6 to R7
+       A    @CARTVARS_FREE_VIDEO_MEMORY,R7           ;6DF8 add CARTVARS_FREE_VIDEO_MEMORY to R7
+       MOV  R7,@>0010(R1)                            ;6DFC copy R7 to the field at R1+16
+       MOVB @>0012(R1),R6                            ;6E00 copy the byte at R1+18 to R6
+       SRL  R6,8                                     ;6E04 shift R6 right by 8 bits
+       B    *R11                                     ;6E06 return to the caller
+FILEOP_SET_BUFFER_ADDRESS_6E08
+       LI   R3,SYSDATA_FILE_RECORD                   ;6E08 R3 = address of SYSDATA_FILE_RECORD
+       SRL  R0,8                                     ;6E0C shift R0 right by 8 bits
+       MOVB @>000E(R3),R0                            ;6E0E copy the byte at R3+14 to R0
+       SWPB R0                                       ;6E12 swap the two bytes of R0
+FILEOP_SET_BUFFER_ADDRESS_6E14
+       MOV  R0,@CARTVARS_FILE_ERROR_CODE             ;6E14 copy R0 to CARTVARS_FILE_ERROR_CODE
+       LI   R0,>2403                                 ;6E18 error number: I/O ERROR
+       JMP  FILEOP_WRITE_PAB_FROM_R1_LOOP            ;6E1C go to FILEOP_WRITE_PAB_FROM_R1_LOOP
+*
+* --- FILEOP_WRITE
+* Write a record (opcode 3)
+FILEOP_WRITE
+       CLR  @CARTVARS_VAR_7A40                       ;6E1E CARTVARS_VAR_7A40 = 0
+FILEOP_WRITE_LOOP
+       ABS  @CARTVARS_VAR_7A20+22                    ;6E22 make CARTVARS_VAR_7A20+22 positive
+       JEQ  FILEOP_WRITE_6E36                        ;6E26 if equal (or zero), go to FILEOP_WRITE_6E36
+       ABS  @CARTVARS_VAR_7A40                       ;6E28 make CARTVARS_VAR_7A40 positive
+       JNE  FILEOP_WRITE_6E36                        ;6E2C if not equal (or not zero), go to FILEOP_WRITE_6E36
+       CB   @>0012(R1),@>0003(R1)                    ;6E2E compare the byte at R1+18 with the field at R1+3
+       JH   FILEOP_READ_6DF2                         ;6E34 if higher, unsigned, go to FILEOP_READ_6DF2
+FILEOP_WRITE_6E36
+       BL   @FILEOP_SET_BUFFER_ADDRESS               ;6E36 call FILEOP_SET_BUFFER_ADDRESS
+       MOV  @>0010(R1),R0                            ;6E3A copy the field at R1+16 to R0
+       MOVB @>000F(R1),R5                            ;6E3E copy the byte at R1+15 to R5
+       LI   R1,>2020                                 ;6E42 R1 = >2020
+       COC  @SYSDATA_CONST_0800,R5                   ;6E46 test that all bits of SYSDATA_CONST_0800 are on in R5 [>0800]
+       JNE  FILEOP_WRITE_CALL_WRITE_BYTE             ;6E4A if not equal (or not zero), go to FILEOP_WRITE_CALL_WRITE_BYTE
+       CLR  R1                                       ;6E4C R1 = 0
+FILEOP_WRITE_CALL_WRITE_BYTE
+       MOV  R1,R7                                    ;6E4E copy R1 to R7
+       BL   @VDP_WRITE_BYTE                          ;6E50 call VDP_WRITE_BYTE
+       MOV  R6,R2                                    ;6E54 copy R6 to R2
+FILEOP_WRITE_LOOP2
+       DEC  R2                                       ;6E56 subtract 1 from R2
+       JEQ  FILEOP_WRITE_6E60                        ;6E58 if equal (or zero), go to FILEOP_WRITE_6E60
+       MOVB R7,@CONSOLE_VDP_WRITE                    ;6E5A write R7 to video memory
+       JMP  FILEOP_WRITE_LOOP2                       ;6E5E go to FILEOP_WRITE_LOOP2
+FILEOP_WRITE_6E60
+       LI   R1,SYSDATA_FILE_RECORD                   ;6E60 R1 = address of SYSDATA_FILE_RECORD
+       MOV  R6,R7                                    ;6E64 copy R6 to R7
+       MOVB @>0003(R1),R2                            ;6E66 copy the byte at R1+3 to R2
+       SRL  R2,8                                     ;6E6A shift R2 right by 8 bits
+       C    R6,R2                                    ;6E6C compare R6 with R2
+       JL   FILEOP_WRITE_6E72                        ;6E6E if lower, unsigned, go to FILEOP_WRITE_6E72
+       MOV  R2,R7                                    ;6E70 copy R2 to R7
+FILEOP_WRITE_6E72
+       MOV  R7,R2                                    ;6E72 copy R7 to R2
+       SWPB R7                                       ;6E74 swap the two bytes of R7
+       SB   R7,@>0003(R1)                            ;6E76 subtract byte R7 from the field at R1+3
+       MOV  @>0010(R1),R0                            ;6E7A copy the field at R1+16 to R0
+       MOV  @>0004(R1),R1                            ;6E7E copy the field at R1+4 to R1
+       MOV  R2,R2                                    ;6E82 test R2 against zero
+       JEQ  FILEOP_WRITE_6E8A                        ;6E84 if equal (or zero), go to FILEOP_WRITE_6E8A
+       BL   @VDP_WRITE_BLOCK                         ;6E86 call VDP_WRITE_BLOCK
+FILEOP_WRITE_6E8A
+       LI   R1,SYSDATA_FILE_RECORD                   ;6E8A R1 = address of SYSDATA_FILE_RECORD
+       MOVB @>0012(R1),@>0013(R1)                    ;6E8E copy the byte at R1+18 to the field at R1+19
+       COC  @SYSDATA_CONST_1000,R5                   ;6E94 test that all bits of SYSDATA_CONST_1000 are on in R5 [>1000]
+       JNE  FILEOP_WRITE_6E9E                        ;6E98 if not equal (or not zero), go to FILEOP_WRITE_6E9E
+       MOVB R7,@>0013(R1)                            ;6E9A copy byte R7 to the field at R1+19
+FILEOP_WRITE_6E9E
+       MOVB @SYSDATA_CONST_0003+1,@>000E(R1)         ;6E9E copy byte SYSDATA_CONST_0003+1 to the field at R1+14 [>03]
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6EA4 call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_FOR_OPEN_FILE               ;6EA8 call DEVICE_CALL_FOR_OPEN_FILE
+       JNE  FILEOP_WRITE_6EB2                        ;6EAC if not equal (or not zero), go to FILEOP_WRITE_6EB2
+FILEOP_WRITE_LOOP3
+       B    @FILEOP_SET_BUFFER_ADDRESS_6E08          ;6EAE go to FILEOP_SET_BUFFER_ADDRESS_6E08
+FILEOP_WRITE_6EB2
+       BL   @FILEOP_READ_RECORD_NUMBER               ;6EB2 call FILEOP_READ_RECORD_NUMBER
+       LI   R1,SYSDATA_FILE_RECORD                   ;6EB6 R1 = address of SYSDATA_FILE_RECORD
+       MOVB @>0003(R1),R7                            ;6EBA copy the byte at R1+3 to R7
+       JNE  FILEOP_WRITE_6ECC                        ;6EBE if not equal (or not zero), go to FILEOP_WRITE_6ECC
+       MOV  @CARTVARS_VAR_7A40,R7                    ;6EC0 copy CARTVARS_VAR_7A40 to R7
+       JEQ  FILEOP_READ_6DF2                         ;6EC4 if equal (or zero), go to FILEOP_READ_6DF2
+       MOV  @CARTVARS_VAR_7A42,R11                   ;6EC6 copy CARTVARS_VAR_7A42 to R11
+       B    *R11                                     ;6ECA return to the caller
+FILEOP_WRITE_6ECC
+       MOV  @>0004(R1),R7                            ;6ECC copy the field at R1+4 to R7
+       MOVB @>0012(R1),R6                            ;6ED0 copy the byte at R1+18 to R6
+       SRL  R6,8                                     ;6ED4 shift R6 right by 8 bits
+       A    R7,R6                                    ;6ED6 add R7 to R6
+       MOV  R7,R3                                    ;6ED8 copy R7 to R3
+       AI   R3,>0100                                 ;6EDA add >0100 (256) to R3
+FILEOP_WRITE_LOOP4
+       MOVB *R6+,*R7+                                ;6EDE copy the byte at R6 (then step R6) to the value at R7 (then step R7)
+       C    R6,R3                                    ;6EE0 compare R6 with R3
+       JNE  FILEOP_WRITE_LOOP4                       ;6EE2 if not equal (or not zero), go to FILEOP_WRITE_LOOP4
+       JMP  FILEOP_WRITE_LOOP                        ;6EE4 go to FILEOP_WRITE_LOOP
+*
+* --- FILEOP_RESTORE
+* Go to a record (opcode 4)
+FILEOP_RESTORE
+       LI   R3,FILEOP_RESTORE_6EF4                   ;6EE6 R3 = address of FILEOP_RESTORE_6EF4
+       MOV  @PAD_FAC,@CARTVARS_VAR_7A42+6            ;6EEA copy PAD_FAC to CARTVARS_VAR_7A42+6
+       B    @FILEOP_CLOSE_6D4E                       ;6EF0 go to FILEOP_CLOSE_6D4E
+FILEOP_RESTORE_6EF4
+       LI   R1,SYSDATA_FILE_RECORD                   ;6EF4 R1 = address of SYSDATA_FILE_RECORD
+       MOV  @CARTVARS_VAR_7A42+6,@>0014(R1)          ;6EF8 copy CARTVARS_VAR_7A42+6 to the field at R1+20
+       MOVB @SYSDATA_CONST_0004+1,@>000E(R1)         ;6EFE copy byte SYSDATA_CONST_0004+1 to the field at R1+14 [>04]
+       BL   @FILEOP_WRITE_CURRENT_PAB                ;6F04 call FILEOP_WRITE_CURRENT_PAB
+       BL   @DEVICE_CALL_FOR_OPEN_FILE               ;6F08 call DEVICE_CALL_FOR_OPEN_FILE
+FILEOP_RESTORE_LOOP5
+       JEQ  FILEOP_WRITE_LOOP3                       ;6F0C if equal (or zero), go to FILEOP_WRITE_LOOP3
+       B    @FILEOP_OPEN_6D0A                        ;6F0E go to FILEOP_OPEN_6D0A
+*
+* --- FILEOP_LOAD
+* Load a memory image (opcode 5)
+FILEOP_LOAD
+       MOVB @FILEOP_LOW_MEMORY_DATA_6CC2,@>000E(R1)  ;6F12 copy byte FILEOP_LOW_MEMORY_DATA_6CC2 to the field at R1+14
+       MOV  @PAD_VDP_TOP,R3                          ;6F18 copy PAD_VDP_TOP to R3
+       INC  R3                                       ;6F1C add 1 to R3
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R7           ;6F1E copy CARTVARS_FREE_VIDEO_MEMORY to R7
+       MOV  @>0006(R1),R2                            ;6F22 copy the field at R1+6 to R2
+       S    R2,R3                                    ;6F26 subtract R2 from R3
+       MOV  R3,R0                                    ;6F28 copy R3 to R0
+       S    R7,R3                                    ;6F2A subtract R7 from R3
+       MOV  R3,@>0014(R1)                            ;6F2C copy R3 to the field at R1+20
+       MOV  R7,@>0010(R1)                            ;6F30 copy R7 to the field at R1+16
+       BL   @FILEOP_WRITE_PAB_FROM_R1                ;6F34 call FILEOP_WRITE_PAB_FROM_R1
+       BL   @DEVICE_CALL_DEVICE                      ;6F38 call DEVICE_CALL_DEVICE
+       JMP  FILEOP_RESTORE_LOOP5                     ;6F3C go to FILEOP_RESTORE_LOOP5
+*
+* --- FILEOP_SAVE
+* Save a memory image (opcode 6)
+FILEOP_SAVE
+       MOVB @FILEOP_LOW_MEMORY_DATA_6CC2+1,@>000E(R1) ;6F3E copy byte FILEOP_LOW_MEMORY_DATA_6CC2+1 to the field at R1+14
+       MOV  @>0006(R1),R2                            ;6F44 copy the field at R1+6 to R2
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F48 copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       A    @>0014(R1),R0                            ;6F4C add the field at R1+20 to R0
+       BL   @FILEOP_WRITE_PAB_FROM_R1                ;6F50 call FILEOP_WRITE_PAB_FROM_R1
+       BL   @DEVICE_CALL_DEVICE                      ;6F54 call DEVICE_CALL_DEVICE
+       JMP  FILEOP_RESTORE_LOOP5                     ;6F58 go to FILEOP_RESTORE_LOOP5
+*
+* --- FILEOP_READ_RECORD_NUMBER
+* Read the record number back from video memory
+* Called from 2 places
+FILEOP_READ_RECORD_NUMBER
+       LI   R1,SYSDATA_PAB_RECORD_NUMBER             ;6F5A R1 = address of SYSDATA_PAB_RECORD_NUMBER
+       MOV  @CARTVARS_FREE_VIDEO_MEMORY,R0           ;6F5E copy CARTVARS_FREE_VIDEO_MEMORY to R0
+       AI   R0,>0006                                 ;6F62 add >0006 (6) to R0
+       LI   R2,>0002                                 ;6F66 R2 = >0002 (2)
+       B    @VDP_READ_BLOCK                          ;6F6A go to VDP_READ_BLOCK
+FILEOP_DATA_6F6E
+       DATA >AA2E                                    ;6F6E constant, bytes 170 and 46
+FILEOP_DATA_6F70
+       DATA >0FF0                                    ;6F70 constant, bytes 15 and 240
+FILEOP_DATA_6F72
+       DATA >203E                                    ;6F72 constant, bytes 32 and 62
+       DATA DEVICE_DSRLNK                            ;6F74 address of DEVICE_DSRLNK
+FILEOP_DATA_6F76
+       DATA ASMRUN_DATA_74FA                         ;6F76 address of ASMRUN_DATA_74FA
+       DATA OBJLOAD_LOADER                           ;6F78 address of OBJLOAD_LOADER
+FILEOP_DATA_6F7A
+       DATA >203E                                    ;6F7A constant, bytes 32 and 62
+       DATA DEVICE_CALL_FOR_OPEN_FILE_72D6           ;6F7C address of DEVICE_CALL_FOR_OPEN_FILE_72D6
+FILEOP_DATA_6F7E
+       DATA >203E                                    ;6F7E constant, bytes 32 and 62
+       DATA DEVICE_CALL_FOR_OPEN_FILE_72D0           ;6F80 address of DEVICE_CALL_FOR_OPEN_FILE_72D0
+FILEOP_DATA_6F82
+       DATA >2038                                    ;6F82 constant, bytes 32 and 56
+       DATA ASMRUN_VSBR                              ;6F84 address of ASMRUN_VSBR

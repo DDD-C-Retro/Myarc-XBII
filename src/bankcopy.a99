@@ -1,0 +1,54 @@
+* ======================================================================
+* Module BANKCOPY - Read, write and copy in another bank
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >66DE
+*
+* Tiny routines called through BANKCALL_INDEXED to touch memory in a
+* chosen bank.
+*
+* Routines:
+*   BANKCOPY_READ_WORD
+*   BANKCOPY_READ_BYTE
+*   BANKCOPY_COPY_BYTES
+*   BANKCOPY_WRITE_WORD
+*   BANKCOPY_WRITE_BYTE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- BANKCOPY_READ_WORD
+* Used for: call index >24
+* Called from 56 places
+BANKCOPY_READ_WORD
+       MOV  *R0,R1                                   ;66DE copy the value at R0 to R1
+BANKCOPY_READ_WORD_RETURN
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;66E0 go to BANKRETURN_TO_PREVIOUS_BANK
+*
+* --- BANKCOPY_READ_BYTE
+* Used for: call index >25
+* Called from 13 places
+BANKCOPY_READ_BYTE
+       MOVB *R0,R1                                   ;66E4 copy the byte at R0 to R1
+       JMP  BANKCOPY_READ_WORD_RETURN                ;66E6 go to BANKCOPY_READ_WORD_RETURN
+*
+* --- BANKCOPY_COPY_BYTES
+* Used for: call index >23
+* Called from 46 places
+BANKCOPY_COPY_BYTES
+       MOVB *R0+,*R1+                                ;66E8 copy the byte at R0 (then step R0) to the value at R1 (then step R1)
+       DEC  R2                                       ;66EA subtract 1 from R2
+       JNE  BANKCOPY_COPY_BYTES                      ;66EC if not equal (or not zero), go to BANKCOPY_COPY_BYTES
+       JMP  BANKCOPY_READ_WORD_RETURN                ;66EE go to BANKCOPY_READ_WORD_RETURN
+*
+* --- BANKCOPY_WRITE_WORD
+* Used for: call index >27
+* Called from 17 places
+BANKCOPY_WRITE_WORD
+       MOV  R1,*R0                                   ;66F0 copy R1 to the value at R0
+       JMP  BANKCOPY_READ_WORD_RETURN                ;66F2 go to BANKCOPY_READ_WORD_RETURN
+*
+* --- BANKCOPY_WRITE_BYTE
+* Used for: call index >26
+* Called from 4 places
+BANKCOPY_WRITE_BYTE
+       MOVB R1,*R0                                   ;66F4 copy byte R1 to the value at R0
+       JMP  BANKCOPY_READ_WORD_RETURN                ;66F6 go to BANKCOPY_READ_WORD_RETURN

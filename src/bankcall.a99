@@ -1,0 +1,74 @@
+* ======================================================================
+* Module BANKCALL - Call a routine in any memory bank
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6200
+*
+* BANKCALL_INDEXED reads the word after the call: the low digit of its
+* high byte is the bank, and its low byte is an index into
+* SYSDATA_CALL_TABLE. This is used all over the interpreter and is the
+* largest single cost in ordinary statements.
+*
+* Routines:
+*   BANKCALL_INDEXED
+*   BANKCALL_SELECT_BANK
+*   BANKCALL_SWITCH
+*   BANKCALL_SUBPROGRAM
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- BANKCALL_INDEXED
+* Called from 291 places
+BANKCALL_INDEXED
+       MOV  *R11+,R12                                ;6200 copy the value at R11 (then step R11) to R12
+       DECT R10                                      ;6202 make room on the return stack
+       MOV  R11,*R10                                 ;6204 save the return address
+       MOV  R12,R13                                  ;6206 copy R12 to R13
+       ANDI R13,>0F00                                ;6208 keep only bits >0F00 of R13
+       CI   R13,>0300                                ;620C compare R13 with >0300 (768)
+       JH   BANKCALL_INDEXED_GET_CALL_TABLE          ;6210 if higher, unsigned, go to BANKCALL_INDEXED_GET_CALL_TABLE
+       DECT R9                                       ;6212 make room on the data stack
+       MOV  R12,*R9                                  ;6214 push R12 on the data stack
+       SWPB R13                                      ;6216 swap the two bytes of R13
+       BL   @BANKCALL_SWITCH                         ;6218 call BANKCALL_SWITCH
+       MOV  *R9+,R12                                 ;621C pop from the data stack to R12
+BANKCALL_INDEXED_GET_CALL_TABLE
+       ANDI R12,>00FF                                ;621E keep only bits >00FF of R12
+       SLA  R12,1                                    ;6222 shift R12 left by 1 bit
+       MOV  @SYSDATA_CALL_TABLE(R12),R11             ;6224 copy entry R12 of SYSDATA_CALL_TABLE to R11
+       BL   *R11                                     ;6228 call the routine at R11
+BANKCALL_INDEXED_RETURN
+       MOV  *R10+,R11                                ;622A restore the return address
+       B    *R11                                     ;622C return to the caller
+*
+* --- BANKCALL_SELECT_BANK
+* Called from 17 places
+BANKCALL_SELECT_BANK
+       MOV  *R11+,R13                                ;622E copy the value at R11 (then step R11) to R13
+       ANDI R13,>00FF                                ;6230 keep only bits >00FF of R13
+       DEC  R13                                      ;6234 subtract 1 from R13
+       C    R13,@SYSDATA_CURRENT_BANK                ;6236 compare R13 with SYSDATA_CURRENT_BANK
+       JEQ  BANKCALL_SWITCH_RETURN                   ;623A if equal (or zero), go to BANKCALL_SWITCH_RETURN
+*
+* --- BANKCALL_SWITCH
+* Called from 2 places
+BANKCALL_SWITCH
+       MOV  @SYSDATA_CURRENT_BANK,@SYSDATA_PREVIOUS_BANK ;623C copy SYSDATA_CURRENT_BANK to SYSDATA_PREVIOUS_BANK
+       MOV  R13,@SYSDATA_CURRENT_BANK                ;6242 copy R13 to SYSDATA_CURRENT_BANK
+       MOV  @CARD_CRU_BASE,R12                       ;6246 copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS(R13),4                   ;624A select memory bank given by R13
+BANKCALL_SWITCH_RETURN
+       B    *R11                                     ;624E return to the caller
+*
+* --- BANKCALL_SUBPROGRAM
+* Called from 6 places
+BANKCALL_SUBPROGRAM
+       DECT R10                                      ;6250 make room on the return stack
+       MOV  R11,*R10                                 ;6252 save the return address
+       MOV  R4,R13                                   ;6254 copy R4 to R13
+       ANDI R13,>00FF                                ;6256 keep only bits >00FF of R13
+       SLA  R13,1                                    ;625A shift R13 left by 1 bit
+       MOV  @SYSDATA_SUBPROGRAM_TABLE(R13),R14       ;625C copy entry R13 of SYSDATA_SUBPROGRAM_TABLE to R14
+       MOVB R4,R13                                   ;6260 copy byte R4 to R13
+       SRL  R13,8                                    ;6262 shift R13 right by 8 bits
+       BL   @BANKCALL_SWITCH                         ;6264 call BANKCALL_SWITCH
+       B    *R14                                     ;6268 go to the address in R14

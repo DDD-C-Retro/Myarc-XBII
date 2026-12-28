@@ -1,0 +1,70 @@
+* ======================================================================
+* Module SOUND - Interrupt poll and sound
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6712
+*
+* Lets console interrupts run for a moment, plays the error tones and
+* silences the sound chip.
+*
+* Routines:
+*   SOUND_POLL_INTERRUPTS
+*   SOUND_BEEP
+*   SOUND_HONK
+*   SOUND_SILENCE
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- SOUND_POLL_INTERRUPTS
+* Used for: call index >0D
+* Called from 4 places
+SOUND_POLL_INTERRUPTS
+       LWPI PAD_GPL_WORKSPACE                        ;6712 use workspace PAD_GPL_WORKSPACE
+       LIMI >0003                                    ;6716 let interrupts in
+       LIMI >0000                                    ;671A and keep them out again
+       LWPI PAD_XB_WORKSPACE                         ;671E use workspace PAD_XB_WORKSPACE
+       B    @BANKRETURN_TO_PREVIOUS_BANK             ;6722 go to BANKRETURN_TO_PREVIOUS_BANK
+SOUND_DATA_6726
+       DATA >06BF                                    ;6726 constant, bytes 6 and 191
+SOUND_DATA_6728
+       DATA >DFFF                                    ;6728 constant, bytes 223 and 255
+       DATA >8005                                    ;672A constant, bytes 128 and 5
+       DATA >920A                                    ;672C constant, bytes 146 and 10
+SOUND_DATA_672E
+       DATA >019F                                    ;672E constant 415
+SOUND_DATA_6730
+       DATA >0006                                    ;6730 constant 6
+       DATA >BFDF                                    ;6732 constant, bytes 191 and 223
+       DATA >FF80                                    ;6734 constant, bytes 255 and 128
+       DATA >2090                                    ;6736 constant, bytes 32 and 144
+       DATA >0A01                                    ;6738 constant, bytes 10 and 1
+       DATA >9F00                                    ;673A constant, bytes 159 and 0
+*
+* --- SOUND_BEEP
+* Called from the card ROM (function 0). The tone used when input is requested.
+SOUND_BEEP
+       LI   R1,SOUND_DATA_6726                       ;673C R1 = address of SOUND_DATA_6726
+       JMP  SOUND_START_LIST                         ;6740 go to SOUND_START_LIST
+*
+* --- SOUND_HONK
+* Called from the card ROM (function 1). The low tone used for errors.
+SOUND_HONK
+       LI   R1,SOUND_DATA_6730+1                     ;6742 R1 = address of SOUND_DATA_6730+1
+SOUND_START_LIST
+       SBZ  -1                                       ;6746 switch the card ROM off
+       LI   R0,>1EC0                                 ;6748 R0 = >1EC0
+       MOV  R0,@PAD_SOUND_LIST                       ;674C copy R0 to PAD_SOUND_LIST
+       LI   R2,>000B                                 ;6750 R2 = >000B (11)
+       BL   @VDP_WRITE_BLOCK                         ;6754 call VDP_WRITE_BLOCK
+       MOVB @SOUND_DATA_672E,@PAD_SOUND_TIMER        ;6758 copy byte SOUND_DATA_672E to PAD_SOUND_TIMER [>01]
+       SOCB @SOUND_DATA_672E,@PAD_GPL_WORKSPACE+29   ;675E turn on bits of byte SOUND_DATA_672E in PAD_GPL_WORKSPACE+29 [>01]
+       B    @BANKRETURN_TO_BANK_3                    ;6764 go to BANKRETURN_TO_BANK_3
+*
+* --- SOUND_SILENCE
+* Called from 1 place
+SOUND_SILENCE
+       MOVB @SYSDATA_CONST_0001,@PAD_SOUND_TIMER     ;6768 copy byte SYSDATA_CONST_0001 to PAD_SOUND_TIMER [>00]
+       MOVB @SOUND_DATA_672E+1,@CONSOLE_SOUND        ;676E send SOUND_DATA_672E+1 to the sound chip [>9F]
+       MOVB @SOUND_DATA_6726+1,@CONSOLE_SOUND        ;6774 send SOUND_DATA_6726+1 to the sound chip [>BF]
+       MOVB @SOUND_DATA_6728,@CONSOLE_SOUND          ;677A send SOUND_DATA_6728 to the sound chip [>DF]
+       MOVB @SOUND_DATA_6728+1,@CONSOLE_SOUND        ;6780 send SOUND_DATA_6728+1 to the sound chip [>FF]
+       B    *R11                                     ;6786 return to the caller

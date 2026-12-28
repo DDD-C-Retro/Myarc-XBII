@@ -1,0 +1,295 @@
+* ======================================================================
+* Module EDITOR - Program line editor and EDIT
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >C292
+*
+* Enters, replaces and deletes numbered program lines.
+*
+* Routines:
+*   EDITOR_ENTER_LINE
+*   EDITOR_EDIT_COMMAND
+*   EDITOR_SHOW_LINE
+*   EDITOR_PREPARE
+*   EDITOR_GET_NUMBER_WIDTH
+*   EDITOR_EDIT_AND_STORE
+*   EDITOR_NEXT_LINE_NUMBER
+*   EDITOR_PRINT_LINE_NUMBER
+*   EDITOR_SHOW_LINE_ERROR
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- EDITOR_ENTER_LINE
+* Handle a typed line that starts with a line number
+* Called from 1 place
+EDITOR_ENTER_LINE
+       DECT R10                                      ;C292 make room on the return stack
+       MOV  R11,*R10                                 ;C294 save the return address
+       BL   @EDITOR_PREPARE                          ;C296 call EDITOR_PREPARE
+       BL   @NUMBERING_TOKENIZE_INPUT                ;C29A call NUMBERING_TOKENIZE_INPUT
+       JNE  EDITOR_ENTER_LINE_C322                   ;C29E if not equal (or not zero), go to EDITOR_ENTER_LINE_C322
+       CB   @PAD_KEY_VALUE,@SCREENTEXT_DATA_C28E     ;C2A0 compare byte PAD_KEY_VALUE with SCREENTEXT_DATA_C28E [>0B]
+       JEQ  EDITOR_ENTER_LINE_CHECK_CHAT             ;C2A6 if equal (or zero), go to EDITOR_ENTER_LINE_CHECK_CHAT
+       CB   @PAD_KEY_VALUE,@SCREENTEXT_DATA_C28E+1   ;C2A8 compare byte PAD_KEY_VALUE with SCREENTEXT_DATA_C28E+1 [>0A]
+       JNE  EDITOR_ENTER_LINE_CALL_STORE_LINE        ;C2AE if not equal (or not zero), go to EDITOR_ENTER_LINE_CALL_STORE_LINE
+EDITOR_ENTER_LINE_CHECK_CHAT
+       C    @SYSDATA_CONST_0001,@PAD_CHAT            ;C2B0 compare SYSDATA_CONST_0001 with PAD_CHAT [>0001]
+       JEQ  EDITOR_ENTER_LINE_C2C2                   ;C2B6 if equal (or zero), go to EDITOR_ENTER_LINE_C2C2
+EDITOR_ENTER_LINE_CALL_STORE_LINE
+       BL   @LINESTORE_STORE_LINE                    ;C2B8 call LINESTORE_STORE_LINE
+EDITOR_ENTER_LINE_LOOP
+       CLR  R0                                       ;C2BC R0 = 0
+       MOV  *R10+,R11                                ;C2BE restore the return address
+       B    *R11                                     ;C2C0 return to the caller
+EDITOR_ENTER_LINE_C2C2
+       MOV  @PAD_LINE_COUNT,R0                       ;C2C2 copy PAD_LINE_COUNT to R0
+       JEQ  EDITOR_ENTER_LINE_ERR_NO_PROGRAM_PRESENT ;C2C6 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_NO_PROGRAM_PRESENT
+       BL   @BANKCALL_INDEXED                        ;C2C8 call BANKCALL_INDEXED
+       DATA >1705                                    ;C2CC inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;C2CE copy PAD_LINE_PTR to R0
+       JEQ  EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND     ;C2D2 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND
+EDITOR_ENTER_LINE_LOOP2
+       BL   @EDITOR_SHOW_LINE                        ;C2D4 call EDITOR_SHOW_LINE
+       BL   @EDITOR_EDIT_AND_STORE                   ;C2D8 call EDITOR_EDIT_AND_STORE
+       MOV  R0,R0                                    ;C2DC test R0 against zero
+       JNE  EDITOR_ENTER_LINE_C322                   ;C2DE if not equal (or not zero), go to EDITOR_ENTER_LINE_C322
+       CB   @PAD_KEY_VALUE,@SCREENTEXT_DATA_C28E     ;C2E0 compare byte PAD_KEY_VALUE with SCREENTEXT_DATA_C28E [>0B]
+       JEQ  EDITOR_ENTER_LINE_CHECK_LINE_PTR         ;C2E6 if equal (or zero), go to EDITOR_ENTER_LINE_CHECK_LINE_PTR
+       CB   @PAD_KEY_VALUE,@SCREENTEXT_DATA_C28E+1   ;C2E8 compare byte PAD_KEY_VALUE with SCREENTEXT_DATA_C28E+1 [>0A]
+       JEQ  EDITOR_ENTER_LINE_CHECK_LINE_PTR2        ;C2EE if equal (or zero), go to EDITOR_ENTER_LINE_CHECK_LINE_PTR2
+       JMP  EDITOR_ENTER_LINE_RETURN                 ;C2F0 go to EDITOR_ENTER_LINE_RETURN
+EDITOR_ENTER_LINE_CHECK_LINE_PTR
+       A    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;C2F2 add SYSDATA_CONST_0004 to PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_START      ;C2F8 compare PAD_LINE_PTR with PAD_LINE_TABLE_START
+       JLE  EDITOR_ENTER_LINE_LOOP2                  ;C2FE if lower or same, unsigned, go to EDITOR_ENTER_LINE_LOOP2
+       JMP  EDITOR_ENTER_LINE_RETURN                 ;C300 go to EDITOR_ENTER_LINE_RETURN
+EDITOR_ENTER_LINE_CHECK_LINE_PTR2
+       S    @SYSDATA_CONST_0004,@PAD_LINE_PTR        ;C302 subtract SYSDATA_CONST_0004 from PAD_LINE_PTR [>0004]
+       C    @PAD_LINE_PTR,@PAD_LINE_TABLE_END        ;C308 compare PAD_LINE_PTR with PAD_LINE_TABLE_END
+       JHE  EDITOR_ENTER_LINE_LOOP2                  ;C30E if higher or same, unsigned, go to EDITOR_ENTER_LINE_LOOP2
+EDITOR_ENTER_LINE_RETURN
+       MOV  *R10+,R11                                ;C310 restore the return address
+       B    *R11                                     ;C312 return to the caller
+EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND
+       LI   R0,>1603                                 ;C314 error number: LINE NOT FOUND
+EDITOR_ENTER_LINE_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;C318 call ERROR_REPORT
+EDITOR_ENTER_LINE_ERR_NO_PROGRAM_PRESENT
+       LI   R0,>1D03                                 ;C31C error number: NO PROGRAM PRESENT
+       JMP  EDITOR_ENTER_LINE_RAISE_ERROR            ;C320 go to EDITOR_ENTER_LINE_RAISE_ERROR
+EDITOR_ENTER_LINE_C322
+       BL   @EDITOR_SHOW_LINE_ERROR                  ;C322 call EDITOR_SHOW_LINE_ERROR
+       JMP  EDITOR_ENTER_LINE_LOOP                   ;C326 go to EDITOR_ENTER_LINE_LOOP
+*
+* --- EDITOR_EDIT_COMMAND
+* Used for: command EDIT
+EDITOR_EDIT_COMMAND
+       DECT R10                                      ;C328 make room on the return stack
+       MOV  R11,*R10                                 ;C32A save the return address
+       BL   @EDITOR_PREPARE                          ;C32C call EDITOR_PREPARE
+       DEC  @CARTVARS_WORD_COUNT                     ;C330 subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  EDITOR_EDIT_COMMAND_C35E                 ;C334 if equal (or zero), go to EDITOR_EDIT_COMMAND_C35E
+       DECT R9                                       ;C336 make room on the data stack
+       MOV  @CARTVARS_WORD_2,*R9                     ;C338 push CARTVARS_WORD_2 on the data stack
+       BL   @INTTEXT_FROM_DIGITS                     ;C33C call INTTEXT_FROM_DIGITS
+       MOV  @PAD_LINE_COUNT,R0                       ;C340 copy PAD_LINE_COUNT to R0
+       JEQ  EDITOR_EDIT_COMMAND_C380                 ;C344 if equal (or zero), go to EDITOR_EDIT_COMMAND_C380
+       BL   @BANKCALL_INDEXED                        ;C346 call BANKCALL_INDEXED
+       DATA >1705                                    ;C34A inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;C34C copy PAD_LINE_PTR to R0
+       JEQ  EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND     ;C350 if equal (or zero), go to EDITOR_ENTER_LINE_ERR_LINE_NOT_FOUND
+EDITOR_EDIT_COMMAND_LOOP
+       BL   @EDITOR_SHOW_LINE                        ;C352 call EDITOR_SHOW_LINE
+EDITOR_EDIT_COMMAND_LOOP2
+       BL   @EDITOR_EDIT_AND_STORE                   ;C356 call EDITOR_EDIT_AND_STORE
+       MOV  *R10,R11                                 ;C35A copy the value at R10 to R11
+       B    *R11                                     ;C35C return to the caller
+EDITOR_EDIT_COMMAND_C35E
+       MOV  @PAD_LINE_COUNT,R0                       ;C35E copy PAD_LINE_COUNT to R0
+       JEQ  EDITOR_EDIT_COMMAND_C378                 ;C362 if equal (or zero), go to EDITOR_EDIT_COMMAND_C378
+       MOV  @PAD_LINE_TABLE_START,R0                 ;C364 copy PAD_LINE_TABLE_START to R0
+       MOV  R0,@PAD_LINE_PTR                         ;C368 copy R0 to PAD_LINE_PTR
+       BL   @BANKCALL_INDEXED                        ;C36C call BANKCALL_INDEXED
+       DATA >1024                                    ;C370 inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,@PAD_FAC                              ;C372 copy R1 to PAD_FAC
+       JMP  EDITOR_EDIT_COMMAND_LOOP                 ;C376 go to EDITOR_EDIT_COMMAND_LOOP
+EDITOR_EDIT_COMMAND_C378
+       INC  @CARTVARS_WORD_COUNT                     ;C378 add 1 to CARTVARS_WORD_COUNT
+       B    @NUMBERING_NUM_COMMAND_C890              ;C37C go to NUMBERING_NUM_COMMAND_C890
+EDITOR_EDIT_COMMAND_C380
+       BL   @EDITOR_PRINT_LINE_NUMBER                ;C380 call EDITOR_PRINT_LINE_NUMBER
+       JMP  EDITOR_EDIT_COMMAND_LOOP2                ;C384 go to EDITOR_EDIT_COMMAND_LOOP2
+*
+* --- EDITOR_SHOW_LINE
+* Called from 3 places
+EDITOR_SHOW_LINE
+       DECT R10                                      ;C386 make room on the return stack
+       MOV  R11,*R10                                 ;C388 save the return address
+       CLR  @PAD_FILE_ENTRY                          ;C38A PAD_FILE_ENTRY = 0
+       BL   @BANKCALL_INDEXED                        ;C38E call BANKCALL_INDEXED
+       DATA >110C                                    ;C392 inline: call LISTLINE_EXPAND_LINE in bank 1
+       LI   R0,CARTVARS_ARGUMENTS                    ;C394 R0 = address of CARTVARS_ARGUMENTS
+       DECT R9                                       ;C398 make room on the data stack
+       MOV  R0,*R9                                   ;C39A push R0 on the data stack
+       BL   @SCREENTEXT_PRINT_TEXT                   ;C39C call SCREENTEXT_PRINT_TEXT
+       BL   @EDITOR_GET_NUMBER_WIDTH                 ;C3A0 call EDITOR_GET_NUMBER_WIDTH
+       JMP  EDITOR_PREPARE_RETURN                    ;C3A4 go to EDITOR_PREPARE_RETURN
+*
+* --- EDITOR_PREPARE
+* Check that the program may be edited and set up the work variables
+* Called from 4 places
+EDITOR_PREPARE
+       DECT R10                                      ;C3A6 make room on the return stack
+       MOV  R11,*R10                                 ;C3A8 save the return address
+       BL   @FLAGTEST_PROTECTED                      ;C3AA call FLAGTEST_PROTECTED
+       JEQ  EDITOR_PREPARE_C3EC                      ;C3AE if equal (or zero), go to EDITOR_PREPARE_C3EC
+       LI   R0,CARTVARS_NEW_LINE_LENGTH              ;C3B0 R0 = address of CARTVARS_NEW_LINE_LENGTH
+EDITOR_PREPARE_LOOP
+       CLR  *R0+                                     ;C3B4 the value at R0 (then step R0) = 0
+       CI   R0,CARTVARS_OLD_LINE_ADDRESS             ;C3B6 compare R0 with the address CARTVARS_OLD_LINE_ADDRESS
+       JLE  EDITOR_PREPARE_LOOP                      ;C3BA if lower or same, unsigned, go to EDITOR_PREPARE_LOOP
+       MOV  @PAD_LINE_TABLE_START,R0                 ;C3BC copy PAD_LINE_TABLE_START to R0
+       C    *R0+,*R0+                                ;C3C0 compare the value at R0 (then step R0) with the value at R0 (then step R0)
+       MOV  R0,@CARTVARS_VAR_7984                    ;C3C2 copy R0 to CARTVARS_VAR_7984
+       CLR  R0                                       ;C3C6 R0 = 0
+       C    @PAD_LINE_TABLE_END,@CARTVARS_MEMORY_HIGH ;C3C8 compare PAD_LINE_TABLE_END with CARTVARS_MEMORY_HIGH
+       JEQ  EDITOR_PREPARE_C3E4                      ;C3CE if equal (or zero), go to EDITOR_PREPARE_C3E4
+       C    @PAD_LINE_TABLE_START,@CARTVARS_MEMORY_HIGH ;C3D0 compare PAD_LINE_TABLE_START with CARTVARS_MEMORY_HIGH
+       JEQ  EDITOR_PREPARE_C3E4                      ;C3D6 if equal (or zero), go to EDITOR_PREPARE_C3E4
+       MOV  @PAD_LINE_TABLE_START,R0                 ;C3D8 copy PAD_LINE_TABLE_START to R0
+       S    @PAD_LINE_TABLE_END,R0                   ;C3DC subtract PAD_LINE_TABLE_END from R0
+       SRA  R0,2                                     ;C3E0 shift R0 right, keeping the sign by 2 bits
+       INC  R0                                       ;C3E2 add 1 to R0
+EDITOR_PREPARE_C3E4
+       MOV  R0,@PAD_LINE_COUNT                       ;C3E4 copy R0 to PAD_LINE_COUNT
+EDITOR_PREPARE_RETURN
+       MOV  *R10+,R11                                ;C3E8 restore the return address
+       B    *R11                                     ;C3EA return to the caller
+EDITOR_PREPARE_C3EC
+       LI   R0,>2700                                 ;C3EC error number: PROTECTION VIOLATION
+       JMP  EDITOR_ENTER_LINE_RAISE_ERROR            ;C3F0 go to EDITOR_ENTER_LINE_RAISE_ERROR
+*
+* --- EDITOR_GET_NUMBER_WIDTH
+* Find how wide the line number on the screen is
+* Called from 2 places
+EDITOR_GET_NUMBER_WIDTH
+       DECT R10                                      ;C3F2 make room on the return stack
+       MOV  R11,*R10                                 ;C3F4 save the return address
+       MOV  @PAD_CURSOR,@CARTVARS_NUMBER_WIDTH       ;C3F6 copy PAD_CURSOR to CARTVARS_NUMBER_WIDTH
+EDITOR_GET_NUMBER_WIDTH_LOOP
+       MOV  @PAD_CURSOR,R0                           ;C3FC copy PAD_CURSOR to R0
+       BL   @BANKCALL_INDEXED                        ;C400 call BANKCALL_INDEXED
+       DATA >1613                                    ;C404 inline: call VDP_READ_BYTE (no bank change)
+       CB   R1,@SYSDATA_SCREEN_BLANK+1               ;C406 compare byte R1 with SYSDATA_SCREEN_BLANK+1
+       JEQ  EDITOR_GET_NUMBER_WIDTH_STEP_CURSOR      ;C40A if equal (or zero), go to EDITOR_GET_NUMBER_WIDTH_STEP_CURSOR
+       INC  @PAD_CURSOR                              ;C40C add 1 to PAD_CURSOR
+       JMP  EDITOR_GET_NUMBER_WIDTH_LOOP             ;C410 go to EDITOR_GET_NUMBER_WIDTH_LOOP
+EDITOR_GET_NUMBER_WIDTH_STEP_CURSOR
+       INC  @PAD_CURSOR                              ;C412 add 1 to PAD_CURSOR
+       MOV  @PAD_CURSOR,R0                           ;C416 copy PAD_CURSOR to R0
+       S    @CARTVARS_NUMBER_WIDTH,R0                ;C41A subtract CARTVARS_NUMBER_WIDTH from R0
+       MOV  R0,@CARTVARS_NUMBER_WIDTH                ;C41E copy R0 to CARTVARS_NUMBER_WIDTH
+       JMP  EDITOR_PREPARE_RETURN                    ;C422 go to EDITOR_PREPARE_RETURN
+*
+* --- EDITOR_EDIT_AND_STORE
+* Let the user edit a line and store it
+* Called from 3 places
+EDITOR_EDIT_AND_STORE
+       DECT R10                                      ;C424 make room on the return stack
+       MOV  R11,*R10                                 ;C426 save the return address
+       SETO @PAD_ARG+2                               ;C428 PAD_ARG+2 = >FFFF (all bits on)
+       BL   @LINEINPUT_EDIT_LINE                     ;C42C call LINEINPUT_EDIT_LINE
+       S    @CARTVARS_NUMBER_WIDTH,@PAD_CURSOR       ;C430 subtract CARTVARS_NUMBER_WIDTH from PAD_CURSOR
+       BL   @SCREENTEXT_READ_SCREEN_LINE             ;C436 call SCREENTEXT_READ_SCREEN_LINE
+       BL   @NUMBERING_TOKENIZE_INPUT                ;C43A call NUMBERING_TOKENIZE_INPUT
+       JNE  EDITOR_EDIT_AND_STORE_C44E               ;C43E if not equal (or not zero), go to EDITOR_EDIT_AND_STORE_C44E
+       MOVB @PAD_ARG+6,R0                            ;C440 copy byte PAD_ARG+6 to R0
+       JNE  EDITOR_EDIT_AND_STORE_C44A               ;C444 if not equal (or not zero), go to EDITOR_EDIT_AND_STORE_C44A
+       BL   @LINESTORE_STORE_LINE                    ;C446 call LINESTORE_STORE_LINE
+EDITOR_EDIT_AND_STORE_C44A
+       CLR  R0                                       ;C44A R0 = 0
+       JMP  EDITOR_PREPARE_RETURN                    ;C44C go to EDITOR_PREPARE_RETURN
+EDITOR_EDIT_AND_STORE_C44E
+       SETO R0                                       ;C44E R0 = >FFFF (all bits on)
+       JMP  EDITOR_PREPARE_RETURN                    ;C450 go to EDITOR_PREPARE_RETURN
+*
+* --- EDITOR_NEXT_LINE_NUMBER
+* Add the step to the line number
+* Called from 1 place
+EDITOR_NEXT_LINE_NUMBER
+       A    @PAD_LINE_STEP,@PAD_LINE_NUMBER          ;C452 add PAD_LINE_STEP to PAD_LINE_NUMBER
+       MOV  @PAD_LINE_NUMBER,@PAD_FAC                ;C458 copy PAD_LINE_NUMBER to PAD_FAC
+       B    *R11                                     ;C45E return to the caller
+*
+* --- EDITOR_PRINT_LINE_NUMBER
+* Print the line number, as NUM does
+* Called from 2 places
+EDITOR_PRINT_LINE_NUMBER
+       DECT R10                                      ;C460 make room on the return stack
+       MOV  R11,*R10                                 ;C462 save the return address
+       LI   R0,SYSDATA_VAR_60C6                      ;C464 R0 = address of SYSDATA_VAR_60C6
+       DECT R9                                       ;C468 make room on the data stack
+       MOV  R0,*R9                                   ;C46A push R0 on the data stack
+       DECT R9                                       ;C46C make room on the data stack
+       MOV  @SYSDATA_CONST_0001,*R9                  ;C46E push SYSDATA_CONST_0001 on the data stack [>0001]
+       BL   @SCREENTEXT_PRINT_LINE                   ;C472 call SCREENTEXT_PRINT_LINE
+       MOV  @PAD_LINE_NUMBER,@PAD_ARG+2              ;C476 copy PAD_LINE_NUMBER to PAD_ARG+2
+       BL   @INTTEXT_TO_DIGITS                       ;C47C call INTTEXT_TO_DIGITS
+       LI   R0,CARTVARS_VAR_7A40                     ;C480 R0 = address of CARTVARS_VAR_7A40
+       DECT R9                                       ;C484 make room on the data stack
+       MOV  R0,*R9                                   ;C486 push R0 on the data stack
+       MOV  @PAD_CURSOR,@PAD_PRINT_POS               ;C488 copy PAD_CURSOR to PAD_PRINT_POS
+       DEC  @PAD_PRINT_POS                           ;C48E subtract 1 from PAD_PRINT_POS
+       BL   @SCREENTEXT_PRINT_CHARACTER              ;C492 call SCREENTEXT_PRINT_CHARACTER
+       BL   @EDITOR_GET_NUMBER_WIDTH                 ;C496 call EDITOR_GET_NUMBER_WIDTH
+       MOV  @PAD_CURSOR,@PAD_PRINT_POS               ;C49A copy PAD_CURSOR to PAD_PRINT_POS
+       JMP  EDITOR_PREPARE_RETURN                    ;C4A0 go to EDITOR_PREPARE_RETURN
+EDITOR_DATA_C4A2
+       DATA EDITOR_SHOW_LINE_ERROR_RETURN            ;C4A2 address of EDITOR_SHOW_LINE_ERROR_RETURN
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_SYNTAX_ERROR  ;C4A4 address of EDITOR_SHOW_LINE_ERROR_ERR_SYNTAX_ERROR
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_BAD_LINE_NUMBER ;C4A6 address of EDITOR_SHOW_LINE_ERROR_ERR_BAD_LINE_NUMBER
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_LINE_TOO_LONG ;C4A8 address of EDITOR_SHOW_LINE_ERROR_ERR_LINE_TOO_LONG
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_NAME_TOO_LONG ;C4AA address of EDITOR_SHOW_LINE_ERROR_ERR_NAME_TOO_LONG
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_UNMATCHED_QUOTES ;C4AC address of EDITOR_SHOW_LINE_ERROR_ERR_UNMATCHED_QUOTES
+       DATA EDITOR_SHOW_LINE_ERROR_ERR_COMMAND_ILLEGAL_IN_PROGRAM ;C4AE address of EDITOR_SHOW_LINE_ERROR_ERR_COMMAND_ILLEGAL_IN_PROGRAM
+       DATA EDITOR_SHOW_LINE_ERROR_C4EC              ;C4B0 address of EDITOR_SHOW_LINE_ERROR_C4EC
+*
+* --- EDITOR_SHOW_LINE_ERROR
+* Print the message for a line that cannot be stored
+* Called from 2 places
+EDITOR_SHOW_LINE_ERROR
+       DECT R10                                      ;C4B2 make room on the return stack
+       MOV  R11,*R10                                 ;C4B4 save the return address
+       MOV  @CARTVARS_IO_ERROR,R1                    ;C4B6 copy CARTVARS_IO_ERROR to R1
+       JEQ  EDITOR_SHOW_LINE_ERROR_RETURN            ;C4BA if equal (or zero), go to EDITOR_SHOW_LINE_ERROR_RETURN
+       ANDI R1,>0007                                 ;C4BC keep only bits >0007 of R1
+       SLA  R1,1                                     ;C4C0 shift R1 left by 1 bit
+       MOV  @EDITOR_DATA_C4A2(R1),R1                 ;C4C2 copy entry R1 of EDITOR_DATA_C4A2 to R1
+       B    *R1                                      ;C4C6 go to the address in R1
+EDITOR_SHOW_LINE_ERROR_ERR_SYNTAX_ERROR
+       LI   R0,>0303                                 ;C4C8 error number: SYNTAX ERROR
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4CC go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_ERR_BAD_LINE_NUMBER
+       LI   R0,>1703                                 ;C4CE error number: BAD LINE NUMBER
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4D2 go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_ERR_LINE_TOO_LONG
+       LI   R0,>1803                                 ;C4D4 error number: LINE TOO LONG
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4D8 go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_ERR_NAME_TOO_LONG
+       LI   R0,>0603                                 ;C4DA error number: NAME TOO LONG
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4DE go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_ERR_UNMATCHED_QUOTES
+       LI   R0,>0503                                 ;C4E0 error number: UNMATCHED QUOTES
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4E4 go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_ERR_COMMAND_ILLEGAL_IN_PROGRAM
+       LI   R0,>1A03                                 ;C4E6 error number: COMMAND ILLEGAL IN PROGRAM
+       JMP  EDITOR_SHOW_LINE_ERROR_CALL_WARNING      ;C4EA go to EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+EDITOR_SHOW_LINE_ERROR_C4EC
+       LI   R0,>0903                                 ;C4EC error number: IMPROPERLY USED NAME
+EDITOR_SHOW_LINE_ERROR_CALL_WARNING
+       MOV  R0,@EDITOR_DATA_C4F8                     ;C4F0 copy R0 to EDITOR_DATA_C4F8
+       BL   @ERROR_WARNING                           ;C4F4 call ERROR_WARNING
+EDITOR_DATA_C4F8
+       DATA >0000                                    ;C4F8 inline: argument for the call above
+EDITOR_SHOW_LINE_ERROR_RETURN
+       MOV  *R10+,R11                                ;C4FA restore the return address
+       B    *R11                                     ;C4FC return to the caller

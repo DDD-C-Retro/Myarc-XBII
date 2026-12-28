@@ -1,0 +1,95 @@
+* ======================================================================
+* Module SPEECHCALL - CALL SAY and CALL SPGET arguments
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >3596
+*
+* Reads the argument lists for the speech calls and passes them to the
+* SPEECH module.
+*
+* Routines:
+*   SPEECHCALL_READ_ARGUMENT
+*   SPEECHCALL_CALL_SAY
+*   SPEECHCALL_CALL_SPGET
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- SPEECHCALL_READ_ARGUMENT
+* Read a text argument of CALL SAY or CALL SPGET
+* Called from 2 places
+SPEECHCALL_READ_ARGUMENT
+       MOVB @PAD_CHAT,R7                             ;3596 copy byte PAD_CHAT to R7
+       DECT R10                                      ;359A make room on the return stack
+       MOV  R11,*R10                                 ;359C save the return address
+       BL   @TOKEN_FETCH_NEXT                        ;359E call TOKEN_FETCH_NEXT
+       CB   R7,@SPEECHCALL_DATA_35BE                 ;35A2 compare byte R7 with SPEECHCALL_DATA_35BE [>B6]
+       JEQ  INPUT_READ_DISPLAY_RECORD_LOOP3          ;35A6 if equal (or zero), go to INPUT_READ_DISPLAY_RECORD_LOOP3
+       CB   R8,@SPEECHCALL_DATA_35BE                 ;35A8 compare byte R8 with SPEECHCALL_DATA_35BE [>B6 )]
+       JEQ  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;35AC if equal (or zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
+       BL   @VALUE_TEST_STATEMENT_END                ;35AE call VALUE_TEST_STATEMENT_END
+       JEQ  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;35B2 if equal (or zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;35B4 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JEQ  INPUT_READ_NEXT_ITEM_RETURN              ;35B8 if equal (or zero), go to INPUT_READ_NEXT_ITEM_RETURN
+       BL   @PARSE_EXPRESSION                        ;35BA call PARSE_EXPRESSION
+SPEECHCALL_DATA_35BE
+       DATA >B600                                    ;35BE inline: stop at token >B6 ()) or lower priority
+       CB   @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;35C0 compare byte SYSDATA_TYPE_STRING with PAD_FAC+2 [>65]
+       JNE  SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT ;35C6 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT
+       LI   R1,>7DFA                                 ;35C8 R1 = address of the text buffer
+       MOV  @PAD_FAC+4,R0                            ;35CC copy PAD_FAC+4 to R0
+       MOV  @PAD_FAC+6,R2                            ;35D0 copy PAD_FAC+6 to R2
+       MOVB @PAD_FAC+7,*R1+                          ;35D4 copy byte PAD_FAC+7 to the value at R1 (then step R1)
+       JEQ  INPUT_READ_NEXT_ITEM_RETURN              ;35D8 if equal (or zero), go to INPUT_READ_NEXT_ITEM_RETURN
+       BL   @BANKCALL_INDEXED                        ;35DA call BANKCALL_INDEXED
+       DATA >1223                                    ;35DE inline: call BANKCOPY_COPY_BYTES in bank 2
+       MOV  *R10+,R11                                ;35E0 restore the return address
+       INCT R11                                      ;35E2 add 2 to R11
+       B    *R11                                     ;35E4 return to the caller
+*
+* --- SPEECHCALL_CALL_SAY
+* CALL SAY
+SPEECHCALL_CALL_SAY
+       CLR  @PAD_LINE_STEP                           ;35E6 PAD_LINE_STEP = 0
+       CB   @FILEIO_DATA_22A8,R8                     ;35EA compare byte FILEIO_DATA_22A8 with R8 [>B7 (]
+       JEQ  SPEECHCALL_CALL_SAY_35F4                 ;35EE if equal (or zero), go to SPEECHCALL_CALL_SAY_35F4
+SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
+       BL   @FILEIO_ERR_SYNTAX_EXIT                  ;35F0 call FILEIO_ERR_SYNTAX_EXIT
+SPEECHCALL_CALL_SAY_35F4
+       BL   @SPEECHCALL_READ_ARGUMENT                ;35F4 call SPEECHCALL_READ_ARGUMENT
+       JMP  SPEECHCALL_CALL_SAY_3604                 ;35F8 go to SPEECHCALL_CALL_SAY_3604
+       BL   @BANKCALL_INDEXED                        ;35FA call BANKCALL_INDEXED
+       DATA >122C                                    ;35FE inline: call SPEECH_SAY in bank 2
+       MOV  R0,R0                                    ;3600 test R0 against zero
+SPEECHCALL_CALL_SAY_3602
+       JNE  SPEECHCALL_CALL_SAY_RAISE_ERROR          ;3602 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_RAISE_ERROR
+SPEECHCALL_CALL_SAY_3604
+       INV  @PAD_LINE_STEP                           ;3604 invert the bits of PAD_LINE_STEP
+       JMP  SPEECHCALL_CALL_SAY_35F4                 ;3608 go to SPEECHCALL_CALL_SAY_35F4
+SPEECHCALL_CALL_SAY_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;360A call ERROR_REPORT
+SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @FILEIO_ERR_STRING_NUMBER_EXIT           ;360E call FILEIO_ERR_STRING_NUMBER_EXIT
+*
+* --- SPEECHCALL_CALL_SPGET
+* CALL SPGET
+SPEECHCALL_CALL_SPGET
+       CB   @FILEIO_DATA_22A8,R8                     ;3612 compare byte FILEIO_DATA_22A8 with R8 [>B7 (]
+       JNE  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;3616 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
+SPEECHCALL_CALL_SPGET_LOOP
+       BL   @SPEECHCALL_READ_ARGUMENT                ;3618 call SPEECHCALL_READ_ARGUMENT
+       JMP  SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT ;361C go to SPEECHCALL_CALL_SAY_CALL_ERR_SYNTAX_EXIT
+       BL   @BANKCALL_INDEXED                        ;361E call BANKCALL_INDEXED
+       DATA >122D                                    ;3622 inline: call SPEECH_SPGET in bank 2
+       MOV  R0,R0                                    ;3624 test R0 against zero
+SPEECHCALL_CALL_SPGET_3626
+       JNE  SPEECHCALL_CALL_SAY_RAISE_ERROR          ;3626 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_RAISE_ERROR
+       BL   @VALUE_EXPECT_TOKEN                      ;3628 call VALUE_EXPECT_TOKEN
+       DATA >B300                                    ;362C inline: require token >B3 (,)
+       BL   @VARIABLE_FIND                           ;362E call VARIABLE_FIND
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;3632 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT ;3638 if not equal (or not zero), go to SPEECHCALL_CALL_SAY_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @VALUE_PUSH_FAC                          ;363A call VALUE_PUSH_FAC
+       CLR  @PAD_FAC+6                               ;363E PAD_FAC+6 = 0
+       LI   R0,>7EFA                                 ;3642 R0 = address of the second text buffer
+       MOVB *R0+,@PAD_FAC+7                          ;3646 copy the byte at R0 (then step R0) to PAD_FAC+7
+       BL   @LINPUT_MAKE_STRING_VALUE                ;364A call LINPUT_MAKE_STRING_VALUE
+       JMP  SPEECHCALL_CALL_SPGET_LOOP               ;364E go to SPEECHCALL_CALL_SPGET_LOOP

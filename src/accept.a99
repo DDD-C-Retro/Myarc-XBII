@@ -1,0 +1,204 @@
+* ======================================================================
+* Module ACCEPT - ACCEPT statement
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >30C2
+*
+* Reads a field with its options, such as VALIDATE.
+*
+* Routines:
+*   ACCEPT_ACCEPT_STATEMENT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- ACCEPT_ACCEPT_STATEMENT
+* Used for: statement ACCEPT
+ACCEPT_ACCEPT_STATEMENT
+       MOV  @PAD_VALUE_STACK,@SYSDATA_VAR_608E       ;30C2 copy PAD_VALUE_STACK to SYSDATA_VAR_608E
+       CLR  @CARTVARS_VAR_7A20+14                    ;30C8 CARTVARS_VAR_7A20+14 = 0
+       BL   @DISPLAYOPT_READ_ALL                     ;30CC call DISPLAYOPT_READ_ALL
+       BL   @VALUE_TEST_STATEMENT_END                ;30D0 call VALUE_TEST_STATEMENT_END
+ACCEPT_ACCEPT_STATEMENT_LOOP
+       JEQ  LINPUT_READ_KEYBOARD_LINE_LOOP           ;30D4 if equal (or zero), go to LINPUT_READ_KEYBOARD_LINE_LOOP
+       CLR  R0                                       ;30D6 R0 = 0
+       MOVB R0,@CARTVARS_VAR_7ADC+1                  ;30D8 copy byte R0 to CARTVARS_VAR_7ADC+1
+       MOVB R0,@>7EFA                                ;30DC copy byte R0 to >7EFA
+       CB   R8,@FILEIO_DATA_2334+1                   ;30E0 compare byte R8 with FILEIO_DATA_2334+1 [>FE VALIDATE]
+       JNE  ACCEPT_ACCEPT_STATEMENT_GET_PRINT_POS    ;30E4 if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_GET_PRINT_POS
+       BL   @TOKEN_FETCH_NEXT                        ;30E6 call TOKEN_FETCH_NEXT
+       CB   R8,@FILEIO_DATA_22A8                     ;30EA compare byte R8 with FILEIO_DATA_22A8 [>B7 (]
+       JNE  LINPUT_READ_KEYBOARD_LINE_LOOP           ;30EE if not equal (or not zero), go to LINPUT_READ_KEYBOARD_LINE_LOOP
+       SOCB @SYSDATA_CONST_4000,@CARTVARS_VAR_7A20+14 ;30F0 turn on bits of byte SYSDATA_CONST_4000 in CARTVARS_VAR_7A20+14 [>40 '@']
+ACCEPT_ACCEPT_STATEMENT_LOOP2
+       BL   @TOKEN_FETCH_NEXT                        ;30F6 call TOKEN_FETCH_NEXT
+       CB   R8,@FILEIO_DATA_22C4+1                   ;30FA compare byte R8 with FILEIO_DATA_22C4+1 [>E6 ALPHA]
+       JL   ACCEPT_ACCEPT_STATEMENT_CALL_EXPRESSION  ;30FE if lower, unsigned, go to ACCEPT_ACCEPT_STATEMENT_CALL_EXPRESSION
+       CB   R8,@FILEIO_DATA_22AE+1                   ;3100 compare byte R8 with FILEIO_DATA_22AE+1 [>EA UALPHA]
+       JH   ACCEPT_ACCEPT_STATEMENT_CALL_EXPRESSION  ;3104 if higher, unsigned, go to ACCEPT_ACCEPT_STATEMENT_CALL_EXPRESSION
+       MOV  R8,R0                                    ;3106 copy R8 to R0
+       SRL  R0,8                                     ;3108 shift R0 right by 8 bits
+       AI   R0,>FF1B                                 ;310A add >FF1B (-229) to R0
+       LI   R1,>2000                                 ;310E R1 = >2000
+       SRL  R1,0                                     ;3112 shift R1 right by the count in R0
+       SOCB R1,@CARTVARS_VAR_7A20+15                 ;3114 turn on bits of byte R1 in CARTVARS_VAR_7A20+15
+       BL   @TOKEN_FETCH_NEXT                        ;3118 call TOKEN_FETCH_NEXT
+       JMP  ACCEPT_ACCEPT_STATEMENT_3166             ;311C go to ACCEPT_ACCEPT_STATEMENT_3166
+ACCEPT_ACCEPT_STATEMENT_CALL_EXPRESSION
+       BL   @PARSE_EXPRESSION                        ;311E call PARSE_EXPRESSION
+       DATA >B600                                    ;3122 inline: stop at token >B6 ()) or lower priority
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;3124 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JNE  ACCEPT_ACCEPT_STATEMENT_LOOP             ;312A if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_LOOP
+       LI   R1,>FF00                                 ;312C R1 = >FF00 (-256)
+ACCEPT_ACCEPT_STATEMENT_GET_FAC
+       SB   @>7EFA,R1                                ;3130 subtract byte >7EFA from R1
+       MOVB @PAD_FAC+7,R2                            ;3134 copy byte PAD_FAC+7 to R2
+       JEQ  ACCEPT_ACCEPT_STATEMENT_3166             ;3138 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_3166
+       CB   R1,R2                                    ;313A compare byte R1 with R2
+       JHE  ACCEPT_ACCEPT_STATEMENT_GET_FAC2         ;313C if higher or same, unsigned, go to ACCEPT_ACCEPT_STATEMENT_GET_FAC2
+       BL   @ERROR_WARNING                           ;313E call ERROR_WARNING
+       DATA >2A00                                    ;3142 inline: argument for the call above
+       LI   R2,>FF00                                 ;3144 R2 = >FF00 (-256)
+       SB   @>7EFA,R2                                ;3148 subtract byte >7EFA from R2
+       JEQ  ACCEPT_ACCEPT_STATEMENT_3166             ;314C if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_3166
+ACCEPT_ACCEPT_STATEMENT_GET_FAC2
+       MOV  @PAD_FAC+4,R0                            ;314E copy PAD_FAC+4 to R0
+       LI   R1,>7EFA                                 ;3152 R1 = address of the second text buffer
+       MOVB *R1,R3                                   ;3156 copy the byte at R1 to R3
+       AB   R2,*R1+                                  ;3158 add byte R2 to the value at R1 (then step R1)
+       SRL  R2,8                                     ;315A shift R2 right by 8 bits
+       SRL  R3,8                                     ;315C shift R3 right by 8 bits
+       A    R3,R1                                    ;315E add R3 to R1
+       BL   @BANKCALL_INDEXED                        ;3160 call BANKCALL_INDEXED
+       DATA >1223                                    ;3164 inline: call BANKCOPY_COPY_BYTES in bank 2
+ACCEPT_ACCEPT_STATEMENT_3166
+       CB   R8,@USING_READ_IMAGE_28C8+2              ;3166 compare byte R8 with USING_READ_IMAGE_28C8+2
+       JEQ  ACCEPT_ACCEPT_STATEMENT_LOOP2            ;316A if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_LOOP2
+       BL   @VALUE_EXPECT_TOKEN                      ;316C call VALUE_EXPECT_TOKEN
+ACCEPT_DATA_3170
+       DATA >B6C7                                    ;3170 inline: require token >B6 ())
+       BL   @DISPLAYOPT_READ_MORE                    ;3172 call DISPLAYOPT_READ_MORE
+       BL   @VALUE_TEST_STATEMENT_END                ;3176 call VALUE_TEST_STATEMENT_END
+       JEQ  ACCEPT_ACCEPT_STATEMENT_LOOP             ;317A if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_LOOP
+ACCEPT_ACCEPT_STATEMENT_GET_PRINT_POS
+       MOV  @PAD_PRINT_POS,@CARTVARS_INPUT_START     ;317C copy PAD_PRINT_POS to CARTVARS_INPUT_START
+       MOV  @PAD_DISPLAY_POSITION,@CARTVARS_ACCEPT_POSITION ;3182 copy PAD_DISPLAY_POSITION to CARTVARS_ACCEPT_POSITION
+       MOVB @SYSDATA_PAB_RECORD_LENGTH,@CARTVARS_VAR_7ADC ;3188 copy byte SYSDATA_PAB_RECORD_LENGTH to CARTVARS_VAR_7ADC
+       MOVB @CARTVARS_VAR_7A20+14,R1                 ;318E copy byte CARTVARS_VAR_7A20+14 to R1
+       JEQ  ACCEPT_ACCEPT_STATEMENT_319A             ;3192 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_319A
+       BL   @VALUE_EXPECT_TOKEN                      ;3194 call VALUE_EXPECT_TOKEN
+ACCEPT_DATA_3198
+       DATA >B5C8                                    ;3198 inline: require token >B5 (:)
+ACCEPT_ACCEPT_STATEMENT_319A
+       MOVB @CARTVARS_VAR_7ADC+1,R0                  ;319A copy byte CARTVARS_VAR_7ADC+1 to R0
+       JNE  ACCEPT_ACCEPT_STATEMENT_31AE             ;319E if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_31AE
+       BL   @VARIABLE_FIND                           ;31A0 call VARIABLE_FIND
+       BL   @VALUE_PUSH_FAC                          ;31A4 call VALUE_PUSH_FAC
+       SETO R0                                       ;31A8 R0 = >FFFF (all bits on)
+       MOVB R0,@CARTVARS_VAR_7ADC+1                  ;31AA copy byte R0 to CARTVARS_VAR_7ADC+1
+ACCEPT_ACCEPT_STATEMENT_31AE
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;31AE copy byte CARTVARS_VAR_7A20+14 to R0
+       JEQ  ACCEPT_ACCEPT_STATEMENT_SET_CURSOR       ;31B2 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_SET_CURSOR
+       JLT  ACCEPT_ACCEPT_STATEMENT_SET_ARG_TYPE     ;31B4 if less, signed, go to ACCEPT_ACCEPT_STATEMENT_SET_ARG_TYPE
+       BL   @INPUT_CLEAR_FIELD                       ;31B6 call INPUT_CLEAR_FIELD
+ACCEPT_ACCEPT_STATEMENT_SET_CURSOR
+       MOV  @PAD_PRINT_POS,@PAD_CURSOR               ;31BA copy PAD_PRINT_POS to PAD_CURSOR
+       SETO @PAD_ARG+2                               ;31C0 PAD_ARG+2 = >FFFF (all bits on)
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;31C4 copy byte CARTVARS_VAR_7A20+14 to R0
+       ANDI R0,>0C00                                 ;31C8 keep only bits >0C00 of R0
+       JEQ  ACCEPT_ACCEPT_STATEMENT_31FA             ;31CC if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_31FA
+ACCEPT_ACCEPT_STATEMENT_SET_ARG_TYPE
+       MOV  @SYSDATA_CONST_0001,@PAD_ARG+2           ;31CE copy SYSDATA_CONST_0001 to PAD_ARG+2 [>0001]
+       AB   @SYSDATA_PAB_RECORD_LENGTH,@PAD_ARG+3    ;31D4 add byte SYSDATA_PAB_RECORD_LENGTH to PAD_ARG+3
+       S    @PAD_COLUMN,@PAD_ARG+2                   ;31DA subtract PAD_COLUMN from PAD_ARG+2
+       BL   @SCREENTEXT_ROW_COLUMN_TO_ADDRESS        ;31E0 call SCREENTEXT_ROW_COLUMN_TO_ADDRESS
+       MOV  R0,@PAD_PRINT_POS                        ;31E4 copy R0 to PAD_PRINT_POS
+       MOV  R0,@PAD_CURSOR                           ;31E8 copy R0 to PAD_CURSOR
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;31EC copy byte CARTVARS_VAR_7A20+14 to R0
+       SLA  R0,1                                     ;31F0 shift R0 left by 1 bit
+       JNC  ACCEPT_ACCEPT_STATEMENT_31FA             ;31F2 if carry is clear, go to ACCEPT_ACCEPT_STATEMENT_31FA
+       A    @PAD_ARG+2,@PAD_PRINT_POS                ;31F4 add PAD_ARG+2 to PAD_PRINT_POS
+ACCEPT_ACCEPT_STATEMENT_31FA
+       CLR  @PAD_INPUT_ROWS                          ;31FA PAD_INPUT_ROWS = 0
+       SETO R1                                       ;31FE R1 = >FFFF (all bits on)
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;3200 copy byte CARTVARS_VAR_7A20+14 to R0
+       SLA  R0,2                                     ;3204 shift R0 left by 2 bits
+       JNC  ACCEPT_ACCEPT_STATEMENT_SET_ARG          ;3206 if carry is clear, go to ACCEPT_ACCEPT_STATEMENT_SET_ARG
+       CLR  R1                                       ;3208 R1 = 0
+ACCEPT_ACCEPT_STATEMENT_SET_ARG
+       MOVB R1,@PAD_ARG+7                            ;320A copy byte R1 to PAD_ARG+7
+       MOV  @PAD_PROGRAM_PTR,@SYSDATA_VAR_6082       ;320E copy PAD_PROGRAM_PTR to SYSDATA_VAR_6082
+       MOV  @PAD_STATEMENT_PTR,@PAD_PROGRAM_PTR      ;3214 copy PAD_STATEMENT_PTR to PAD_PROGRAM_PTR
+       BL   @LINPUT_SWAP_VALUE_STACK                 ;321A call LINPUT_SWAP_VALUE_STACK
+       BL   @LINEINPUT_READ_FIELD                    ;321E call LINEINPUT_READ_FIELD
+       BL   @LINPUT_SWAP_VALUE_STACK                 ;3222 call LINPUT_SWAP_VALUE_STACK
+       MOV  @SYSDATA_VAR_6082,@PAD_PROGRAM_PTR       ;3226 copy SYSDATA_VAR_6082 to PAD_PROGRAM_PTR
+       BL   @SCREENTEXT_READ_WHOLE_LINE              ;322C call SCREENTEXT_READ_WHOLE_LINE
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;3230 copy byte CARTVARS_VAR_7A20+14 to R0
+       ANDI R0,>0C00                                 ;3234 keep only bits >0C00 of R0
+       JEQ  ACCEPT_ACCEPT_STATEMENT_3240             ;3238 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_3240
+       MOV  @CARTVARS_INPUT_START,@PAD_PRINT_POS     ;323A copy CARTVARS_INPUT_START to PAD_PRINT_POS
+ACCEPT_ACCEPT_STATEMENT_3240
+       MOV  @SCREENTEXT_DATA_C280,R1                 ;3240 copy SCREENTEXT_DATA_C280 to R1
+       JEQ  ACCEPT_ACCEPT_STATEMENT_GET_VALUE_STACK  ;3244 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_GET_VALUE_STACK
+       AI   R1,>7DF9                                 ;3246 add >7DF9 to R1
+ACCEPT_ACCEPT_STATEMENT_LOOP3
+       CB   *R1,@SYSDATA_SCREEN_BLANK+1              ;324A compare the byte at R1 with SYSDATA_SCREEN_BLANK+1
+       JNE  ACCEPT_ACCEPT_STATEMENT_GET_VALUE_STACK  ;324E if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_GET_VALUE_STACK
+       DEC  R1                                       ;3250 subtract 1 from R1
+       DEC  @SCREENTEXT_DATA_C280                    ;3252 subtract 1 from SCREENTEXT_DATA_C280
+       JNE  ACCEPT_ACCEPT_STATEMENT_LOOP3            ;3256 if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_LOOP3
+ACCEPT_ACCEPT_STATEMENT_GET_VALUE_STACK
+       MOV  @PAD_VALUE_STACK,R6                      ;3258 copy PAD_VALUE_STACK to R6
+       CB   @>0002(R6),@SYSDATA_TYPE_STRING          ;325C compare the byte at R6+2 with SYSDATA_TYPE_STRING [>65 'e']
+       JEQ  ACCEPT_ACCEPT_STATEMENT_32B0             ;3262 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_32B0
+       MOV  @SCREENTEXT_DATA_C280,R2                 ;3264 copy SCREENTEXT_DATA_C280 to R2
+       JEQ  ACCEPT_ACCEPT_STATEMENT_CALL_WARNING     ;3268 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_CALL_WARNING
+       LI   R1,>7DFA                                 ;326A R1 = address of the text buffer
+ACCEPT_ACCEPT_STATEMENT_LOOP4
+       CB   *R1,@SYSDATA_SCREEN_BLANK+1              ;326E compare the byte at R1 with SYSDATA_SCREEN_BLANK+1
+       JNE  ACCEPT_ACCEPT_STATEMENT_SET_FAC12        ;3272 if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_SET_FAC12
+       INC  R1                                       ;3274 add 1 to R1
+       DEC  R2                                       ;3276 subtract 1 from R2
+       JNE  ACCEPT_ACCEPT_STATEMENT_LOOP4            ;3278 if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_LOOP4
+ACCEPT_ACCEPT_STATEMENT_CALL_WARNING
+       BL   @ERROR_WARNING                           ;327A call ERROR_WARNING
+       DATA >2C00                                    ;327E inline: argument for the call above
+ACCEPT_ACCEPT_STATEMENT_LOOP5
+       MOV  @PAD_PRINT_POS,@CARTVARS_INPUT_START     ;3280 copy PAD_PRINT_POS to CARTVARS_INPUT_START
+       JMP  ACCEPT_ACCEPT_STATEMENT_SET_PAB_RECORD_LENGTH ;3286 go to ACCEPT_ACCEPT_STATEMENT_SET_PAB_RECORD_LENGTH
+ACCEPT_ACCEPT_STATEMENT_SET_FAC12
+       MOV  R1,@PAD_FAC12                            ;3288 copy R1 to PAD_FAC12
+       MOV  R2,@PAD_FAC+6                            ;328C copy R2 to PAD_FAC+6
+       A    R2,R1                                    ;3290 add R2 to R1
+       BL   @CONVERT_TEXT_TO_NUMBER                  ;3292 call CONVERT_TEXT_TO_NUMBER
+       C    R1,@PAD_FAC12                            ;3296 compare R1 with PAD_FAC12
+       JNE  ACCEPT_ACCEPT_STATEMENT_CALL_WARNING     ;329A if not equal (or not zero), go to ACCEPT_ACCEPT_STATEMENT_CALL_WARNING
+       MOVB @PAD_FAC_ERROR,R0                        ;329C copy byte PAD_FAC_ERROR to R0
+       JEQ  ACCEPT_ACCEPT_STATEMENT_CALL_ASSIGN      ;32A0 if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_CALL_ASSIGN
+       BL   @ERROR_WARNING                           ;32A2 call ERROR_WARNING
+       DATA >2900                                    ;32A6 inline: argument for the call above
+       JMP  ACCEPT_ACCEPT_STATEMENT_LOOP5            ;32A8 go to ACCEPT_ACCEPT_STATEMENT_LOOP5
+ACCEPT_ACCEPT_STATEMENT_CALL_ASSIGN
+       BL   @VARIABLE_ASSIGN                         ;32AA call VARIABLE_ASSIGN
+       JMP  ACCEPT_ACCEPT_STATEMENT_32B4             ;32AE go to ACCEPT_ACCEPT_STATEMENT_32B4
+ACCEPT_ACCEPT_STATEMENT_32B0
+       BL   @LINPUT_MAKE_STRING_FROM_LINE            ;32B0 call LINPUT_MAKE_STRING_FROM_LINE
+ACCEPT_ACCEPT_STATEMENT_32B4
+       MOVB @CARTVARS_VAR_7A20+14,R0                 ;32B4 copy byte CARTVARS_VAR_7A20+14 to R0
+       ANDI R0,>0C00                                 ;32B8 keep only bits >0C00 of R0
+       JEQ  ACCEPT_ACCEPT_STATEMENT_CALL_SCROLL_SCREEN ;32BC if equal (or zero), go to ACCEPT_ACCEPT_STATEMENT_CALL_SCROLL_SCREEN
+       SLA  R0,6                                     ;32BE shift R0 left by 6 bits
+       JOC  ACCEPT_ACCEPT_STATEMENT_32D4             ;32C0 if carry is set, go to ACCEPT_ACCEPT_STATEMENT_32D4
+       MOV  @SYSDATA_PAB_RECORD_LENGTH,R0            ;32C2 copy SYSDATA_PAB_RECORD_LENGTH to R0
+       SRL  R0,8                                     ;32C6 shift R0 right by 8 bits
+       A    R0,@PAD_PRINT_POS                        ;32C8 add R0 to PAD_PRINT_POS
+       JMP  ACCEPT_ACCEPT_STATEMENT_32D4             ;32CC go to ACCEPT_ACCEPT_STATEMENT_32D4
+ACCEPT_ACCEPT_STATEMENT_CALL_SCROLL_SCREEN
+       BL   @BANKCALL_INDEXED                        ;32CE call BANKCALL_INDEXED
+       DATA >1611                                    ;32D2 inline: call VDP_SCROLL_SCREEN (no bank change)
+ACCEPT_ACCEPT_STATEMENT_32D4
+       B    @PARSE_EXPRESSION_GET_CHAT               ;32D4 go to PARSE_EXPRESSION_GET_CHAT
+ACCEPT_ACCEPT_STATEMENT_SET_PAB_RECORD_LENGTH
+       MOVB @CARTVARS_VAR_7ADC,@SYSDATA_PAB_RECORD_LENGTH ;32D8 copy byte CARTVARS_VAR_7ADC to SYSDATA_PAB_RECORD_LENGTH
+       MOVB @CARTVARS_INPUT_START,@PAD_PRINT_POS     ;32DE copy byte CARTVARS_INPUT_START to PAD_PRINT_POS
+       MOVB @PAD_DISPLAY_POSITION,@CARTVARS_ACCEPT_POSITION ;32E4 copy byte PAD_DISPLAY_POSITION to CARTVARS_ACCEPT_POSITION
+       B    @ACCEPT_ACCEPT_STATEMENT_319A            ;32EA go to ACCEPT_ACCEPT_STATEMENT_319A

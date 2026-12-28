@@ -1,0 +1,74 @@
+* ======================================================================
+* Module LINEFIND - Find a program line by number
+* Myarc Extended BASIC II v2.12.  Segment cart: cartridge RAM, visible from every bank, from >6656
+*
+* Searches the line table for a line number.
+*
+* Routines:
+*   LINEFIND_SEARCH
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- LINEFIND_SEARCH
+* Used for: call index >05
+* Called from 15 places
+LINEFIND_SEARCH
+       MOV  @CARD_CRU_BASE,R12                       ;6656 copy CARD_CRU_BASE to R12
+       LDCR @CARD_BANK_BITS,4                        ;665A select memory bank 0
+       LWPI >8380                                    ;665E use workspace >8380
+       MOV  @PAD_FAC,R8                              ;6662 copy PAD_FAC to R8
+       MOV  @PAD_LINE_TABLE_START,R5                 ;6666 copy PAD_LINE_TABLE_START to R5
+       JEQ  LINEFIND_SEARCH_66D6                     ;666A if equal (or zero), go to LINEFIND_SEARCH_66D6
+       MOV  @PAD_LINE_TABLE_END,R4                   ;666C copy PAD_LINE_TABLE_END to R4
+       JEQ  LINEFIND_SEARCH_66D6                     ;6670 if equal (or zero), go to LINEFIND_SEARCH_66D6
+       S    R4,R5                                    ;6672 subtract R4 from R5
+       SRL  R5,2                                     ;6674 shift R5 right by 2 bits
+       MOV  R5,R3                                    ;6676 copy R5 to R3
+       CLR  R1                                       ;6678 R1 = 0
+LINEFIND_SEARCH_LOOP
+       C    R1,R3                                    ;667A compare R1 with R3
+       JGT  LINEFIND_SEARCH_CLEAR_LINE_PTR           ;667C if greater, signed, go to LINEFIND_SEARCH_CLEAR_LINE_PTR
+       MOV  R3,R2                                    ;667E copy R3 to R2
+       A    R1,R2                                    ;6680 add R1 to R2
+       SRL  R2,1                                     ;6682 shift R2 right by 1 bit
+       MOV  R2,R5                                    ;6684 copy R2 to R5
+       SLA  R5,2                                     ;6686 shift R5 left by 2 bits
+       A    @PAD_LINE_TABLE_END,R5                   ;6688 add PAD_LINE_TABLE_END to R5
+       MOV  *R5,R7                                   ;668C copy the value at R5 to R7
+       ANDI R7,>7FFF                                 ;668E keep only bits >7FFF of R7
+       C    R7,R8                                    ;6692 compare R7 with R8
+       JEQ  LINEFIND_SEARCH_SET_LINE_PTR             ;6694 if equal (or zero), go to LINEFIND_SEARCH_SET_LINE_PTR
+       JL   LINEFIND_SEARCH_669E                     ;6696 if lower, unsigned, go to LINEFIND_SEARCH_669E
+       INC  R2                                       ;6698 add 1 to R2
+       MOV  R2,R1                                    ;669A copy R2 to R1
+       JMP  LINEFIND_SEARCH_LOOP                     ;669C go to LINEFIND_SEARCH_LOOP
+LINEFIND_SEARCH_669E
+       DEC  R2                                       ;669E subtract 1 from R2
+       MOV  R2,R3                                    ;66A0 copy R2 to R3
+       JMP  LINEFIND_SEARCH_LOOP                     ;66A2 go to LINEFIND_SEARCH_LOOP
+LINEFIND_SEARCH_CLEAR_LINE_PTR
+       CLR  @PAD_LINE_PTR                            ;66A4 PAD_LINE_PTR = 0
+       MOV  R5,R4                                    ;66A8 copy R5 to R4
+       MOV  R3,R3                                    ;66AA test R3 against zero
+       JLT  LINEFIND_SEARCH_66C8                     ;66AC if less, signed, go to LINEFIND_SEARCH_66C8
+       C    R5,@PAD_LINE_TABLE_START                 ;66AE compare R5 with PAD_LINE_TABLE_START
+       JLT  LINEFIND_SEARCH_66B8                     ;66B2 if less, signed, go to LINEFIND_SEARCH_66B8
+       C    R8,R7                                    ;66B4 compare R8 with R7
+       JLT  LINEFIND_SEARCH_66C8                     ;66B6 if less, signed, go to LINEFIND_SEARCH_66C8
+LINEFIND_SEARCH_66B8
+       MOV  R1,R4                                    ;66B8 copy R1 to R4
+       MOV  R3,R5                                    ;66BA copy R3 to R5
+       SLA  R4,2                                     ;66BC shift R4 left by 2 bits
+       SLA  R5,2                                     ;66BE shift R5 left by 2 bits
+       A    @PAD_LINE_TABLE_END,R4                   ;66C0 add PAD_LINE_TABLE_END to R4
+       A    @PAD_LINE_TABLE_END,R5                   ;66C4 add PAD_LINE_TABLE_END to R5
+LINEFIND_SEARCH_66C8
+       MOV  R4,@CARTVARS_VAR_795E                    ;66C8 copy R4 to CARTVARS_VAR_795E
+       MOV  R5,@CARTVARS_VAR_7960                    ;66CC copy R5 to CARTVARS_VAR_7960
+       JMP  LINEFIND_SEARCH_66D6                     ;66D0 go to LINEFIND_SEARCH_66D6
+LINEFIND_SEARCH_SET_LINE_PTR
+       MOV  R5,@PAD_LINE_PTR                         ;66D2 copy R5 to PAD_LINE_PTR
+LINEFIND_SEARCH_66D6
+       LWPI PAD_XB_WORKSPACE                         ;66D6 use workspace PAD_XB_WORKSPACE
+       B    @PROGREAD_NEXT_DATA_BYTE_62D0            ;66DA go to PROGREAD_NEXT_DATA_BYTE_62D0

@@ -1,0 +1,136 @@
+* ======================================================================
+* Module MISCFN - PI, TERMCHAR, MAX and MIN
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >ECAA
+*
+* Small functions, and helpers that read their arguments.
+*
+* Routines:
+*   MISCFN_PI_FUNCTION
+*   MISCFN_TERMCHAR_FUNCTION
+*   MISCFN_MAX_FUNCTION
+*   MISCFN_MIN_FUNCTION
+*   MISCFN_READ_TWO_NUMBERS
+*   MISCFN_FAC_TO_INTEGER
+*   MISCFN_ERR_STRING_NUMBER_EXIT
+*   MISCFN_ERR_SYNTAX_EXIT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- MISCFN_PI_FUNCTION
+* Used for: function PI
+MISCFN_PI_FUNCTION
+       BL   @MOVE_CONSTANT_TO_FAC                    ;ECAA call MOVE_CONSTANT_TO_FAC
+       DATA MISCFN_PI_FUNCTION_ECB4                  ;ECAE inline: argument for the call above
+MISCFN_PI_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;ECB0 go to PARSE_EXPRESSION_GET_CHAT
+MISCFN_PI_FUNCTION_ECB4
+       SZC  R3,R0                                    ;ECB4 turn off bits of R3 in R0
+       DATA >0E0F                                    ;ECB6 constant, bytes 14 and 15
+       DATA >5C41                                    ;ECB8 constant, bytes 92 and 65
+       DATA >235A                                    ;ECBA constant, bytes 35 and 90
+*
+* --- MISCFN_TERMCHAR_FUNCTION
+* Used for: function TERMCHAR
+MISCFN_TERMCHAR_FUNCTION
+       MOVB @SYSDATA_VAR_60CA+1,R1                   ;ECBC copy byte SYSDATA_VAR_60CA+1 to R1
+       SRL  R1,8                                     ;ECC0 shift R1 right by 8 bits
+       CI   R1,>0020                                 ;ECC2 compare R1 with >0020 (32)
+       JLE  MISCFN_TERMCHAR_FUNCTION_SET_FAC         ;ECC6 if lower or same, unsigned, go to MISCFN_TERMCHAR_FUNCTION_SET_FAC
+       CLR  R1                                       ;ECC8 R1 = 0
+MISCFN_TERMCHAR_FUNCTION_SET_FAC
+       MOV  R1,@PAD_FAC                              ;ECCA copy R1 to PAD_FAC
+       JMP  STRINGFN_POS_FUNCTION_LOOP               ;ECCE go to STRINGFN_POS_FUNCTION_LOOP
+*
+* --- MISCFN_MAX_FUNCTION
+* Used for: function MAX
+MISCFN_MAX_FUNCTION
+       BL   @MISCFN_READ_TWO_NUMBERS                 ;ECD0 call MISCFN_READ_TWO_NUMBERS
+       BL   @ARITH_CALL                              ;ECD4 call ARITH_CALL
+       DATA >0500                                    ;ECD8 inline: operation 5 (compare)
+       JLT  MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT ;ECDA if less, signed, go to MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
+MISCFN_MAX_FUNCTION_LOOP
+       BL   @MOVE_CONSTANT_TO_FAC                    ;ECDC call MOVE_CONSTANT_TO_FAC
+       DATA >835C                                    ;ECE0 inline: argument for the call above
+MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
+       B    @PARSE_EXPRESSION_GET_CHAT               ;ECE2 go to PARSE_EXPRESSION_GET_CHAT
+*
+* --- MISCFN_MIN_FUNCTION
+* Used for: function MIN
+MISCFN_MIN_FUNCTION
+       BL   @MISCFN_READ_TWO_NUMBERS                 ;ECE6 call MISCFN_READ_TWO_NUMBERS
+       BL   @ARITH_CALL                              ;ECEA call ARITH_CALL
+       DATA >0500                                    ;ECEE inline: operation 5 (compare)
+       JGT  MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT ;ECF0 if greater, signed, go to MISCFN_MAX_FUNCTION_GO_TO_EXPRESSION_GET_CHAT
+       JMP  MISCFN_MAX_FUNCTION_LOOP                 ;ECF2 go to MISCFN_MAX_FUNCTION_LOOP
+*
+* --- MISCFN_READ_TWO_NUMBERS
+* Read the two arguments of MAX and MIN
+* Called from 2 places
+MISCFN_READ_TWO_NUMBERS
+       DECT R10                                      ;ECF4 make room on the return stack
+       MOV  R11,*R10                                 ;ECF6 save the return address
+       BL   @STRINGFN_READ_FIRST_STRING_ARG          ;ECF8 call STRINGFN_READ_FIRST_STRING_ARG
+       JEQ  STRINGFN_RPT_STR_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT ;ECFC if equal (or zero), go to STRINGFN_RPT_STR_FUNCTION_CALL_ERR_STRING_NUMBER_EXIT
+       BL   @VALUE_PUSH_FAC                          ;ECFE call VALUE_PUSH_FAC
+       BL   @STRINGFN_READ_LAST_ARG                  ;ED02 call STRINGFN_READ_LAST_ARG
+       JEQ  MISCFN_FAC_TO_INTEGER_ED36               ;ED06 if equal (or zero), go to MISCFN_FAC_TO_INTEGER_ED36
+       BL   @MOVE_CONSTANT_TO_ARG                    ;ED08 call MOVE_CONSTANT_TO_ARG
+       DATA >834A                                    ;ED0C inline: argument for the call above
+       BL   @VALUE_POP_TO_FAC                        ;ED0E call VALUE_POP_TO_FAC
+       MOV  *R10+,R11                                ;ED12 restore the return address
+       B    *R11                                     ;ED14 return to the caller
+*
+* --- MISCFN_FAC_TO_INTEGER
+* Called from 8 places
+MISCFN_FAC_TO_INTEGER
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;ED16 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JEQ  MISCFN_FAC_TO_INTEGER_RETURN2            ;ED1C if equal (or zero), go to MISCFN_FAC_TO_INTEGER_RETURN2
+       DECT R10                                      ;ED1E make room on the return stack
+       MOV  R11,*R10                                 ;ED20 save the return address
+       BL   @CONVERT_FAC_TO_INTEGER                  ;ED22 call CONVERT_FAC_TO_INTEGER
+       MOVB @PAD_FAC_ERROR,R0                        ;ED26 copy byte PAD_FAC_ERROR to R0
+       JEQ  MISCFN_FAC_TO_INTEGER_RETURN             ;ED2A if equal (or zero), go to MISCFN_FAC_TO_INTEGER_RETURN
+       BL   @ERROR_WARNING                           ;ED2C call ERROR_WARNING
+       DATA >2900                                    ;ED30 inline: argument for the call above
+MISCFN_FAC_TO_INTEGER_RETURN
+       MOV  *R10+,R11                                ;ED32 restore the return address
+MISCFN_FAC_TO_INTEGER_RETURN2
+       B    *R11                                     ;ED34 return to the caller
+MISCFN_FAC_TO_INTEGER_ED36
+       BL   @STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH ;ED36 call STRINGFN_DROP_VALUE_AND_REPORT_MISMATCH
+MISCFN_DATA_ED3A
+       DATA >0028                                    ;ED3A constant 40
+MISCFN_FAC_TO_INTEGER_EXPECT_OPEN_PAREN
+       BL   @VALUE_EXPECT_TOKEN                      ;ED3C call VALUE_EXPECT_TOKEN
+       DATA >B700                                    ;ED40 inline: require token >B7 (()
+       BL   @VARIABLE_FIND                           ;ED42 call VARIABLE_FIND
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;ED46 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  MISCFN_ERR_STRING_NUMBER_EXIT            ;ED4C if equal (or zero), go to MISCFN_ERR_STRING_NUMBER_EXIT
+       BL   @VALUE_PUSH_FAC                          ;ED4E call VALUE_PUSH_FAC
+       LI   R0,PAD_FAC                               ;ED52 R0 = address of PAD_FAC
+       LI   R1,>00D4                                 ;ED56 R1 = >00D4 (212)
+       MOV  R1,*R0+                                  ;ED5A copy R1 to the value at R0 (then step R0)
+       MOV  @SYSDATA_TYPE_INTEGER,*R0+               ;ED5C copy SYSDATA_TYPE_INTEGER to the value at R0 (then step R0) [>6400]
+       BL   @VARIABLE_ASSIGN                         ;ED60 call VARIABLE_ASSIGN
+       JMP  PEEKLOAD_CALL_LOAD_ED96                  ;ED64 go to PEEKLOAD_CALL_LOAD_ED96
+*
+* --- MISCFN_ERR_STRING_NUMBER_EXIT
+* Called from 2 places
+MISCFN_ERR_STRING_NUMBER_EXIT
+       LI   R0,>0703                                 ;ED66 error number: STRING-NUMBER MISMATCH
+MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR
+       BL   @ERROR_REPORT                            ;ED6A call ERROR_REPORT
+MISCFN_DATA_ED6E
+       DATA >5FFE                                    ;ED6E constant, bytes 95 and 254
+MISCFN_DATA_ED70
+       DATA >7FFE                                    ;ED70 constant, bytes 127 and 254
+MISCFN_ERR_STRING_NUMBER_EXIT_CALL_TEST_STATEMENT_END
+       BL   @VALUE_TEST_STATEMENT_END                ;ED72 call VALUE_TEST_STATEMENT_END
+       JEQ  PEEKLOAD_CALL_INIT                       ;ED76 if equal (or zero), go to PEEKLOAD_CALL_INIT
+*
+* --- MISCFN_ERR_SYNTAX_EXIT
+* Called from 2 places
+MISCFN_ERR_SYNTAX_EXIT
+       LI   R0,>0303                                 ;ED78 error number: SYNTAX ERROR
+       JMP  MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR ;ED7C go to MISCFN_ERR_STRING_NUMBER_EXIT_RAISE_ERROR

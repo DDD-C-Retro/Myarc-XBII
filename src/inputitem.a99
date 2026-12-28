@@ -1,0 +1,187 @@
+* ======================================================================
+* Module INPUTITEM - Split typed input into items
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >FE36
+*
+* Separates a typed line into comma-separated values for INPUT.
+*
+* Routines:
+*   INPUTITEM_COUNT_ITEMS
+*   INPUTITEM_READ_ITEM
+*   INPUTITEM_FIND_ITEM_END
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- INPUTITEM_COUNT_ITEMS
+* R2 = number of commas outside quotes in the line
+* Called from 2 places
+INPUTITEM_COUNT_ITEMS
+       LI   R1,>7DFA                                 ;FE36 R1 = address of the text buffer
+       CLR  @CARTVARS_INPUT_INDEX                    ;FE3A CARTVARS_INPUT_INDEX = 0
+       CLR  R2                                       ;FE3E R2 = 0
+       CLR  R3                                       ;FE40 R3 = 0
+       LI   R4,>2C22                                 ;FE42 R4 = the characters , and "
+INPUTITEM_COUNT_ITEMS_LOOP
+       CB   *R1,R4                                   ;FE46 compare the byte at R1 with R4
+       JEQ  INPUTITEM_COUNT_ITEMS_FE68               ;FE48 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FE68
+       SWPB R4                                       ;FE4A swap the two bytes of R4
+       CB   *R1,R4                                   ;FE4C compare the byte at R1 with R4
+       JNE  INPUTITEM_COUNT_ITEMS_FE56               ;FE4E if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FE56
+       MOV  R3,R3                                    ;FE50 test R3 against zero
+       JEQ  INPUTITEM_COUNT_ITEMS_FE70               ;FE52 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FE70
+       DEC  R3                                       ;FE54 subtract 1 from R3
+INPUTITEM_COUNT_ITEMS_FE56
+       SWPB R4                                       ;FE56 swap the two bytes of R4
+INPUTITEM_COUNT_ITEMS_LOOP2
+       INC  @CARTVARS_INPUT_INDEX                    ;FE58 add 1 to CARTVARS_INPUT_INDEX
+       INC  R1                                       ;FE5C add 1 to R1
+       C    @CARTVARS_INPUT_INDEX,@SCREENTEXT_DATA_C280 ;FE5E compare CARTVARS_INPUT_INDEX with SCREENTEXT_DATA_C280
+       JL   INPUTITEM_COUNT_ITEMS_LOOP               ;FE64 if lower, unsigned, go to INPUTITEM_COUNT_ITEMS_LOOP
+       B    *R11                                     ;FE66 return to the caller
+INPUTITEM_COUNT_ITEMS_FE68
+       MOV  R3,R3                                    ;FE68 test R3 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_LOOP2              ;FE6A if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_LOOP2
+       INC  R2                                       ;FE6C add 1 to R2
+       JMP  INPUTITEM_COUNT_ITEMS_LOOP2              ;FE6E go to INPUTITEM_COUNT_ITEMS_LOOP2
+INPUTITEM_COUNT_ITEMS_FE70
+       INC  R3                                       ;FE70 add 1 to R3
+       JMP  INPUTITEM_COUNT_ITEMS_FE56               ;FE72 go to INPUTITEM_COUNT_ITEMS_FE56
+INPUTITEM_DATA_FE74
+       DATA >2C22                                    ;FE74 constant, bytes 44 and 34
+INPUTITEM_COUNT_ITEMS_LOOP3
+       MOV  @SCREENTEXT_DATA_C280,R0                 ;FE76 copy SCREENTEXT_DATA_C280 to R0
+       JEQ  INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX    ;FE7A if equal (or zero), go to INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX
+       C    R3,R0                                    ;FE7C compare R3 with R0
+       JHE  INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX    ;FE7E if higher or same, unsigned, go to INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX
+       BL   @INPUTITEM_FIND_ITEM_END                 ;FE80 call INPUTITEM_FIND_ITEM_END
+       JEQ  INPUTITEM_COUNT_ITEMS_FF04               ;FE84 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       MOV  R3,@CARTVARS_INPUT_INDEX                 ;FE86 copy R3 to CARTVARS_INPUT_INDEX
+INPUTITEM_COUNT_ITEMS_LOOP4
+       CB   @>7DFA(R3),@SYSDATA_SCREEN_BLANK+1       ;FE8A compare byte entry R3 of >7DFA with SYSDATA_SCREEN_BLANK+1
+       JNE  INPUTITEM_COUNT_ITEMS_FE9A               ;FE90 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FE9A
+       MOV  R2,R2                                    ;FE92 test R2 against zero
+       JEQ  INPUTITEM_COUNT_ITEMS_FEB8               ;FE94 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FEB8
+       MOV  R6,R6                                    ;FE96 test R6 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_FEB8               ;FE98 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FEB8
+INPUTITEM_COUNT_ITEMS_FE9A
+       CB   @>7DFA(R3),@INPUTITEM_DATA_FE74          ;FE9A compare byte entry R3 of >7DFA with INPUTITEM_DATA_FE74 [>2C ',']
+       JNE  INPUTITEM_COUNT_ITEMS_FEA6               ;FEA0 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FEA6
+       MOV  R5,R5                                    ;FEA2 test R5 against zero
+       JEQ  INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX    ;FEA4 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX
+INPUTITEM_COUNT_ITEMS_FEA6
+       MOV  R6,R6                                    ;FEA6 test R6 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_FF04               ;FEA8 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       CB   @>7DFA(R3),@INPUTITEM_DATA_FE74+1        ;FEAA compare byte entry R3 of >7DFA with INPUTITEM_DATA_FE74+1 [>22 '"']
+       JEQ  INPUTITEM_COUNT_ITEMS_FF08               ;FEB0 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FF08
+INPUTITEM_COUNT_ITEMS_LOOP5
+       MOVB @>7DFA(R3),*R1+                          ;FEB2 copy byte entry R3 of >7DFA to the value at R1 (then step R1)
+       INC  R2                                       ;FEB6 add 1 to R2
+INPUTITEM_COUNT_ITEMS_FEB8
+       INC  R3                                       ;FEB8 add 1 to R3
+INPUTITEM_COUNT_ITEMS_LOOP6
+       C    R3,@SCREENTEXT_DATA_C280                 ;FEBA compare R3 with SCREENTEXT_DATA_C280
+       JL   INPUTITEM_COUNT_ITEMS_LOOP4              ;FEBE if lower, unsigned, go to INPUTITEM_COUNT_ITEMS_LOOP4
+       MOV  R5,R5                                    ;FEC0 test R5 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_FF04               ;FEC2 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FF04
+INPUTITEM_COUNT_ITEMS_SET_INPUT_INDEX
+       MOV  R3,@CARTVARS_INPUT_INDEX                 ;FEC4 copy R3 to CARTVARS_INPUT_INDEX
+       MOV  R6,R6                                    ;FEC8 test R6 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_SET_LENGTH         ;FECA if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_SET_LENGTH
+INPUTITEM_COUNT_ITEMS_LOOP7
+       CI   R1,CARTVARS_ARGUMENTS                    ;FECC compare R1 with the address CARTVARS_ARGUMENTS
+       JEQ  INPUTITEM_COUNT_ITEMS_SET_LENGTH         ;FED0 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_SET_LENGTH
+       DEC  R1                                       ;FED2 subtract 1 from R1
+       CB   *R1,@SYSDATA_SCREEN_BLANK+1              ;FED4 compare the byte at R1 with SYSDATA_SCREEN_BLANK+1
+       JNE  INPUTITEM_COUNT_ITEMS_SET_LENGTH         ;FED8 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_SET_LENGTH
+       DEC  R2                                       ;FEDA subtract 1 from R2
+       JMP  INPUTITEM_COUNT_ITEMS_LOOP7              ;FEDC go to INPUTITEM_COUNT_ITEMS_LOOP7
+INPUTITEM_COUNT_ITEMS_SET_LENGTH
+       MOV  R2,@PAD_LENGTH                           ;FEDE copy R2 to PAD_LENGTH
+       MOV  R2,@PAD_FAC+6                            ;FEE2 copy R2 to PAD_FAC+6
+       BL   @STRINGFN_ALLOCATE                       ;FEE6 call STRINGFN_ALLOCATE
+       LI   R0,CARTVARS_ARGUMENTS                    ;FEEA R0 = address of CARTVARS_ARGUMENTS
+       MOV  @PAD_FAC+4,R1                            ;FEEE copy PAD_FAC+4 to R1
+       MOV  @PAD_FAC+6,R2                            ;FEF2 copy PAD_FAC+6 to R2
+       JEQ  INPUTITEM_COUNT_ITEMS_FEFE               ;FEF6 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FEFE
+       BL   @BANKCALL_INDEXED                        ;FEF8 call BANKCALL_INDEXED
+       DATA >1223                                    ;FEFC inline: call BANKCOPY_COPY_BYTES in bank 2
+INPUTITEM_COUNT_ITEMS_FEFE
+       CLR  R0                                       ;FEFE R0 = 0
+INPUTITEM_COUNT_ITEMS_RETURN
+       MOV  *R10+,R11                                ;FF00 restore the return address
+       B    *R11                                     ;FF02 return to the caller
+INPUTITEM_COUNT_ITEMS_FF04
+       SETO R0                                       ;FF04 R0 = >FFFF (all bits on)
+       JMP  INPUTITEM_COUNT_ITEMS_RETURN             ;FF06 go to INPUTITEM_COUNT_ITEMS_RETURN
+INPUTITEM_COUNT_ITEMS_FF08
+       MOV  R5,R5                                    ;FF08 test R5 against zero
+       JEQ  INPUTITEM_COUNT_ITEMS_FF1C               ;FF0A if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FF1C
+       INC  R3                                       ;FF0C add 1 to R3
+       CB   @>7DFA(R3),@INPUTITEM_DATA_FE74+1        ;FF0E compare byte entry R3 of >7DFA with INPUTITEM_DATA_FE74+1 [>22 '"']
+       JEQ  INPUTITEM_COUNT_ITEMS_LOOP5              ;FF14 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_LOOP5
+       SETO R6                                       ;FF16 R6 = >FFFF (all bits on)
+       CLR  R5                                       ;FF18 R5 = 0
+       JMP  INPUTITEM_COUNT_ITEMS_LOOP6              ;FF1A go to INPUTITEM_COUNT_ITEMS_LOOP6
+INPUTITEM_COUNT_ITEMS_FF1C
+       MOV  R2,R2                                    ;FF1C test R2 against zero
+       JNE  INPUTITEM_COUNT_ITEMS_LOOP5              ;FF1E if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_LOOP5
+       SETO R5                                       ;FF20 R5 = >FFFF (all bits on)
+       JMP  INPUTITEM_COUNT_ITEMS_FEB8               ;FF22 go to INPUTITEM_COUNT_ITEMS_FEB8
+*
+* --- INPUTITEM_READ_ITEM
+* Read the next item of the line for the variable in FAC. R0 = 0 if it is right
+* Called from 1 place
+INPUTITEM_READ_ITEM
+       DECT R10                                      ;FF24 make room on the return stack
+       MOV  R11,*R10                                 ;FF26 save the return address
+       CLR  R5                                       ;FF28 R5 = 0
+       CLR  R6                                       ;FF2A R6 = 0
+       MOV  @CARTVARS_INPUT_INDEX,R3                 ;FF2C copy CARTVARS_INPUT_INDEX to R3
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_STRING          ;FF30 compare byte PAD_FAC+2 with SYSDATA_TYPE_STRING [>65]
+       JEQ  INPUTITEM_COUNT_ITEMS_LOOP3              ;FF36 if equal (or zero), go to INPUTITEM_COUNT_ITEMS_LOOP3
+       BL   @INPUTITEM_FIND_ITEM_END                 ;FF38 call INPUTITEM_FIND_ITEM_END
+       JEQ  INPUTITEM_COUNT_ITEMS_FF04               ;FF3C if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       MOV  R3,@CARTVARS_INPUT_INDEX                 ;FF3E copy R3 to CARTVARS_INPUT_INDEX
+       MOV  R1,@PAD_FAC12                            ;FF42 copy R1 to PAD_FAC12
+       MOV  R1,R7                                    ;FF46 copy R1 to R7
+INPUTITEM_READ_ITEM_LOOP
+       CB   @>7DFA(R3),@SYSDATA_SCREEN_BLANK+1       ;FF48 compare byte entry R3 of >7DFA with SYSDATA_SCREEN_BLANK+1
+       JEQ  INPUTITEM_READ_ITEM_FF5E                 ;FF4E if equal (or zero), go to INPUTITEM_READ_ITEM_FF5E
+       CB   @>7DFA(R3),@INPUTITEM_DATA_FE74          ;FF50 compare byte entry R3 of >7DFA with INPUTITEM_DATA_FE74 [>2C ',']
+       JEQ  INPUTITEM_READ_ITEM_SET_INPUT_INDEX      ;FF56 if equal (or zero), go to INPUTITEM_READ_ITEM_SET_INPUT_INDEX
+       MOVB @>7DFA(R3),*R1+                          ;FF58 copy byte entry R3 of >7DFA to the value at R1 (then step R1)
+       INC  R2                                       ;FF5C add 1 to R2
+INPUTITEM_READ_ITEM_FF5E
+       INC  R3                                       ;FF5E add 1 to R3
+       C    R3,@SCREENTEXT_DATA_C280                 ;FF60 compare R3 with SCREENTEXT_DATA_C280
+       JL   INPUTITEM_READ_ITEM_LOOP                 ;FF64 if lower, unsigned, go to INPUTITEM_READ_ITEM_LOOP
+INPUTITEM_READ_ITEM_SET_INPUT_INDEX
+       MOV  R3,@CARTVARS_INPUT_INDEX                 ;FF66 copy R3 to CARTVARS_INPUT_INDEX
+       MOV  R2,@PAD_FAC+6                            ;FF6A copy R2 to PAD_FAC+6
+       JEQ  INPUTITEM_COUNT_ITEMS_FF04               ;FF6E if equal (or zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       A    R2,R7                                    ;FF70 add R2 to R7
+       BL   @CONVERT_TEXT_TO_NUMBER                  ;FF72 call CONVERT_TEXT_TO_NUMBER
+       C    R7,@PAD_FAC12                            ;FF76 compare R7 with PAD_FAC12
+       JNE  INPUTITEM_COUNT_ITEMS_FF04               ;FF7A if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       MOVB @PAD_FAC_ERROR,R0                        ;FF7C copy byte PAD_FAC_ERROR to R0
+       JNE  INPUTITEM_COUNT_ITEMS_FF04               ;FF80 if not equal (or not zero), go to INPUTITEM_COUNT_ITEMS_FF04
+       CLR  R0                                       ;FF82 R0 = 0
+INPUTITEM_READ_ITEM_LOOP2
+       JMP  INPUTITEM_COUNT_ITEMS_RETURN             ;FF84 go to INPUTITEM_COUNT_ITEMS_RETURN
+*
+* --- INPUTITEM_FIND_ITEM_END
+* Called from 2 places
+INPUTITEM_FIND_ITEM_END
+       MOV  @CARTVARS_INPUT_INDEX,R3                 ;FF86 copy CARTVARS_INPUT_INDEX to R3
+       C    R3,@SCREENTEXT_DATA_C280                 ;FF8A compare R3 with SCREENTEXT_DATA_C280
+       JH   INPUTITEM_FIND_ITEM_END_FFA0             ;FF8E if higher, unsigned, go to INPUTITEM_FIND_ITEM_END_FFA0
+INPUTITEM_FIND_ITEM_END_LOOP
+       CB   @>7DFA(R3),@INPUTITEM_DATA_FE74          ;FF90 compare byte entry R3 of >7DFA with INPUTITEM_DATA_FE74 [>2C ',']
+       JNE  INPUTITEM_FIND_ITEM_END_RETURN           ;FF96 if not equal (or not zero), go to INPUTITEM_FIND_ITEM_END_RETURN
+       INC  R3                                       ;FF98 add 1 to R3
+       C    R3,@SCREENTEXT_DATA_C280                 ;FF9A compare R3 with SCREENTEXT_DATA_C280
+       JLE  INPUTITEM_FIND_ITEM_END_LOOP             ;FF9E if lower or same, unsigned, go to INPUTITEM_FIND_ITEM_END_LOOP
+INPUTITEM_FIND_ITEM_END_FFA0
+       MOV  R3,R3                                    ;FFA0 test R3 against zero
+INPUTITEM_FIND_ITEM_END_RETURN
+       B    *R11                                     ;FFA2 return to the caller

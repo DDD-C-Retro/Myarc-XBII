@@ -1,0 +1,403 @@
+* ======================================================================
+* Module COMMAND - Command names and command line parsing
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >A472
+*
+* Linked list of command names (each entry: link, routine, length, name)
+* and the routines that split a typed command into its parts.
+*
+* Routines:
+*   COMMAND_NAME_BYE
+*   COMMAND_NAME_CLS
+*   COMMAND_NAME_CON
+*   COMMAND_NAME_EDIT
+*   COMMAND_NAME_LIST
+*   COMMAND_NAME_MERGE
+*   COMMAND_NAME_NEW
+*   COMMAND_NAME_NUM
+*   COMMAND_NAME_OLD
+*   COMMAND_NAME_RES
+*   COMMAND_NAME_RUN
+*   COMMAND_NAME_SAVE
+*   COMMAND_NAME_SIZE
+*   COMMAND_NAME_CHDIR
+*   COMMAND_NAME_PWD
+*   COMMAND_EXECUTE
+*   COMMAND_SPLIT_LINE
+*   COMMAND_READ_INPUT_CHAR
+*   COMMAND_TEST_SEPARATOR
+*   COMMAND_SKIP_SEPARATORS
+*   COMMAND_TEST_ALL_DIGITS
+*   COMMAND_SET_FILE_NAME
+*   COMMAND_READ_START_AND_STEP
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- COMMAND_NAME_BYE
+COMMAND_NAME_BYE
+       DATA COMMAND_NAME_CLS                         ;A472 address of COMMAND_NAME_CLS
+       DATA STARTUP_BYE_COMMAND                      ;A474 address of STARTUP_BYE_COMMAND
+       DATA >0342                                    ;A476 constant 834
+       DATA >5945                                    ;A478 constant, bytes 89 and 69
+*
+* --- COMMAND_NAME_CLS
+COMMAND_NAME_CLS
+       DATA COMMAND_NAME_CON                         ;A47A address of COMMAND_NAME_CON
+       DATA RUN_CLS_COMMAND                          ;A47C address of RUN_CLS_COMMAND
+       DATA >0343                                    ;A47E constant 835
+       DATA >4C53                                    ;A480 constant, bytes 76 and 83
+*
+* --- COMMAND_NAME_CON
+COMMAND_NAME_CON
+       DATA COMMAND_NAME_EDIT                        ;A482 address of COMMAND_NAME_EDIT
+       DATA STARTUP_CON_COMMAND                      ;A484 address of STARTUP_CON_COMMAND
+       DATA >0343                                    ;A486 constant 835
+       DATA >4F4E                                    ;A488 constant, bytes 79 and 78
+*
+* --- COMMAND_NAME_EDIT
+COMMAND_NAME_EDIT
+       DATA COMMAND_NAME_LIST                        ;A48A address of COMMAND_NAME_LIST
+       DATA EDITOR_EDIT_COMMAND                      ;A48C address of EDITOR_EDIT_COMMAND
+       DATA >0445                                    ;A48E constant, bytes 4 and 69
+       DATA >4449                                    ;A490 constant, bytes 68 and 73
+       DATA >5400                                    ;A492 constant, bytes 84 and 0
+*
+* --- COMMAND_NAME_LIST
+COMMAND_NAME_LIST
+       DATA COMMAND_NAME_MERGE                       ;A494 address of COMMAND_NAME_MERGE
+       DATA LIST_LIST_COMMAND                        ;A496 address of LIST_LIST_COMMAND
+       DATA >044C                                    ;A498 constant, bytes 4 and 76
+       DATA >4953                                    ;A49A constant, bytes 73 and 83
+       DATA >5400                                    ;A49C constant, bytes 84 and 0
+*
+* --- COMMAND_NAME_MERGE
+COMMAND_NAME_MERGE
+       DATA COMMAND_NAME_NEW                         ;A49E address of COMMAND_NAME_NEW
+       DATA PROGFILE_MERGE_COMMAND                   ;A4A0 address of PROGFILE_MERGE_COMMAND
+       DATA >054D                                    ;A4A2 constant, bytes 5 and 77
+       DATA >4552                                    ;A4A4 constant, bytes 69 and 82
+       DATA >4745                                    ;A4A6 constant, bytes 71 and 69
+*
+* --- COMMAND_NAME_NEW
+COMMAND_NAME_NEW
+       DATA COMMAND_NAME_NUM                         ;A4A8 address of COMMAND_NAME_NUM
+       DATA STARTUP_NEW_COMMAND                      ;A4AA address of STARTUP_NEW_COMMAND
+       DATA >034E                                    ;A4AC constant 846
+       DATA >4557                                    ;A4AE constant, bytes 69 and 87
+*
+* --- COMMAND_NAME_NUM
+COMMAND_NAME_NUM
+       DATA COMMAND_NAME_OLD                         ;A4B0 address of COMMAND_NAME_OLD
+       DATA NUMBERING_NUM_COMMAND                    ;A4B2 address of NUMBERING_NUM_COMMAND
+       DATA >034E                                    ;A4B4 constant 846
+       DATA >554D                                    ;A4B6 constant, bytes 85 and 77
+*
+* --- COMMAND_NAME_OLD
+COMMAND_NAME_OLD
+       DATA COMMAND_NAME_RES                         ;A4B8 address of COMMAND_NAME_RES
+       DATA PROGFILE_OLD_COMMAND                     ;A4BA address of PROGFILE_OLD_COMMAND
+       DATA >034F                                    ;A4BC constant 847
+       DATA >4C44                                    ;A4BE constant, bytes 76 and 68
+*
+* --- COMMAND_NAME_RES
+COMMAND_NAME_RES
+       DATA COMMAND_NAME_RUN                         ;A4C0 address of COMMAND_NAME_RUN
+       DATA RESEQUENCE_RES_COMMAND                   ;A4C2 address of RESEQUENCE_RES_COMMAND
+       DATA >0352                                    ;A4C4 constant 850
+       DATA >4553                                    ;A4C6 constant, bytes 69 and 83
+*
+* --- COMMAND_NAME_RUN
+COMMAND_NAME_RUN
+       DATA COMMAND_NAME_SAVE                        ;A4C8 address of COMMAND_NAME_SAVE
+       DATA RUN_RUN_COMMAND                          ;A4CA address of RUN_RUN_COMMAND
+       DATA >0352                                    ;A4CC constant 850
+       DATA >554E                                    ;A4CE constant, bytes 85 and 78
+*
+* --- COMMAND_NAME_SAVE
+COMMAND_NAME_SAVE
+       DATA COMMAND_NAME_SIZE                        ;A4D0 address of COMMAND_NAME_SIZE
+       DATA PROGSAVE_SAVE_COMMAND                    ;A4D2 address of PROGSAVE_SAVE_COMMAND
+       DATA >0453                                    ;A4D4 constant, bytes 4 and 83
+       DATA >4156                                    ;A4D6 constant, bytes 65 and 86
+       DATA >4500                                    ;A4D8 constant, bytes 69 and 0
+*
+* --- COMMAND_NAME_SIZE
+COMMAND_NAME_SIZE
+       DATA COMMAND_NAME_CHDIR                       ;A4DA address of COMMAND_NAME_CHDIR
+       DATA STARTUP_SIZE_COMMAND                     ;A4DC address of STARTUP_SIZE_COMMAND
+       DATA >0453                                    ;A4DE constant, bytes 4 and 83
+       DATA >495A                                    ;A4E0 constant, bytes 73 and 90
+       DATA >4500                                    ;A4E2 constant, bytes 69 and 0
+*
+* --- COMMAND_NAME_CHDIR
+COMMAND_NAME_CHDIR
+       DATA COMMAND_NAME_PWD                         ;A4E4 address of COMMAND_NAME_PWD
+       DATA PROGFILE_CHDIR_COMMAND                   ;A4E6 address of PROGFILE_CHDIR_COMMAND
+       DATA >0543                                    ;A4E8 constant, bytes 5 and 67
+       DATA >4844                                    ;A4EA constant, bytes 72 and 68
+       DATA >4952                                    ;A4EC constant, bytes 73 and 82
+*
+* --- COMMAND_NAME_PWD
+COMMAND_NAME_PWD
+       DATA >0000                                    ;A4EE constant 0
+       DATA PROGFILE_PWD_COMMAND                     ;A4F0 address of PROGFILE_PWD_COMMAND
+       DATA >0350                                    ;A4F2 constant 848
+COMMAND_TEXT_WD0_9
+       TEXT 'WD0:,-"9.'                              ;A4F4 text
+       BYTE >00                                      ;A4FD byte value 0
+*
+* --- COMMAND_EXECUTE
+* Look up the first word of the line and carry out the command. CARTVARS_IO_ERROR = 1 if it is none
+* Called from 1 place
+COMMAND_EXECUTE
+       DECT R10                                      ;A4FE make room on the return stack
+       MOV  R11,*R10                                 ;A500 save the return address
+       CLR  R0                                       ;A502 R0 = 0
+       MOV  @CARTVARS_WORD_1,R1                      ;A504 copy CARTVARS_WORD_1 to R1
+       LI   R2,COMMAND_NAME_BYE                      ;A508 R2 = address of COMMAND_NAME_BYE
+       JMP  COMMAND_EXECUTE_A51C                     ;A50C go to COMMAND_EXECUTE_A51C
+COMMAND_EXECUTE_LOOP
+       MOV  *R2,R2                                   ;A50E copy the value at R2 to R2
+       JNE  COMMAND_EXECUTE_A51C                     ;A510 if not equal (or not zero), go to COMMAND_EXECUTE_A51C
+       CLR  @CARTVARS_IO_ERROR                       ;A512 CARTVARS_IO_ERROR = 0
+       INC  @CARTVARS_IO_ERROR                       ;A516 add 1 to CARTVARS_IO_ERROR
+       JMP  COMMAND_EXECUTE_RETURN                   ;A51A go to COMMAND_EXECUTE_RETURN
+COMMAND_EXECUTE_A51C
+       MOV  R1,R3                                    ;A51C copy R1 to R3
+       MOV  R2,R4                                    ;A51E copy R2 to R4
+       AI   R4,>0004                                 ;A520 add >0004 (4) to R4
+       CB   *R3+,*R4                                 ;A524 compare the byte at R3 (then step R3) with the value at R4
+       JNE  COMMAND_EXECUTE_LOOP                     ;A526 if not equal (or not zero), go to COMMAND_EXECUTE_LOOP
+       MOVB *R4+,R5                                  ;A528 copy the byte at R4 (then step R4) to R5
+       SRL  R5,8                                     ;A52A shift R5 right by 8 bits
+COMMAND_EXECUTE_LOOP2
+       MOVB *R3+,R0                                  ;A52C copy the byte at R3 (then step R3) to R0
+       CI   R0,>6100                                 ;A52E compare R0 with >6100
+       JLT  COMMAND_EXECUTE_A53E                     ;A532 if less, signed, go to COMMAND_EXECUTE_A53E
+       CI   R0,>7A00                                 ;A534 compare R0 with >7A00
+       JGT  COMMAND_EXECUTE_A53E                     ;A538 if greater, signed, go to COMMAND_EXECUTE_A53E
+       ANDI R0,>5F00                                 ;A53A keep only bits >5F00 of R0
+COMMAND_EXECUTE_A53E
+       CB   R0,*R4+                                  ;A53E compare byte R0 with the value at R4 (then step R4)
+       JNE  COMMAND_EXECUTE_LOOP                     ;A540 if not equal (or not zero), go to COMMAND_EXECUTE_LOOP
+       DEC  R5                                       ;A542 subtract 1 from R5
+       JNE  COMMAND_EXECUTE_LOOP2                    ;A544 if not equal (or not zero), go to COMMAND_EXECUTE_LOOP2
+       MOV  @>0002(R2),R11                           ;A546 copy the field at R2+2 to R11
+       BL   *R11                                     ;A54A call the routine at R11
+       CLR  @CARTVARS_IO_ERROR                       ;A54C CARTVARS_IO_ERROR = 0
+COMMAND_EXECUTE_RETURN
+       MOV  *R10+,R11                                ;A550 restore the return address
+       B    *R11                                     ;A552 return to the caller
+*
+* --- COMMAND_SPLIT_LINE
+* Split the typed line into words
+* Called from 1 place
+COMMAND_SPLIT_LINE
+       DECT R10                                      ;A554 make room on the return stack
+       MOV  R11,*R10                                 ;A556 save the return address
+       CLR  R0                                       ;A558 R0 = 0
+       CLR  R1                                       ;A55A R1 = 0
+       CLR  @CARTVARS_WORD_COUNT                     ;A55C CARTVARS_WORD_COUNT = 0
+       CLR  @CARTVARS_INPUT_INDEX                    ;A560 CARTVARS_INPUT_INDEX = 0
+       LI   R4,>7CF8                                 ;A564 R4 = address of the line buffer
+       MOV  R4,R5                                    ;A568 copy R4 to R5
+       CLR  R6                                       ;A56A R6 = 0
+       CLR  R7                                       ;A56C R7 = 0
+       MOV  R4,@CARTVARS_WORD_1(R6)                  ;A56E copy R4 to entry R6 of CARTVARS_WORD_1
+       INC  R4                                       ;A572 add 1 to R4
+       BL   @COMMAND_SKIP_SEPARATORS                 ;A574 call COMMAND_SKIP_SEPARATORS
+       JMP  COMMAND_SPLIT_LINE_CLEAR_CHAT            ;A578 go to COMMAND_SPLIT_LINE_CLEAR_CHAT
+       JMP  COMMAND_SPLIT_LINE_A588                  ;A57A go to COMMAND_SPLIT_LINE_A588
+COMMAND_SPLIT_LINE_LOOP
+       BL   @COMMAND_READ_INPUT_CHAR                 ;A57C call COMMAND_READ_INPUT_CHAR
+       JMP  COMMAND_SPLIT_LINE_A58E                  ;A580 go to COMMAND_SPLIT_LINE_A58E
+       BL   @COMMAND_TEST_SEPARATOR                  ;A582 call COMMAND_TEST_SEPARATOR
+       JMP  COMMAND_SPLIT_LINE_A590                  ;A586 go to COMMAND_SPLIT_LINE_A590
+COMMAND_SPLIT_LINE_A588
+       MOVB R1,*R4+                                  ;A588 copy byte R1 to the value at R4 (then step R4)
+       INC  R0                                       ;A58A add 1 to R0
+       JMP  COMMAND_SPLIT_LINE_LOOP                  ;A58C go to COMMAND_SPLIT_LINE_LOOP
+COMMAND_SPLIT_LINE_A58E
+       SETO R7                                       ;A58E R7 = >FFFF (all bits on)
+COMMAND_SPLIT_LINE_A590
+       MOV  R0,R0                                    ;A590 test R0 against zero
+       JEQ  COMMAND_SPLIT_LINE_A5A6                  ;A592 if equal (or zero), go to COMMAND_SPLIT_LINE_A5A6
+       SWPB R0                                       ;A594 swap the two bytes of R0
+       MOVB R0,*R5                                   ;A596 copy byte R0 to the value at R5
+       MOV  R4,R5                                    ;A598 copy R4 to R5
+       INC  @CARTVARS_WORD_COUNT                     ;A59A add 1 to CARTVARS_WORD_COUNT
+       INCT R6                                       ;A59E add 2 to R6
+       MOV  R4,@CARTVARS_WORD_1(R6)                  ;A5A0 copy R4 to entry R6 of CARTVARS_WORD_1
+       INC  R4                                       ;A5A4 add 1 to R4
+COMMAND_SPLIT_LINE_A5A6
+       CLR  R0                                       ;A5A6 R0 = 0
+       MOV  R7,R7                                    ;A5A8 test R7 against zero
+       JEQ  COMMAND_SPLIT_LINE_LOOP                  ;A5AA if equal (or zero), go to COMMAND_SPLIT_LINE_LOOP
+       JMP  COMMAND_SPLIT_LINE_CLEAR_INPUT_INDEX     ;A5AC go to COMMAND_SPLIT_LINE_CLEAR_INPUT_INDEX
+COMMAND_SPLIT_LINE_CLEAR_CHAT
+       CLR  @PAD_CHAT                                ;A5AE PAD_CHAT = 0
+       CLR  @CARTVARS_INPUT_LENGTH                   ;A5B2 CARTVARS_INPUT_LENGTH = 0
+       CLR  @CARTVARS_WORD_COUNT                     ;A5B6 CARTVARS_WORD_COUNT = 0
+COMMAND_SPLIT_LINE_CLEAR_INPUT_INDEX
+       CLR  @CARTVARS_INPUT_INDEX                    ;A5BA CARTVARS_INPUT_INDEX = 0
+       MOV  @CARTVARS_WORD_COUNT,@PAD_CHAT           ;A5BE copy CARTVARS_WORD_COUNT to PAD_CHAT
+       MOV  *R10+,R11                                ;A5C4 restore the return address
+       B    *R11                                     ;A5C6 return to the caller
+*
+* --- COMMAND_READ_INPUT_CHAR
+* Called from 2 places
+COMMAND_READ_INPUT_CHAR
+       C    @CARTVARS_INPUT_INDEX,@CARTVARS_INPUT_LENGTH ;A5C8 compare CARTVARS_INPUT_INDEX with CARTVARS_INPUT_LENGTH
+       JH   COMMAND_READ_INPUT_CHAR_RETURN           ;A5CE if higher, unsigned, go to COMMAND_READ_INPUT_CHAR_RETURN
+       MOV  @CARTVARS_INPUT_INDEX,R2                 ;A5D0 copy CARTVARS_INPUT_INDEX to R2
+       MOVB @CARTVARS_INPUT_BUFFER(R2),R1            ;A5D4 copy byte entry R2 of CARTVARS_INPUT_BUFFER to R1
+       INC  @CARTVARS_INPUT_INDEX                    ;A5D8 add 1 to CARTVARS_INPUT_INDEX
+       INCT R11                                      ;A5DC add 2 to R11
+COMMAND_READ_INPUT_CHAR_RETURN
+       B    *R11                                     ;A5DE return to the caller
+*
+* --- COMMAND_TEST_SEPARATOR
+* Is R1 a character that separates words? If not, return to the second word after the call
+* Called from 2 places
+COMMAND_TEST_SEPARATOR
+       CB   R1,@SYSDATA_SCREEN_BLANK+1               ;A5E0 compare byte R1 with SYSDATA_SCREEN_BLANK+1
+       JEQ  COMMAND_TEST_SEPARATOR_RETURN            ;A5E4 if equal (or zero), go to COMMAND_TEST_SEPARATOR_RETURN
+       CB   R1,@COMMAND_TEXT_WD0_9+3                 ;A5E6 compare byte R1 with COMMAND_TEXT_WD0_9+3
+       JEQ  COMMAND_TEST_SEPARATOR_RETURN            ;A5EA if equal (or zero), go to COMMAND_TEST_SEPARATOR_RETURN
+       CB   R1,@COMMAND_TEXT_WD0_9+6                 ;A5EC compare byte R1 with COMMAND_TEXT_WD0_9+6
+       JEQ  COMMAND_TEST_SEPARATOR_RETURN            ;A5F0 if equal (or zero), go to COMMAND_TEST_SEPARATOR_RETURN
+       CB   R1,@COMMAND_TEXT_WD0_9+4                 ;A5F2 compare byte R1 with COMMAND_TEXT_WD0_9+4
+       JEQ  COMMAND_TEST_SEPARATOR_RETURN            ;A5F6 if equal (or zero), go to COMMAND_TEST_SEPARATOR_RETURN
+       INCT R11                                      ;A5F8 add 2 to R11
+COMMAND_TEST_SEPARATOR_RETURN
+       B    *R11                                     ;A5FA return to the caller
+*
+* --- COMMAND_SKIP_SEPARATORS
+* Go to the next character that is no separator
+* Called from 1 place
+COMMAND_SKIP_SEPARATORS
+       DECT R10                                      ;A5FC make room on the return stack
+       MOV  R11,*R10                                 ;A5FE save the return address
+COMMAND_SKIP_SEPARATORS_LOOP
+       BL   @COMMAND_READ_INPUT_CHAR                 ;A600 call COMMAND_READ_INPUT_CHAR
+       JMP  COMMAND_SKIP_SEPARATORS_RETURN           ;A604 go to COMMAND_SKIP_SEPARATORS_RETURN
+       BL   @COMMAND_TEST_SEPARATOR                  ;A606 call COMMAND_TEST_SEPARATOR
+       JMP  COMMAND_SKIP_SEPARATORS_LOOP             ;A60A go to COMMAND_SKIP_SEPARATORS_LOOP
+       MOV  *R10+,R11                                ;A60C restore the return address
+       INCT R11                                      ;A60E add 2 to R11
+       B    *R11                                     ;A610 return to the caller
+COMMAND_SKIP_SEPARATORS_RETURN
+       MOV  *R10+,R11                                ;A612 restore the return address
+       B    *R11                                     ;A614 return to the caller
+*
+* --- COMMAND_TEST_ALL_DIGITS
+* Called from 6 places
+COMMAND_TEST_ALL_DIGITS
+       MOV  *R9+,R1                                  ;A616 pop from the data stack to R1
+       MOVB *R1+,R2                                  ;A618 copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;A61A shift R2 right by 8 bits
+       JEQ  COMMAND_TEST_ALL_DIGITS_RETURN           ;A61C if equal (or zero), go to COMMAND_TEST_ALL_DIGITS_RETURN
+COMMAND_TEST_ALL_DIGITS_LOOP
+       CB   *R1,@COMMAND_TEXT_WD0_9+2                ;A61E compare the byte at R1 with COMMAND_TEXT_WD0_9+2
+       JLT  COMMAND_TEST_ALL_DIGITS_RETURN           ;A622 if less, signed, go to COMMAND_TEST_ALL_DIGITS_RETURN
+       CB   *R1,@COMMAND_TEXT_WD0_9+7                ;A624 compare the byte at R1 with COMMAND_TEXT_WD0_9+7
+       JGT  COMMAND_TEST_ALL_DIGITS_RETURN           ;A628 if greater, signed, go to COMMAND_TEST_ALL_DIGITS_RETURN
+       INC  R1                                       ;A62A add 1 to R1
+       DEC  R2                                       ;A62C subtract 1 from R2
+       JNE  COMMAND_TEST_ALL_DIGITS_LOOP             ;A62E if not equal (or not zero), go to COMMAND_TEST_ALL_DIGITS_LOOP
+       INCT R11                                      ;A630 add 2 to R11
+COMMAND_TEST_ALL_DIGITS_RETURN
+       B    *R11                                     ;A632 return to the caller
+*
+* --- COMMAND_SET_FILE_NAME
+* Put the file name in the file record, with the default drive before it if needed
+* Called from 4 places
+COMMAND_SET_FILE_NAME
+       DECT R10                                      ;A634 make room on the return stack
+       MOV  R11,*R10                                 ;A636 save the return address
+       MOV  *R9+,R1                                  ;A638 pop from the data stack to R1
+       MOV  R1,R5                                    ;A63A copy R1 to R5
+       MOVB *R1+,R2                                  ;A63C copy the byte at R1 (then step R1) to R2
+       SRL  R2,8                                     ;A63E shift R2 right by 8 bits
+       JEQ  COMMAND_SET_FILE_NAME_CALL_REPORT        ;A640 if equal (or zero), go to COMMAND_SET_FILE_NAME_CALL_REPORT
+       MOV  R2,R6                                    ;A642 copy R2 to R6
+COMMAND_SET_FILE_NAME_LOOP
+       CB   *R1+,@COMMAND_TEXT_WD0_9+8               ;A644 compare the byte at R1 (then step R1) with COMMAND_TEXT_WD0_9+8
+       JEQ  COMMAND_SET_FILE_NAME_CALL_COPY_LOOP     ;A648 if equal (or zero), go to COMMAND_SET_FILE_NAME_CALL_COPY_LOOP
+       DEC  R2                                       ;A64A subtract 1 from R2
+       JNE  COMMAND_SET_FILE_NAME_LOOP               ;A64C if not equal (or not zero), go to COMMAND_SET_FILE_NAME_LOOP
+       LI   R3,SYSDATA_VAR_60CC                      ;A64E R3 = address of SYSDATA_VAR_60CC
+       MOVB *R3,R2                                   ;A652 copy the byte at R3 to R2
+       SRL  R2,8                                     ;A654 shift R2 right by 8 bits
+       INC  R2                                       ;A656 add 1 to R2
+       LI   R0,SYSDATA_PAB_NAME_LENGTH+1             ;A658 R0 = address of SYSDATA_PAB_NAME_LENGTH+1
+       BL   @MOVE_COPY_LOOP                          ;A65C call MOVE_COPY_LOOP
+       MOV  R5,R3                                    ;A660 copy R5 to R3
+       INC  R3                                       ;A662 add 1 to R3
+       MOV  R6,R2                                    ;A664 copy R6 to R2
+       BL   @MOVE_COPY_LOOP                          ;A666 call MOVE_COPY_LOOP
+       SWPB R6                                       ;A66A swap the two bytes of R6
+       AB   R6,@SYSDATA_PAB_NAME_LENGTH+1            ;A66C add byte R6 to SYSDATA_PAB_NAME_LENGTH+1
+COMMAND_SET_FILE_NAME_LOOP2
+       MOVB @SYSDATA_PAB_NAME_LENGTH+1,R6            ;A670 copy byte SYSDATA_PAB_NAME_LENGTH+1 to R6
+       SRL  R6,8                                     ;A674 shift R6 right by 8 bits
+       AI   R6,>000A                                 ;A676 add >000A (10) to R6
+       MOV  R6,@SYSDATA_VAR_60E6                     ;A67A copy R6 to SYSDATA_VAR_60E6
+       MOV  *R10+,R11                                ;A67E restore the return address
+       B    *R11                                     ;A680 return to the caller
+COMMAND_SET_FILE_NAME_CALL_REPORT
+       LI   R0,>3200                                 ;A682 error number: INVALID FILE NAME
+       BL   @ERROR_REPORT                            ;A686 call ERROR_REPORT
+COMMAND_SET_FILE_NAME_CALL_COPY_LOOP
+       MOV  R5,R3                                    ;A68A copy R5 to R3
+       LI   R0,SYSDATA_PAB_NAME_LENGTH+1             ;A68C R0 = address of SYSDATA_PAB_NAME_LENGTH+1
+       MOV  R6,R2                                    ;A690 copy R6 to R2
+       INC  R2                                       ;A692 add 1 to R2
+       BL   @MOVE_COPY_LOOP                          ;A694 call MOVE_COPY_LOOP
+       JMP  COMMAND_SET_FILE_NAME_LOOP2              ;A698 go to COMMAND_SET_FILE_NAME_LOOP2
+*
+* --- COMMAND_READ_START_AND_STEP
+* Read two numbers, such as start and step. Standard: 100 and 10
+* Called from 2 places
+COMMAND_READ_START_AND_STEP
+       DECT R10                                      ;A69A make room on the return stack
+       MOV  R11,*R10                                 ;A69C save the return address
+       MOV  @INTTEXT_DATA_78C8,@PAD_LINE_NUMBER      ;A69E copy INTTEXT_DATA_78C8 to PAD_LINE_NUMBER [>0064]
+       MOV  @INTTEXT_DATA_78CA,@PAD_LINE_STEP        ;A6A4 copy INTTEXT_DATA_78CA to PAD_LINE_STEP [>000A]
+       DEC  @CARTVARS_WORD_COUNT                     ;A6AA subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  COMMAND_READ_START_AND_STEP_RETURN       ;A6AE if equal (or zero), go to COMMAND_READ_START_AND_STEP_RETURN
+       LI   R15,>0002                                ;A6B0 R15 = >0002 (2)
+       BL   @LIST_READ_LINE_NUMBER                   ;A6B4 call LIST_READ_LINE_NUMBER
+       JMP  COMMAND_READ_START_AND_STEP_A6E8         ;A6B8 go to COMMAND_READ_START_AND_STEP_A6E8
+       MOV  @PAD_LENGTH,R0                           ;A6BA copy PAD_LENGTH to R0
+       JEQ  COMMAND_READ_START_AND_STEP_A6C8         ;A6BE if equal (or zero), go to COMMAND_READ_START_AND_STEP_A6C8
+       MOV  @PAD_FAC,@PAD_LINE_NUMBER                ;A6C0 copy PAD_FAC to PAD_LINE_NUMBER
+       JEQ  RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER  ;A6C6 if equal (or zero), go to RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+COMMAND_READ_START_AND_STEP_A6C8
+       DEC  @CARTVARS_WORD_COUNT                     ;A6C8 subtract 1 from CARTVARS_WORD_COUNT
+       JEQ  COMMAND_READ_START_AND_STEP_RETURN       ;A6CC if equal (or zero), go to COMMAND_READ_START_AND_STEP_RETURN
+       INCT R15                                      ;A6CE add 2 to R15
+       BL   @LIST_READ_LINE_NUMBER                   ;A6D0 call LIST_READ_LINE_NUMBER
+       JMP  COMMAND_READ_START_AND_STEP_A6E8         ;A6D4 go to COMMAND_READ_START_AND_STEP_A6E8
+       MOV  @PAD_LENGTH,R0                           ;A6D6 copy PAD_LENGTH to R0
+       JEQ  COMMAND_READ_START_AND_STEP_RETURN       ;A6DA if equal (or zero), go to COMMAND_READ_START_AND_STEP_RETURN
+       MOV  @PAD_FAC,@PAD_LINE_STEP                  ;A6DC copy PAD_FAC to PAD_LINE_STEP
+       JEQ  RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER  ;A6E2 if equal (or zero), go to RESEQUENCE_RENUMBER_ERR_BAD_LINE_NUMBER
+COMMAND_READ_START_AND_STEP_RETURN
+       MOV  *R10+,R11                                ;A6E4 restore the return address
+       B    *R11                                     ;A6E6 return to the caller
+COMMAND_READ_START_AND_STEP_A6E8
+       LI   R0,>3300                                 ;A6E8 error number: ARGUMENT NOT NUMERIC
+       JMP  RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR ;A6EC go to RESEQUENCE_ERR_NO_PROGRAM_PRESENT_RAISE_ERROR
+COMMAND_DATA_A6EE
+       DATA >838A                                    ;A6EE constant, bytes 131 and 138
+COMMAND_DATA_A6F0
+       DATA >939A                                    ;A6F0 constant, bytes 147 and 154
+COMMAND_DATA_A6F2
+       DATA >A3C7                                    ;A6F2 constant, bytes 163 and 199
+COMMAND_DATA_A6F4
+       DATA >C8C9                                    ;A6F4 constant, bytes 200 and 201
+COMMAND_DATA_A6F6
+       DATA >F202                                    ;A6F6 constant, bytes 242 and 2
+COMMAND_DATA_A6F8
+       DATA >7FFF                                    ;A6F8 constant, bytes 127 and 255

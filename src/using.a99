@@ -1,0 +1,298 @@
+* ======================================================================
+* Module USING - PRINT USING and DISPLAY USING
+* Myarc Extended BASIC II v2.12.  Segment bank3lo: bank 3, low half, from >2808
+*
+* Reads the image and fills the values into its fields.
+*
+* Routines:
+*   USING_READ_IMAGE
+*   USING_COPY_IMAGE
+*   USING_FIND_FIELD_START
+*   USING_FILL_IN_VALUE
+*   USING_COUNT_NUMBER_SIGNS
+*   USING_EXPECT_BUFFER_CHAR
+*   USING_ERR_IMAGE_EXIT
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- USING_READ_IMAGE
+* Read USING and its image: a string, or the line number of an IMAGE
+* Called from 1 place
+USING_READ_IMAGE
+       DECT R10                                      ;2808 make room on the return stack
+       MOV  R11,*R10                                 ;280A save the return address
+       BL   @VALUE_EXPECT_TOKEN                      ;280C call VALUE_EXPECT_TOKEN
+USING_DATA_2810
+       DATA >ED00                                    ;2810 inline: require token >ED (USING)
+       CB   R8,@FILEIO_DATA_2206+1                   ;2812 compare byte R8 with FILEIO_DATA_2206+1 [>C9]
+       JEQ  USING_READ_IMAGE_CALL_FETCH_NEXT         ;2816 if equal (or zero), go to USING_READ_IMAGE_CALL_FETCH_NEXT
+       BL   @PARSE_EXPRESSION                        ;2818 call PARSE_EXPRESSION
+       DATA >B500                                    ;281C inline: stop at token >B5 (:) or lower priority
+       CB   @SYSDATA_TYPE_STRING,@PAD_FAC+2          ;281E compare byte SYSDATA_TYPE_STRING with PAD_FAC+2 [>65]
+       JNE  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;2824 if not equal (or not zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       MOV  @PAD_FAC+6,R2                            ;2826 copy PAD_FAC+6 to R2
+       INC  R2                                       ;282A add 1 to R2
+       MOV  @PAD_FAC+4,R0                            ;282C copy PAD_FAC+4 to R0
+       DEC  R0                                       ;2830 subtract 1 from R0
+       LI   R1,>7DFA                                 ;2832 R1 = address of the text buffer
+       BL   @BANKCALL_INDEXED                        ;2836 call BANKCALL_INDEXED
+       DATA >1223                                    ;283A inline: call BANKCOPY_COPY_BYTES in bank 2
+       JMP  USING_READ_IMAGE_2894                    ;283C go to USING_READ_IMAGE_2894
+USING_READ_IMAGE_CALL_FETCH_NEXT
+       BL   @TOKEN_FETCH_NEXT                        ;283E call TOKEN_FETCH_NEXT
+       MOVB R8,@PAD_FAC                              ;2842 copy byte R8 to PAD_FAC
+       BL   @TOKEN_FETCH_NEXT                        ;2846 call TOKEN_FETCH_NEXT
+       MOVB R8,@PAD_FAC+1                            ;284A copy byte R8 to PAD_FAC+1
+       MOV  @PAD_LINE_PTR,R7                         ;284E copy PAD_LINE_PTR to R7
+       BL   @BANKCALL_INDEXED                        ;2852 call BANKCALL_INDEXED
+       DATA >1705                                    ;2856 inline: call LINEFIND_SEARCH (no bank change)
+       MOV  @PAD_LINE_PTR,R0                         ;2858 copy PAD_LINE_PTR to R0
+       MOV  R7,@PAD_LINE_PTR                         ;285C copy R7 to PAD_LINE_PTR
+       MOV  R0,R0                                    ;2860 test R0 against zero
+       JEQ  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;2862 if equal (or zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       INCT R0                                       ;2864 add 2 to R0
+       BL   @BANKCALL_INDEXED                        ;2866 call BANKCALL_INDEXED
+       DATA >1024                                    ;286A inline: call BANKCOPY_READ_WORD in bank 0
+       MOV  R1,R0                                    ;286C copy R1 to R0
+       LI   R1,>7DF8                                 ;286E R1 = >7DF8
+       LI   R2,>0102                                 ;2872 R2 = >0102 (258)
+       BL   @BANKCALL_INDEXED                        ;2876 call BANKCALL_INDEXED
+       DATA >1023                                    ;287A inline: call BANKCOPY_COPY_BYTES in bank 0
+       CB   @>7DF8,@FILEIO_DATA_219A+1               ;287C compare byte >7DF8 with FILEIO_DATA_219A+1 [>A3]
+       JNE  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;2882 if not equal (or not zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       MOVB @>7DFA,R3                                ;2884 copy byte >7DFA to R3
+       SRL  R3,8                                     ;2888 shift R3 right by 8 bits
+       MOV  R3,@PAD_FAC+6                            ;288A copy R3 to PAD_FAC+6
+       CLR  R8                                       ;288E R8 = 0
+       BL   @TOKEN_FETCH_NEXT                        ;2890 call TOKEN_FETCH_NEXT
+USING_READ_IMAGE_2894
+       CB   R8,@PRINT_DATA_23AE                      ;2894 compare byte R8 with PRINT_DATA_23AE [>B5 :]
+       JEQ  USING_READ_IMAGE_GET_FAC2                ;2898 if equal (or zero), go to USING_READ_IMAGE_GET_FAC2
+       BL   @VALUE_TEST_STATEMENT_END                ;289A call VALUE_TEST_STATEMENT_END
+       JEQ  USING_READ_IMAGE_GET_FAC                 ;289E if equal (or zero), go to USING_READ_IMAGE_GET_FAC
+       B    @FILEIO_ERR_SYNTAX_EXIT                  ;28A0 go to FILEIO_ERR_SYNTAX_EXIT
+USING_READ_IMAGE_GET_FAC
+       MOV  @PAD_FAC+6,R0                            ;28A4 copy PAD_FAC+6 to R0
+       JNE  USING_READ_IMAGE_GET_FAC3                ;28A8 if not equal (or not zero), go to USING_READ_IMAGE_GET_FAC3
+       INCT R10                                      ;28AA add 2 to R10
+       B    @PRINT_PRINT_STATEMENT_25BC              ;28AC go to PRINT_PRINT_STATEMENT_25BC
+USING_READ_IMAGE_GET_FAC2
+       MOV  @PAD_FAC+6,R0                            ;28B0 copy PAD_FAC+6 to R0
+       JEQ  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;28B4 if equal (or zero), go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       LI   R1,>7DFB                                 ;28B6 R1 = >7DFB
+USING_READ_IMAGE_LOOP
+       CB   *R1+,@USING_DATA_2A56                    ;28BA compare the byte at R1 (then step R1) with USING_DATA_2A56 [>23 '#']
+       JEQ  USING_READ_IMAGE_28C8                    ;28BE if equal (or zero), go to USING_READ_IMAGE_28C8
+       DEC  R0                                       ;28C0 subtract 1 from R0
+       JNE  USING_READ_IMAGE_LOOP                    ;28C2 if not equal (or not zero), go to USING_READ_IMAGE_LOOP
+USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       BL   @USING_ERR_IMAGE_EXIT                    ;28C4 call USING_ERR_IMAGE_EXIT
+USING_READ_IMAGE_28C8
+       LI   R8,>B300                                 ;28C8 R8 = >B300
+USING_READ_IMAGE_GET_FAC3
+       MOV  @PAD_FAC+6,R15                           ;28CC copy PAD_FAC+6 to R15
+USING_READ_IMAGE_RETURN
+       MOV  *R10+,R11                                ;28D0 restore the return address
+       B    *R11                                     ;28D2 return to the caller
+*
+* --- USING_COPY_IMAGE
+* Copy the image to the buffer where the values are filled in
+* Called from 2 places
+USING_COPY_IMAGE
+       DECT R10                                      ;28D4 make room on the return stack
+       MOV  R11,*R10                                 ;28D6 save the return address
+       MOVB @>7DFA,R2                                ;28D8 copy byte >7DFA to R2
+       SRL  R2,8                                     ;28DC shift R2 right by 8 bits
+       CI   R2,>00FF                                 ;28DE compare R2 with >00FF (255)
+       JGT  USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT     ;28E2 if greater, signed, go to USING_READ_IMAGE_CALL_ERR_IMAGE_EXIT
+       INC  R2                                       ;28E4 add 1 to R2
+       LI   R0,>7DFA                                 ;28E6 R0 = address of the text buffer
+       LI   R1,>7EFA                                 ;28EA R1 = address of the second text buffer
+       BL   @BANKCALL_INDEXED                        ;28EE call BANKCALL_INDEXED
+       DATA >1223                                    ;28F2 inline: call BANKCOPY_COPY_BYTES in bank 2
+       JMP  USING_READ_IMAGE_RETURN                  ;28F4 go to USING_READ_IMAGE_RETURN
+*
+* --- USING_FIND_FIELD_START
+* Step back over a point and a sign in front of the first #
+* Called from 1 place
+USING_FIND_FIELD_START
+       DECT R10                                      ;28F6 make room on the return stack
+       MOV  R11,*R10                                 ;28F8 save the return address
+       MOV  R14,R0                                   ;28FA copy R14 to R0
+       AI   R0,>7EFA                                 ;28FC add >7EFA to R0
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2900 call USING_EXPECT_BUFFER_CHAR
+       DATA >2E6B                                    ;2904 inline: argument for the call above
+       JNE  USING_FIND_FIELD_START_EXPECT_BUFFER_CHAR ;2906 if not equal (or not zero), go to USING_FIND_FIELD_START_EXPECT_BUFFER_CHAR
+       DEC  R0                                       ;2908 subtract 1 from R0
+USING_FIND_FIELD_START_EXPECT_BUFFER_CHAR
+       BL   @USING_EXPECT_BUFFER_CHAR                ;290A call USING_EXPECT_BUFFER_CHAR
+USING_DATA_290E
+       DATA >2B2A                                    ;290E inline: argument for the call above
+       JEQ  USING_FIND_FIELD_START_291C              ;2910 if equal (or zero), go to USING_FIND_FIELD_START_291C
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2912 call USING_EXPECT_BUFFER_CHAR
+USING_DATA_2916
+       DATA >2D06                                    ;2916 inline: argument for the call above
+       JEQ  USING_FIND_FIELD_START_291C              ;2918 if equal (or zero), go to USING_FIND_FIELD_START_291C
+       INC  R0                                       ;291A add 1 to R0
+USING_FIND_FIELD_START_291C
+       AI   R0,>8105                                 ;291C add >8105 to R0
+       MOV  R0,R14                                   ;2920 copy R0 to R14
+       JMP  USING_READ_IMAGE_RETURN                  ;2922 go to USING_READ_IMAGE_RETURN
+*
+* --- USING_FILL_IN_VALUE
+* Put the next value into its field of the image
+* Called from 1 place
+USING_FILL_IN_VALUE
+       DECT R10                                      ;2924 make room on the return stack
+       MOV  R11,*R10                                 ;2926 save the return address
+       BL   @TOKEN_FETCH_NEXT                        ;2928 call TOKEN_FETCH_NEXT
+       BL   @PARSE_EXPRESSION                        ;292C call PARSE_EXPRESSION
+       DATA >B500                                    ;2930 inline: stop at token >B5 (:) or lower priority
+       LI   R0,PAD_FAC+8                             ;2932 R0 = address of PAD_FAC+8
+       CLR  *R0+                                     ;2936 the value at R0 (then step R0) = 0
+       CLR  *R0+                                     ;2938 the value at R0 (then step R0) = 0
+       CLR  *R0                                      ;293A the value at R0 = 0
+       MOV  R14,R0                                   ;293C copy R14 to R0
+       AI   R0,>7EFB                                 ;293E add >7EFB to R0
+       MOV  R0,R2                                    ;2942 copy R0 to R2
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2944 call USING_EXPECT_BUFFER_CHAR
+USING_DATA_2948
+       DATA >2E08                                    ;2948 inline: argument for the call above
+       JEQ  USING_FILL_IN_VALUE_CLEAR_FAC            ;294A if equal (or zero), go to USING_FILL_IN_VALUE_CLEAR_FAC
+       BL   @USING_EXPECT_BUFFER_CHAR                ;294C call USING_EXPECT_BUFFER_CHAR
+USING_DATA_2950
+       DATA >2E0A                                    ;2950 inline: argument for the call above
+USING_FILL_IN_VALUE_2952
+       JNE  USING_FILL_IN_VALUE_EXPECT_BUFFER_CHAR   ;2952 if not equal (or not zero), go to USING_FILL_IN_VALUE_EXPECT_BUFFER_CHAR
+       SOCB @DISPLAYOPT_DATA_26F0,@PAD_FAC_ERROR+1   ;2954 turn on bits of byte DISPLAYOPT_DATA_26F0 in PAD_FAC_ERROR+1 [>02]
+USING_FILL_IN_VALUE_EXPECT_BUFFER_CHAR
+       BL   @USING_EXPECT_BUFFER_CHAR                ;295A call USING_EXPECT_BUFFER_CHAR
+USING_DATA_295E
+       DATA >2B0E                                    ;295E inline: argument for the call above
+       JNE  USING_FILL_IN_VALUE_2968                 ;2960 if not equal (or not zero), go to USING_FILL_IN_VALUE_2968
+       SOCB @USING_DATA_2916+1,@PAD_FAC_ERROR+1      ;2962 turn on bits of byte USING_DATA_2916+1 in PAD_FAC_ERROR+1 [>06]
+USING_FILL_IN_VALUE_2968
+       BL   @USING_COUNT_NUMBER_SIGNS                ;2968 call USING_COUNT_NUMBER_SIGNS
+       MOVB @PAD_FAC+9,@PAD_FAC12                    ;296C copy byte PAD_FAC+9 to PAD_FAC12
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2972 call USING_EXPECT_BUFFER_CHAR
+USING_DATA_2976
+       DATA >2E01                                    ;2976 inline: argument for the call above
+       JNE  USING_FILL_IN_VALUE_2992                 ;2978 if not equal (or not zero), go to USING_FILL_IN_VALUE_2992
+USING_FILL_IN_VALUE_CLEAR_FAC
+       CLR  @PAD_FAC+8                               ;297A PAD_FAC+8 = 0
+       BL   @USING_COUNT_NUMBER_SIGNS                ;297E call USING_COUNT_NUMBER_SIGNS
+       MOVB @PAD_FAC+9,@PAD_FAC12+1                  ;2982 copy byte PAD_FAC+9 to PAD_FAC12+1
+       AB   @PAD_FAC12,@PAD_FAC+9                    ;2988 add byte PAD_FAC12 to PAD_FAC+9
+       DEC  @PAD_FAC+8                               ;298E subtract 1 from PAD_FAC+8
+USING_FILL_IN_VALUE_2992
+       LI   R4,>0004                                 ;2992 R4 = >0004 (4)
+       MOV  R0,R5                                    ;2996 copy R0 to R5
+USING_FILL_IN_VALUE_LOOP
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2998 call USING_EXPECT_BUFFER_CHAR
+       DATA >5E20                                    ;299C inline: argument for the call above
+       JNE  USING_FILL_IN_VALUE_CHECK_FAC_TYPE       ;299E if not equal (or not zero), go to USING_FILL_IN_VALUE_CHECK_FAC_TYPE
+       INC  R0                                       ;29A0 add 1 to R0
+       DEC  R4                                       ;29A2 subtract 1 from R4
+       JNE  USING_FILL_IN_VALUE_LOOP                 ;29A4 if not equal (or not zero), go to USING_FILL_IN_VALUE_LOOP
+       MOV  R0,R5                                    ;29A6 copy R0 to R5
+       SOCB @USING_DATA_2948+1,@PAD_FAC_ERROR+1      ;29A8 turn on bits of byte USING_DATA_2948+1 in PAD_FAC_ERROR+1 [>08]
+       BL   @USING_EXPECT_BUFFER_CHAR                ;29AE call USING_EXPECT_BUFFER_CHAR
+USING_DATA_29B2
+       DATA >5E80                                    ;29B2 inline: argument for the call above
+       JNE  USING_FILL_IN_VALUE_CHECK_FAC_TYPE       ;29B4 if not equal (or not zero), go to USING_FILL_IN_VALUE_CHECK_FAC_TYPE
+       SOCB @USING_FILL_IN_VALUE_2952,@PAD_FAC_ERROR+1 ;29B6 turn on bits of byte USING_FILL_IN_VALUE_2952 in PAD_FAC_ERROR+1
+       INC  R5                                       ;29BC add 1 to R5
+USING_FILL_IN_VALUE_CHECK_FAC_TYPE
+       MOV  R5,R0                                    ;29BE copy R5 to R0
+       CB   @PAD_FAC+2,@SYSDATA_TYPE_INTEGER         ;29C0 compare byte PAD_FAC+2 with SYSDATA_TYPE_INTEGER [>64]
+       JH   USING_FILL_IN_VALUE_CHECK_FAC2           ;29C6 if higher, unsigned, go to USING_FILL_IN_VALUE_CHECK_FAC2
+       MOVB @PAD_FAC_ERROR+1,R3                      ;29C8 copy byte PAD_FAC_ERROR+1 to R3
+       SRL  R3,10                                    ;29CC shift R3 right by 10 bits
+       JNC  USING_FILL_IN_VALUE_29D4                 ;29CE if carry is clear, go to USING_FILL_IN_VALUE_29D4
+       DEC  @PAD_FAC+8                               ;29D0 subtract 1 from PAD_FAC+8
+USING_FILL_IN_VALUE_29D4
+       SRL  R3,2                                     ;29D4 shift R3 right by 2 bits
+       JNC  USING_FILL_IN_VALUE_CHECK_FAC            ;29D6 if carry is clear, go to USING_FILL_IN_VALUE_CHECK_FAC
+       CB   @PAD_FAC+9,@USING_DATA_2950+1            ;29D8 compare byte PAD_FAC+9 with USING_DATA_2950+1 [>0A]
+       JGT  USING_ERR_IMAGE_EXIT                     ;29DE if greater, signed, go to USING_ERR_IMAGE_EXIT
+       JMP  USING_FILL_IN_VALUE_CALL_NUMBER_TO_TEXT  ;29E0 go to USING_FILL_IN_VALUE_CALL_NUMBER_TO_TEXT
+USING_FILL_IN_VALUE_CHECK_FAC
+       CB   @PAD_FAC+9,@USING_DATA_295E+1            ;29E2 compare byte PAD_FAC+9 with USING_DATA_295E+1 [>0E]
+       JGT  USING_ERR_IMAGE_EXIT                     ;29E8 if greater, signed, go to USING_ERR_IMAGE_EXIT
+USING_FILL_IN_VALUE_CALL_NUMBER_TO_TEXT
+       SOCB @USING_DATA_2976+1,@PAD_FAC_ERROR+1      ;29EA turn on bits of byte USING_DATA_2976+1 in PAD_FAC_ERROR+1 [>01]
+       MOV  R2,R14                                   ;29F0 copy R2 to R14
+       BL   @CONVERT_NUMBER_TO_TEXT                  ;29F2 call CONVERT_NUMBER_TO_TEXT
+       MOVB @PAD_FAC_ERROR+1,R1                      ;29F6 copy byte PAD_FAC_ERROR+1 to R1
+       SRL  R1,8                                     ;29FA shift R1 right by 8 bits
+       AI   R1,>8300                                 ;29FC add >8300 to R1
+       MOVB @PAD_FAC12,R3                            ;2A00 copy byte PAD_FAC12 to R3
+       SRL  R3,8                                     ;2A04 shift R3 right by 8 bits
+       MOV  R14,R2                                   ;2A06 copy R14 to R2
+USING_FILL_IN_VALUE_LOOP2
+       MOVB *R1+,*R2+                                ;2A08 copy the byte at R1 (then step R1) to the value at R2 (then step R2)
+       DEC  R3                                       ;2A0A subtract 1 from R3
+       JNE  USING_FILL_IN_VALUE_LOOP2                ;2A0C if not equal (or not zero), go to USING_FILL_IN_VALUE_LOOP2
+USING_FILL_IN_VALUE_LOOP3
+       MOV  R2,R0                                    ;2A0E copy R2 to R0
+       JMP  USING_FIND_FIELD_START_291C              ;2A10 go to USING_FIND_FIELD_START_291C
+USING_FILL_IN_VALUE_CHECK_FAC2
+       MOV  R0,R1                                    ;2A12 copy R0 to R1
+       S    R2,R1                                    ;2A14 subtract R2 from R1
+       C    R1,@PAD_FAC+6                            ;2A16 compare R1 with PAD_FAC+6
+       JHE  USING_FILL_IN_VALUE_GET_FAC              ;2A1A if higher or same, unsigned, go to USING_FILL_IN_VALUE_GET_FAC
+       MOV  R2,R1                                    ;2A1C copy R2 to R1
+USING_FILL_IN_VALUE_LOOP4
+       MOVB @USING_DATA_290E+1,*R1+                  ;2A1E copy byte USING_DATA_290E+1 to the value at R1 (then step R1) [>2A '*']
+       C    R1,R0                                    ;2A22 compare R1 with R0
+       JNE  USING_FILL_IN_VALUE_LOOP4                ;2A24 if not equal (or not zero), go to USING_FILL_IN_VALUE_LOOP4
+       JMP  USING_FILL_IN_VALUE_LOOP3                ;2A26 go to USING_FILL_IN_VALUE_LOOP3
+USING_FILL_IN_VALUE_GET_FAC
+       MOV  R0,R5                                    ;2A28 copy R0 to R5
+       MOV  R2,R1                                    ;2A2A copy R2 to R1
+       MOV  @PAD_FAC+6,R2                            ;2A2C copy PAD_FAC+6 to R2
+       JEQ  USING_FILL_IN_VALUE_2A3C                 ;2A30 if equal (or zero), go to USING_FILL_IN_VALUE_2A3C
+       MOV  @PAD_FAC+4,R0                            ;2A32 copy PAD_FAC+4 to R0
+       BL   @BANKCALL_INDEXED                        ;2A36 call BANKCALL_INDEXED
+       DATA >1223                                    ;2A3A inline: call BANKCOPY_COPY_BYTES in bank 2
+USING_FILL_IN_VALUE_2A3C
+       MOV  R1,R2                                    ;2A3C copy R1 to R2
+USING_FILL_IN_VALUE_LOOP5
+       C    R2,R5                                    ;2A3E compare R2 with R5
+       JEQ  USING_FILL_IN_VALUE_LOOP3                ;2A40 if equal (or zero), go to USING_FILL_IN_VALUE_LOOP3
+       MOVB @SYSDATA_SCREEN_BLANK+1,*R2+             ;2A42 copy byte SYSDATA_SCREEN_BLANK+1 to the value at R2 (then step R2)
+       JMP  USING_FILL_IN_VALUE_LOOP5                ;2A46 go to USING_FILL_IN_VALUE_LOOP5
+*
+* --- USING_COUNT_NUMBER_SIGNS
+* Count the # signs that follow
+* Called from 2 places
+USING_COUNT_NUMBER_SIGNS
+       DECT R10                                      ;2A48 make room on the return stack
+       MOV  R11,*R10                                 ;2A4A save the return address
+USING_COUNT_NUMBER_SIGNS_LOOP
+       INC  @PAD_FAC+8                               ;2A4C add 1 to PAD_FAC+8
+       INC  R0                                       ;2A50 add 1 to R0
+       BL   @USING_EXPECT_BUFFER_CHAR                ;2A52 call USING_EXPECT_BUFFER_CHAR
+USING_DATA_2A56
+       DATA >2323                                    ;2A56 inline: argument for the call above
+       JEQ  USING_COUNT_NUMBER_SIGNS_LOOP            ;2A58 if equal (or zero), go to USING_COUNT_NUMBER_SIGNS_LOOP
+USING_COUNT_NUMBER_SIGNS_RETURN
+       MOV  *R10+,R11                                ;2A5A restore the return address
+       B    *R11                                     ;2A5C return to the caller
+*
+* --- USING_EXPECT_BUFFER_CHAR
+* Called from 10 places
+USING_EXPECT_BUFFER_CHAR
+       MOV  *R11+,R3                                 ;2A5E copy the value at R11 (then step R11) to R3
+       CI   R0,>7EFB                                 ;2A60 compare R0 with >7EFB
+       JL   USING_EXPECT_BUFFER_CHAR_RETURN          ;2A64 if lower, unsigned, go to USING_EXPECT_BUFFER_CHAR_RETURN
+       CB   *R0,R3                                   ;2A66 compare the byte at R0 with R3
+USING_EXPECT_BUFFER_CHAR_RETURN
+       B    *R11                                     ;2A68 return to the caller
+*
+* --- USING_ERR_IMAGE_EXIT
+* Called from 1 place
+USING_ERR_IMAGE_EXIT
+       LI   R0,>0A03                                 ;2A6A error number: IMAGE ERROR
+       BL   @ERROR_REPORT                            ;2A6E call ERROR_REPORT

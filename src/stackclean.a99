@@ -1,0 +1,74 @@
+* ======================================================================
+* Module STACKCLEAN - Clean up the value stack after an error
+* Myarc Extended BASIC II v2.12.  Segment bank3hi: bank 3, high half, from >BAA4
+*
+* Removes entries that are no longer valid.
+*
+* Routines:
+*   STACKCLEAN_CLEAN_UP
+*   STACKCLEAN_REMOVE_ENTRY
+*
+* The number after each ; is the address in the original 2.12 program.
+* ======================================================================
+*
+* --- STACKCLEAN_CLEAN_UP
+* Clean up the value stack after an error, and keep what is still needed
+* Called from 1 place
+STACKCLEAN_CLEAN_UP
+       DECT R10                                      ;BAA4 make room on the return stack
+       MOV  R11,*R10                                 ;BAA6 save the return address
+       MOV  @PAD_VALUE_STACK,@PAD_FAC+8              ;BAA8 copy PAD_VALUE_STACK to PAD_FAC+8
+STACKCLEAN_CLEAN_UP_LOOP
+       C    @PAD_FAC+8,@PAD_STACK_BASE               ;BAAE compare PAD_FAC+8 with PAD_STACK_BASE
+       JLE  STACKCLEAN_CLEAN_UP_BB04                 ;BAB4 if lower or same, unsigned, go to STACKCLEAN_CLEAN_UP_BB04
+       MOV  @PAD_FAC+8,R0                            ;BAB6 copy PAD_FAC+8 to R0
+       INCT R0                                       ;BABA add 2 to R0
+       CB   *R0,@BRANCH_DATA_D936+1                  ;BABC compare the byte at R0 with BRANCH_DATA_D936+1 [>67 'g']
+       JEQ  STACKCLEAN_CLEAN_UP_BAF6                 ;BAC0 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BAF6
+       CB   *R0,@OPERATOR_DATA_DB7A+1                ;BAC2 compare the byte at R0 with OPERATOR_DATA_DB7A+1 [>69 'i']
+       JEQ  STACKCLEAN_CLEAN_UP_BAE4                 ;BAC6 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BAE4
+       CB   *R0,@ERRORMSG_DATA_B8FE                  ;BAC8 compare the byte at R0 with ERRORMSG_DATA_B8FE [>6D 'm']
+       JEQ  STACKCLEAN_CLEAN_UP_CLEAR_FAC            ;BACC if equal (or zero), go to STACKCLEAN_CLEAN_UP_CLEAR_FAC
+       CB   *R0,@ERRORMSG_DATA_B8FE+1                ;BACE compare the byte at R0 with ERRORMSG_DATA_B8FE+1 [>6B 'k']
+       JEQ  STACKCLEAN_CLEAN_UP_BADC                 ;BAD2 if equal (or zero), go to STACKCLEAN_CLEAN_UP_BADC
+       S    @SYSDATA_CONST_0008,@PAD_FAC+8           ;BAD4 subtract SYSDATA_CONST_0008 from PAD_FAC+8 [>0008]
+       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BADA go to STACKCLEAN_CLEAN_UP_LOOP
+STACKCLEAN_CLEAN_UP_BADC
+       S    @ERRORMSG_DATA_B8FC,@PAD_FAC+8           ;BADC subtract ERRORMSG_DATA_B8FC from PAD_FAC+8 [>0018]
+       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BAE2 go to STACKCLEAN_CLEAN_UP_LOOP
+STACKCLEAN_CLEAN_UP_BAE4
+       BL   @STACKCLEAN_REMOVE_ENTRY                 ;BAE4 call STACKCLEAN_REMOVE_ENTRY
+       S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;BAE8 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
+       S    @SYSDATA_CONST_0008,@PAD_FAC+8           ;BAEE subtract SYSDATA_CONST_0008 from PAD_FAC+8 [>0008]
+       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BAF4 go to STACKCLEAN_CLEAN_UP_LOOP
+STACKCLEAN_CLEAN_UP_BAF6
+       S    @SYSDATA_CONST_0020,@PAD_FAC+8           ;BAF6 subtract SYSDATA_CONST_0020 from PAD_FAC+8 [>0020]
+       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BAFC go to STACKCLEAN_CLEAN_UP_LOOP
+STACKCLEAN_CLEAN_UP_CLEAR_FAC
+       CLR  @PAD_FAC+4                               ;BAFE PAD_FAC+4 = 0
+       JMP  STACKCLEAN_CLEAN_UP_LOOP                 ;BB02 go to STACKCLEAN_CLEAN_UP_LOOP
+STACKCLEAN_CLEAN_UP_BB04
+       A    @SYSDATA_CONST_0008,@PAD_FAC+8           ;BB04 add SYSDATA_CONST_0008 to PAD_FAC+8 [>0008]
+       JMP  STACKCLEAN_REMOVE_ENTRY_RETURN           ;BB0A go to STACKCLEAN_REMOVE_ENTRY_RETURN
+*
+* --- STACKCLEAN_REMOVE_ENTRY
+* Take one entry out of the value stack
+* Called from 1 place
+STACKCLEAN_REMOVE_ENTRY
+       DECT R10                                      ;BB0C make room on the return stack
+       MOV  R11,*R10                                 ;BB0E save the return address
+       MOV  @PAD_FAC+8,R0                            ;BB10 copy PAD_FAC+8 to R0
+       MOV  R0,R1                                    ;BB14 copy R0 to R1
+       AI   R0,>0008                                 ;BB16 add >0008 (8) to R0
+       MOV  @PAD_VALUE_STACK,R2                      ;BB1A copy PAD_VALUE_STACK to R2
+       AI   R2,>0008                                 ;BB1E add >0008 (8) to R2
+       S    R0,R2                                    ;BB22 subtract R0 from R2
+       SRL  R2,1                                     ;BB24 shift R2 right by 1 bit
+       JEQ  STACKCLEAN_REMOVE_ENTRY_RETURN           ;BB26 if equal (or zero), go to STACKCLEAN_REMOVE_ENTRY_RETURN
+STACKCLEAN_REMOVE_ENTRY_LOOP
+       MOV  *R0+,*R1+                                ;BB28 copy the value at R0 (then step R0) to the value at R1 (then step R1)
+       DEC  R2                                       ;BB2A subtract 1 from R2
+       JNE  STACKCLEAN_REMOVE_ENTRY_LOOP             ;BB2C if not equal (or not zero), go to STACKCLEAN_REMOVE_ENTRY_LOOP
+STACKCLEAN_REMOVE_ENTRY_RETURN
+       MOV  *R10+,R11                                ;BB2E restore the return address
+       B    *R11                                     ;BB30 return to the caller
