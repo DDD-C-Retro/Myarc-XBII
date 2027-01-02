@@ -300,11 +300,11 @@ STARTUP_SIZE_COMMAND_GET_MEMORY_LOW
 STARTUP_TITLE_TEXT
        .ifdef SAMS
        BYTE 25                                       ; length of the title
-       TEXT 'MYARC BASIC V3.01 SAMS ED'              ; title shown at start-up, SAMS card
+       TEXT 'MYARC BASIC V3.02 SAMS ED'              ; title shown at start-up, SAMS card
        EVEN                                          ; code follows
        .else
        BYTE 17                                       ;A356 length of the title
-       TEXT 'MYARC BASIC V3.01'                      ;A357 title shown at start-up
+       TEXT 'MYARC BASIC V3.02'                      ;A357 title shown at start-up
        .endif
 STARTUP_SIZE_COMMAND_A368
        NEG  R0                                       ;A368 negate R0

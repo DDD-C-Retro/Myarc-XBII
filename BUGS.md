@@ -52,6 +52,12 @@ Seen in the original 2.12 in MAME.
 | 47 | `RUN "file"` that cannot be read says `NO PROGRAM PRESENT` | FIXED: the I/O error, as with `OLD` | The result of loading was not reported (`RUN_RUN_COMMAND`, `src/run.a99`). Tests: `mame/features/filelock.bas`, `serbreak.bas` |
 | 48 | `OLD` from a device that reports a device error (6) tries the other kinds of program file as well and shows the error of a later try, `I/O ERROR 26` instead of `56` | FIXED: stops at the device error and shows it | `PROGFILE_LOAD`, `src/progfile.a99`. Test: `mame/features/serbreak.bas` |
 | 49 | CLEAR does not stop `LIST` to a file or device | FIXED: closes the device and stops | The keyboard was read only when listing to the screen (`src/list.a99`). Test: `mame/features/liststop.bas` |
+| 50 | `RANDOMIZE` ignores the number before the decimal point: `RANDOMIZE 1`, `5`, `20000` and `1E5` all give the same numbers, and `2.5` the same as `7.5` | FIXED in 3.02: every number starts its own sequence | The first digits were overwritten, and a whole number was not made real first (`RANDOM_RANDOMIZE_STATEMENT`, `src/random.a99`). Programs with `RANDOMIZE` and a number get other sequences than before; `RND` alone and `RANDOMIZE 0` are the same. The method is that of the MDOS version. Test: `mame/features/randnum.bas` |
+| 51 | After a program line is changed or deleted, a typed `CALL T(4)` of a subprogram in the program, without `RUN`, runs whatever is at its old place: wrong text, `SYNTAX ERROR` | FIXED in 3.02: the subprogram is not known until the next `RUN` | `LINESTORE_STORE_LINE` (`src/linestore.a99`) now empties the list of subprograms. Test: `mame/features/editcall.bas` |
+| 52 | `DEFINT ALL` in a subprogram also counts in all subprograms behind it, and a second one gives `SYNTAX ERROR` | FIXED in 3.02: it counts up to the end of its subprogram | The scan had one standard type for the whole program. Every `SUB` now starts with that of the main program (`PRESCAN_MAIN_TYPE`, `src/prescan.a99`). `DEFINT ALL` in the main program still counts in all subprograms. Test: `mame/features/defsub.bas` |
+| 53 | Leaving a subprogram that was given a whole array writes a 0 to a wrong address (console ROM, so without effect) | FIXED in 3.02 | The type bits of the array were used as an address (`SUBPROGRAM_SUBEXIT_STATEMENT_BY_REFERENCE`, `src/subprogram.a99`). Nothing has to be copied back |
+| 54 | Clearing the value stack also clears the word at >4000, behind its end (ROM of a card, no effect known) | FIXED in 3.02 | End address in `MEMINIT_CLEAR_VALUE_STACK` (`src/meminit.a99`) |
+| 55 | After `BREAK` or CLEAR, a changed or deleted line and then `CON`: the program goes on at a wrong place, for example it ends at once without a message | FIXED in 3.02: `CAN'T CONTINUE` | As number 51: `LINESTORE_STORE_LINE` now forgets where the program stopped. Test: `mame/features/editcon.bas` |
 
 `LIST` forms accepted now: `100-200`, `100-`, `-200`, also with blanks around the minus and after a file name (`LIST "DSK1.X":100-200`), and all the comma forms of 2.12.
 
@@ -80,7 +86,9 @@ Seen in the original 2.12 in MAME.
 **Decision pending (26 December 2026):** should `DEFINT ALL` follow the manual or stay as in 2.12? This is about the first two points below. Until then it works as in 2.12.
 
 - After `DEFINT ALL`, arrays with a `DIM` of their own are still real. The manual says all arrays are whole numbers. Not changed: existing programs may keep fractions in them, or pass them to a subprogram with a real parameter, which would now stop with `INCORRECT ARGUMENT LIST`. `DEFINT DIM` works. Test: `mame/features/defall.bas`
-- `DEFINT ALL` in the main program also counts in the subprograms, and a second `DEFINT ALL` in a subprogram gives `SYNTAX ERROR`. According to the manual each has its own. Not changed for the same reason.
+- `DEFINT ALL` in the main program also counts in the subprograms. According to the manual each has its own. Not changed, because existing programs may rely on it. In a subprogram it follows the manual since 3.02 (number 52): `DEFREAL ALL` there makes its variables real again.
+
+The faults found while porting to MDOS and with the 512K prototype are fixed in 3.02: numbers 50, 51, 53 and 54 above. The MDOS version has its own corrections for 50, 53 and 54.
 
 ## My own mistakes, fixed
 - Builds between the `RPT$` rewrite and 25 December 2026: `RPT$` with a negative number took one entry too many off the value stack. With `ON ERROR` active, that ended a running `FOR` loop or `GOSUB` (`NEXT WITHOUT FOR` or similar later on). 2.12 does not have this fault. Test: `mame/features/strerr.bas`.

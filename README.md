@@ -1,5 +1,5 @@
 # Myarc Extended BASIC II for the TI-99/4A
-Version 3.01. The assembly source of Myarc Extended BASIC II, one module for each function, with a comment on each line.
+Version 3.02. The assembly source of Myarc Extended BASIC II, one module for each function, with a comment on each line.
 
 ## Versions
 | Tag | What it is |
@@ -7,6 +7,7 @@ Version 3.01. The assembly source of Myarc Extended BASIC II, one module for eac
 | `v2.12` | The original 2.12, rebuilt as readable source. Builds the same bytes as the original |
 | `v3.00` | Errors fixed (see `BUGS.md`) and much faster (see `bench/SUMMARY.md`) |
 | `v3.01` | Also for the SAMS memory card, from the same source; the last part of bug 11 fixed |
+| `v3.02` | Errors 50 to 55 fixed (see `BUGS.md`): `RANDOMIZE` with a number, `DEFINT ALL` in a subprogram, typed `CALL` and `CON` after a program line was changed |
 
 ## Build
 Needs Windows, Python 3 and [xdt99](https://github.com/endlos99/xdt99). Tested with xas99 3.4.0 and xdm99 3.5.0.
@@ -93,7 +94,7 @@ A script in `mame/features` with a line `#serial` runs with a TI RS232 card. `ma
 These tests need `mame/roms/ti99_rs232.zip`, the ROM of the TI card. It belongs to TI: do not pass it on with this project.
 
 ## Version number
-The new build calls itself 3.01: the title line is in `src/startup.a99`, the value for `CALL VERSION` (301) in `src/miscfn.a99`. The test tools know that the original says 2.12. A build from `src` that differs from a version given to others should get a new number. New in 3.01: the last part of bug 11 in `BUGS.md`, an old hit that `COINC(ALL)` reported once more. The version for the SAMS card has the same number.
+The new build calls itself 3.02: the title line is in `src/startup.a99`, the value for `CALL VERSION` (302) in `src/miscfn.a99`. The test tools know that the original says 2.12. A build from `src` that differs from a version given to others should get a new number. New in 3.01: the last part of bug 11 in `BUGS.md`, an old hit that `COINC(ALL)` reported once more. New in 3.02: numbers 50 to 55 in `BUGS.md`, the most important being `RANDOMIZE` with a number, `DEFINT ALL` in a subprogram, and a typed `CALL` or `CON` after a program line was changed. The version for the SAMS card has the same number.
 
 ## Start of a statement
 `PARSE_LINE_START` and `PARSE_NEXT_STATEMENT` (`src/parse.a99`) get everything they need in one visit to bank 0: `PROGREAD_LINE_START` reads the entry in the line table, the keyword and

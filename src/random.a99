@@ -10,6 +10,7 @@
 *   RANDOM_RND_FUNCTION
 *   RANDOM_RANDOMIZE_STATEMENT
 *   RANDOM_ADD_RANDOM_DIGITS
+*   RANDOM_STORE_FAC
 *
 * The number after each ; is the address in the original 2.12 program.
 * Lines without a number were added after 2.12.
@@ -87,9 +88,8 @@ RANDOM_RND_FUNCTION
        S    @SYSDATA_CONST_0008,@PAD_VALUE_STACK     ;F2A4 subtract SYSDATA_CONST_0008 from PAD_VALUE_STACK [>0008]
        BL   @ARITH_CALL                              ;F2AA call ARITH_CALL
        DATA >0C00                                    ;F2AE inline: operation 12 (subtract from stack value)
-       LI   R3,PAD_FAC                               ;F2B0 R3 = address of PAD_FAC
        LI   R0,CARTVARS_RANDOM_SEED_2                ;F2B4 R0 = address of CARTVARS_RANDOM_SEED_2
-       BL   @MOVE_EIGHT_BYTES                        ;F2B8 call MOVE_EIGHT_BYTES
+       BL   @RANDOM_STORE_FAC                        ; copy FAC there
        BL   @VALUE_PUSH_FAC                          ;F2BC call VALUE_PUSH_FAC
        BL   @MOVE_CONSTANT_TO_FAC                    ;F2C0 call MOVE_CONSTANT_TO_FAC
        DATA >7AE4                                    ;F2C4 inline: argument for the call above
@@ -130,9 +130,8 @@ RANDOM_RND_FUNCTION
        DATA >0300                                    ;F33E inline: operation 3 (multiply)
        BL   @ARITH_CALL                              ;F340 call ARITH_CALL
        DATA >0C00                                    ;F344 inline: operation 12 (subtract from stack value)
-       LI   R3,PAD_FAC                               ;F346 R3 = address of PAD_FAC
        LI   R0,CARTVARS_RANDOM_SEED                  ;F34A R0 = address of CARTVARS_RANDOM_SEED
-       BL   @MOVE_EIGHT_BYTES                        ;F34E call MOVE_EIGHT_BYTES
+       BL   @RANDOM_STORE_FAC                        ; copy FAC there
        BL   @MOVE_CONSTANT_TO_ARG                    ;F352 call MOVE_CONSTANT_TO_ARG
        DATA RANDOM_DATA_F3AA                         ;F356 inline: argument for the call above
        BL   @ARITH_CALL                              ;F358 call ARITH_CALL
@@ -189,27 +188,37 @@ RANDOM_RANDOMIZE_STATEMENT
        JEQ  RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH ;F3C4 if equal (or zero), go to RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
        MOV  @PAD_FAC,R0                              ;F3C6 copy PAD_FAC to R0
        JEQ  RANDOM_RANDOMIZE_STATEMENT_F41C          ;F3CA if equal (or zero), go to RANDOM_RANDOMIZE_STATEMENT_F41C
-       LI   R0,>4600                                 ;F3CC R0 = >4600
-       MOV  R0,@PAD_FAC                              ;F3D0 copy R0 to PAD_FAC
+* The digits of the number become a number of 14 digits: FAC = d1 d2 d3 d4 d5 d6 and, as the
+* last two digits, its exponent and sign. So 1, 100 and -1 start different sequences. 2.12 to
+* 3.01 left out d1, and did not make a whole number real. The MDOS version does the same.
+       BL   @CONVERT_FAC_TO_REAL                     ; make a whole number real; a real number stays as it is
+       CLR  R1                                       ; R1 = 0 for a positive number
+       ABS  @PAD_FAC                                 ; make it positive; the status is that of the old value
+       JGT  RANDOM_RANDOMIZE_STATEMENT_POSITIVE      ; if it was positive, go on
+       LI   R1,>2000                                 ; 32 for a negative number
+RANDOM_RANDOMIZE_STATEMENT_POSITIVE
+       MOVB @PAD_FAC,R0                              ; R0 = exponent
+       ANDI R0,>1F00                                 ; only 0 to 31, to stay below 100
+       AB   R1,R0                                    ; + 32 if the number is negative
+       MOVB R0,@PAD_FAC+7                            ; these are the last two digits
+       LI   R0,>4600                                 ; exponent of a number of 14 digits
+       MOVB R0,@PAD_FAC                              ; set it
        BL   @VALUE_PUSH_FAC                          ;F3D4 call VALUE_PUSH_FAC
-       LI   R3,RANDOM_DATA_F3AA                      ;F3D8 R3 = address of RANDOM_DATA_F3AA
-       LI   R0,PAD_ARG                               ;F3DC R0 = address of PAD_ARG
-       BL   @MOVE_EIGHT_BYTES                        ;F3E0 call MOVE_EIGHT_BYTES
+       BL   @MOVE_CONSTANT_TO_ARG                    ; ARG = the constant named next
+       DATA RANDOM_DATA_F3AA                         ; inline: argument for the call above
        BL   @ARITH_CALL                              ;F3E4 call ARITH_CALL
        DATA >0300                                    ;F3E8 inline: operation 3 (multiply)
        BL   @MATHTOOL_INTEGER_PART                   ;F3EA call MATHTOOL_INTEGER_PART
-       LI   R3,PAD_FAC                               ;F3EE R3 = address of PAD_FAC
        LI   R0,CARTVARS_RANDOM_SEED                  ;F3F2 R0 = address of CARTVARS_RANDOM_SEED
-       BL   @MOVE_EIGHT_BYTES                        ;F3F6 call MOVE_EIGHT_BYTES
+       BL   @RANDOM_STORE_FAC                        ; copy FAC there
        BL   @MOVE_CONSTANT_TO_ARG                    ;F3FA call MOVE_CONSTANT_TO_ARG
        DATA RANDOM_DATA_F3A2                         ;F3FE inline: argument for the call above
        BL   @ARITH_CALL                              ;F400 call ARITH_CALL
        DATA >0300                                    ;F404 inline: operation 3 (multiply)
        BL   @ARITH_CALL                              ;F406 call ARITH_CALL
        DATA >0C00                                    ;F40A inline: operation 12 (subtract from stack value)
-       LI   R3,PAD_FAC                               ;F40C R3 = address of PAD_FAC
        LI   R0,CARTVARS_RANDOM_SEED_2                ;F410 R0 = address of CARTVARS_RANDOM_SEED_2
-       BL   @MOVE_EIGHT_BYTES                        ;F414 call MOVE_EIGHT_BYTES
+       BL   @RANDOM_STORE_FAC                        ; copy FAC there
 RANDOM_RANDOMIZE_STATEMENT_LOOP
        B    @PARSE_EXPRESSION_CONTINUE               ;F418 go to PARSE_EXPRESSION_CONTINUE
 RANDOM_RANDOMIZE_STATEMENT_F41C
@@ -247,9 +256,13 @@ RANDOM_ADD_RANDOM_DIGITS
        MOVB @PAD_RANDOM_BYTE,R0                      ;F46A copy byte PAD_RANDOM_BYTE to R0
        SRL  R0,2                                     ;F46E shift R0 right by 2 bits
        MOVB R0,@PAD_FAC+3                            ;F470 copy byte R0 to PAD_FAC+3
-       LI   R3,PAD_FAC                               ;F474 R3 = address of PAD_FAC
-       MOV  @PAD_FAC+8,R0                            ;F478 copy PAD_FAC+8 to R0
+       MOV  @PAD_FAC+8,R0                            ; R0 = where the number goes
        MOV  *R10+,R11                                ; restore the return address
+*
+* --- RANDOM_STORE_FAC
+* Copy FAC to the address in R0. R0, R2 and R3 change.
+RANDOM_STORE_FAC
+       LI   R3,PAD_FAC                               ; R3 = address of PAD_FAC
        B    @MOVE_EIGHT_BYTES                        ; go there; it returns to the caller
 RANDOM_ADD_RANDOM_DIGITS_ERR_STRING_NUMBER_MISMATCH
        BL   @ERROR_REPORT_MISMATCH                   ; report STRING-NUMBER MISMATCH

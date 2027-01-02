@@ -12,7 +12,7 @@ for n,p in D.items():
     o=H+'/run/'+n; os.makedirs(o,exist_ok=True)
     for f in glob.glob(o+'/ti99_4a/*.png'): os.remove(f)
     # the version number on the title line is the only difference that is expected, so the original gets the new one, too
-    open(o+'/disk.dsk','wb').write(open(p,'rb').read().replace(b'MYARC BASIC V2.12',b'MYARC BASIC V3.01').replace(b'V3.01 SAMS ED',b'V3.01        '))
+    open(o+'/disk.dsk','wb').write(open(p,'rb').read().replace(b'MYARC BASIC V2.12',b'MYARC BASIC V3.02').replace(b'V3.02 SAMS ED',b'V3.02        '))
     a=[MAME,'ti99_4a','-rompath',H+'/roms','-cfg_directory',o,'-nvram_directory',o,'-snapshot_directory',o,'-video','none','-sound','none','-nothrottle','-skip_gameinfo','-natural','-ioport','peb','-ioport:peb:slot2','samsmem' if n=='sams' else 'myarcmem','-ioport:peb:slot8','tifdc','-cart',H+('/superspace-ram.rpk' if n=='sams' else '/supersp2myxbii.rpk'),'-flop1',o+'/disk.dsk','-autoboot_script',H+'/boot.lua','-autoboot_delay','0']
     P[n]=subprocess.Popen(a,env=dict(os.environ,BT_SAMS='1' if n=='sams' else ''),cwd=os.path.dirname(MAME),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def png(p):

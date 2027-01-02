@@ -19,7 +19,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >
@@ -42,7 +42,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >DELETE "DSK1.OLOAD"
@@ -65,7 +65,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >DELETE "DSK1.OLOAD"
@@ -94,7 +94,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >
@@ -103,7 +103,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >101 N=N+123::IF N>500 THEN
@@ -144,7 +144,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >
@@ -194,7 +194,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >_
@@ -1569,7 +1569,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >_
@@ -1593,7 +1593,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >OLD "DSK1.C"
@@ -1614,7 +1614,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >OLD "DSK1.C"

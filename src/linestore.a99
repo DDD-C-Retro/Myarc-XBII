@@ -38,7 +38,6 @@ LINESTORE_STORE_LINE
        BL   @LINESTORE_DELETE_ENTRY                  ;C528 call LINESTORE_DELETE_ENTRY
        JMP  LINESTORE_STORE_LINE_C560                ;C52C go to LINESTORE_STORE_LINE_C560
 LINESTORE_STORE_LINE_GET_CHAT
-       CLR  @CARTVARS_NEW_LINE_ADDRESS               ;C52E CARTVARS_NEW_LINE_ADDRESS = 0
        MOV  @PAD_CHAT,R0                             ;C532 copy PAD_CHAT to R0
        INC  R0                                       ;C536 add 1 to R0
        COC  @SYSDATA_CONST_0001,R0                   ;C538 test that all bits of SYSDATA_CONST_0001 are on in R0 [>0001]
@@ -54,6 +53,11 @@ LINESTORE_STORE_LINE_GET_FAC
        MOV  @PAD_FAC,@CARTVARS_OLD_LINE_NUMBER       ;C556 copy PAD_FAC to CARTVARS_OLD_LINE_NUMBER
        BL   @LINESTORE_REPLACE                       ;C55C call LINESTORE_REPLACE
 LINESTORE_STORE_LINE_C560
+* The texts may have moved: forget where the subprograms were and where the program stopped,
+* until the next RUN. 2.12 to 3.01 did not, and a typed CALL, or CON, then went on with whatever
+* was at the old place.
+       CLR  @CARTVARS_CONTINUE_LINE                  ; CON reports CAN'T CONTINUE
+       CLR  @PAD_SUBPROGRAM_LIST                     ; the list of subprograms is empty
        CLR  R0                                       ;C560 R0 = 0
 LINESTORE_STORE_LINE_RETURN
        MOV  *R10+,R11                                ;C562 restore the return address
@@ -122,7 +126,6 @@ LINESTORE_INSERT_SET_LINE_TABLE_START
 LINESTORE_REPLACE
        DECT R10                                      ;C612 make room on the return stack
        MOV  R11,*R10                                 ;C614 save the return address
-       MOV  @PAD_FAC,@CARTVARS_NEW_LINE_NUMBER       ;C616 copy PAD_FAC to CARTVARS_NEW_LINE_NUMBER
        BL   @LINESTORE_REMOVE_TEXT                   ;C61C call LINESTORE_REMOVE_TEXT
        BL   @LINESTORE_TEST_MEMORY_LEFT              ;C620 call LINESTORE_TEST_MEMORY_LEFT
        JL   LINESTORE_INSERT_ERR_MEMORY_FULL         ;C624 if lower, unsigned, go to LINESTORE_INSERT_ERR_MEMORY_FULL

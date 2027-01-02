@@ -64,7 +64,7 @@ MEMCARD_CRU              EQU  >1E00  ; CRU address of the card: bit 0 shows the 
 MEMCARD_REGISTERS        EQU  >4000  ; the page registers
 MEMCARD_BASIC_ENTRY      EQU  >7C0A  ; the loader starts here when it comes from TI BASIC
 MEMCARD_FILE_MARK_SIZE   EQU  8      ; length of memcard_file_mark
-MEMCARD_BUILD            EQU  2      ; one higher for each release of the SAMS files
+MEMCARD_BUILD            EQU  3      ; one higher for each release of the SAMS files
 *
 * --- memcard_file_mark
        .defm memcard_file_mark
