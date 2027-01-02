@@ -487,15 +487,11 @@ SUBPROGRAM_SUBEXIT_STATEMENT_BY_REFERENCE
        JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_STRING      ;E34C if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_STRING
        MOV  *R6,R0                                   ;E34E copy the value at R6 to R0
        COC  @SYSDATA_CONST_0800,R0                   ;E350 test that all bits of SYSDATA_CONST_0800 are on in R0 [>0800]
-       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_ARRAY       ;E354 if equal (or zero), go to SUBPROGRAM_SUBEXIT_STATEMENT_ARRAY
+* Nothing has to be copied back for a whole array. 2.12 to 3.01 wrote a 0 to a wrong address here.
+       JEQ  SUBPROGRAM_SUBEXIT_STATEMENT_ARGUMENT_DONE;E354 if it is an array, go on with the next argument
        BL   @VALUE_POP_TO_FAC                        ;E356 call VALUE_POP_TO_FAC
        BL   @FETCHVAL_TO_FAC                         ; read the value of the variable
        JMP  SUBPROGRAM_SUBEXIT_STATEMENT_ASSIGN      ;E360 go to SUBPROGRAM_SUBEXIT_STATEMENT_ASSIGN
-SUBPROGRAM_SUBEXIT_STATEMENT_ARRAY
-       MOV  *R6,R0                                   ;E362 copy the value at R6 to R0
-       CLR  R1                                       ;E364 R1 = 0
-       BL   @BANKCOPY_WRITE_WORD_BANK_1              ;E366 store word R1 at R0 in bank 1
-       JMP  SUBPROGRAM_SUBEXIT_STATEMENT_ARGUMENT_DONE;E36C go to SUBPROGRAM_SUBEXIT_STATEMENT_ARGUMENT_DONE
 SUBPROGRAM_SUBEXIT_STATEMENT_STRING
        MOV  @PAD_ARG+6,R6                            ;E36E copy PAD_ARG+6 to R6
        C    *R6,@SYSDATA_CONST_001C                  ;E372 compare the value at R6 with SYSDATA_CONST_001C [>001C]

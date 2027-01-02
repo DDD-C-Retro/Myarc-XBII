@@ -19,7 +19,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >_
@@ -144,7 +144,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >_
@@ -162,7 +162,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >100 DEF F(X$)=LEN(X$)
@@ -182,7 +182,7 @@
 
 
 
-  MYARC BASIC V3.01
+  MYARC BASIC V3.02
 
   * READY *
   >100 DEF F(X$)=LEN(X$)

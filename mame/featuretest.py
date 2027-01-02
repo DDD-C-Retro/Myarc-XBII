@@ -74,14 +74,14 @@ while jobs or any(p.poll() is None for p,*_ in P):
 for (v,n),q in PEER.items():
     pio=open(R(v,n)+'/pio.txt','rb').read(); p2=R(v,n)+'/pio2.txt'; pio2=open(p2,'rb').read() if os.path.exists(p2) else b''; open(R(v,n)+'/serial.txt','w',newline='\n').write(''.join('RS232/%d\n%s\n'%(i+1,show(p.data)) for i,p in enumerate(q) if i<2 or p.data)+'PIO\n%s\n'%show(pio)+('PIO/2\n%s\n'%show(pio2) if pio2 else ''))
     open(R(v,n)+'/settings.txt','w').write('\n'.join(q[0].log))
-# the title line of the original says V2.12, that of the new build V3.01: that is no difference (text on the screen has 96 added)
-TITLE=[(b'BASIC V2.12',b'BASIC V3.01')]; TITLE+=[tuple(bytes(c+96 for c in t) for t in TITLE[0])]
+# the title line of the original says V2.12, that of the new build V3.02: that is no difference (text on the screen has 96 added)
+TITLE=[(b'BASIC V2.12',b'BASIC V3.02')]; TITLE+=[tuple(bytes(c+96 for c in t) for t in TITLE[0])]
 def title(x):
     for a,b in TITLE: x=x.replace(a,b)
     return x
 def plain(x):
     # the title line of the SAMS version says so; that is no difference
-    for i in (0,96): x=x.replace(bytes(c+i for c in b'V3.01 SAMS ED'),bytes(c+i for c in b'V3.01        '))
+    for i in (0,96): x=x.replace(bytes(c+i for c in b'V3.02 SAMS ED'),bytes(c+i for c in b'V3.02        '))
     return x
 def load(v,n):
     r=[]

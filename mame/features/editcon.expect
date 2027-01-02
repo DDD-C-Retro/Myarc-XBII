@@ -1,0 +1,275 @@
+== START
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.02
+
+  * READY *
+  >
+== RUN
+
+
+
+
+
+
+
+
+
+  MYARC BASIC V3.02
+
+  * READY *
+  >100 REM A LONG REMARK THAT
+  IS REMOVED LATER SO ALL MOVE
+  S
+  >110 X=5::BREAK
+  >120 PRINT "GOES ON";X
+  >130 READ A::PRINT A
+  >140 DATA 11,22,33
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >
+== CON
+
+
+
+
+  MYARC BASIC V3.02
+
+  * READY *
+  >100 REM A LONG REMARK THAT
+  IS REMOVED LATER SO ALL MOVE
+  S
+  >110 X=5::BREAK
+  >120 PRINT "GOES ON";X
+  >130 READ A::PRINT A
+  >140 DATA 11,22,33
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  GOES ON 5
+   11
+
+  * READY *
+  >_
+== RUN
+  MYARC BASIC V3.02
+
+  * READY *
+  >100 REM A LONG REMARK THAT
+  IS REMOVED LATER SO ALL MOVE
+  S
+  >110 X=5::BREAK
+  >120 PRINT "GOES ON";X
+  >130 READ A::PRINT A
+  >140 DATA 11,22,33
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  GOES ON 5
+   11
+
+  * READY *
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >_
+== PRINT X
+  IS REMOVED LATER SO ALL MOVE
+  S
+  >110 X=5::BREAK
+  >120 PRINT "GOES ON";X
+  >130 READ A::PRINT A
+  >140 DATA 11,22,33
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  GOES ON 5
+   11
+
+  * READY *
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >100
+  >PRINT X
+   5
+
+  >
+== CON
+  >120 PRINT "GOES ON";X
+  >130 READ A::PRINT A
+  >140 DATA 11,22,33
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  GOES ON 5
+   11
+
+  * READY *
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >100
+  >PRINT X
+   5
+
+  >CON
+  CAN'T CONTINUE
+
+  >_
+== RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  GOES ON 5
+   11
+
+  * READY *
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >100
+  >PRINT X
+   5
+
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >_
+== READ A
+  GOES ON 5
+   11
+
+  * READY *
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >100
+  >PRINT X
+   5
+
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >READ A
+
+  SYNTAX ERROR
+
+  >_
+== CON
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >100
+  >PRINT X
+   5
+
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >READ A
+
+  SYNTAX ERROR
+
+  >115 PRINT "MORE"
+  >CON
+  CAN'T CONTINUE
+
+  >_
+== RUN
+  >100
+  >PRINT X
+   5
+
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >READ A
+
+  SYNTAX ERROR
+
+  >115 PRINT "MORE"
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >_
+== CON
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >READ A
+
+  SYNTAX ERROR
+
+  >115 PRINT "MORE"
+  >CON
+  CAN'T CONTINUE
+
+  >RUN
+
+  BREAKPOINT IN  110
+
+  >CON
+  MORE
+  GOES ON 5
+   11
+
+  * READY *
+  >_

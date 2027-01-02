@@ -113,6 +113,8 @@ PRESCAN_FIND_BUILTIN_CALL_2426
        ANDI R0,>00FF                                 ;2430 keep only bits >00FF of R0
        JNE  PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR ;2434 if not equal (or not zero), go to PRESCAN_FIND_BUILTIN_CALL_ERR_SYNTAX_ERROR
        SOCB @PRESCAN_DATA_2742,@PAD_SCREEN_OUTPUT    ;2436 turn on bits of byte PRESCAN_DATA_2742 in PAD_SCREEN_OUTPUT [>20]
+* DEFINT ALL in a subprogram counts only there. Up to 3.01 it also counted in those behind it.
+       MOV  @PRESCAN_MAIN_TYPE,@PRESCAN_DATA_2758    ; start with the standard type of the main program
        BL   @PRESCAN_READ_SUBPROGRAM_NAME            ; read the name; is it in the list?
        JEQ  PRESCAN_FIND_BUILTIN_CALL_GET_FREE_PTR   ;2464 if equal (or zero), go to PRESCAN_FIND_BUILTIN_CALL_GET_FREE_PTR
        CLR  R6                                       ;2466 R6 = 0
@@ -517,6 +519,8 @@ PRESCAN_DATA_2756
        DATA >0000                                    ;2756 constant 0
 PRESCAN_DATA_2758
        DATA >0000                                    ;2758 constant 0
+PRESCAN_MAIN_TYPE
+       DATA >0000                                    ; standard type of the main program: >1000 after DEFINT ALL
 PRESCAN_DATA_275A
        DATA >0000                                    ;275A constant 0
 PRESCAN_DATA_275C
@@ -605,8 +609,13 @@ PRESCAN_SCAN_DECLARATION
 PRESCAN_SCAN_DECLARATION_ALL
        CB   R8,@TOKENS_B1_ALL                        ; ALL?
        JNE  PRESCAN_SCAN_PROGRAM_282E                ; if not, report SYNTAX ERROR
+       MOV  @PAD_SCREEN_OUTPUT,R0                    ; state of the scan
+       COC  @PRESCAN_DATA_2742,R0                    ; in a subprogram?
+       JEQ  PRESCAN_SCAN_DECLARATION_SET             ; if so, it counts up to the next SUB
        MOV  @PRESCAN_DATA_2758,R0                    ; was DEFINT ALL given before?
        JNE  PRESCAN_SCAN_PROGRAM_282E                ; if so, report SYNTAX ERROR
+       MOV  @PRESCAN_DATA_274C,@PRESCAN_MAIN_TYPE    ; this is the standard type of the main program
+PRESCAN_SCAN_DECLARATION_SET
        MOV  @PRESCAN_DATA_274C,@PRESCAN_DATA_2758    ; this is the standard type now
        B    @PRESCAN_SCAN_PROGRAM_CALL_FETCH_NEXT6   ; go on with the next token
 PRESCAN_SCAN_PROGRAM_282E

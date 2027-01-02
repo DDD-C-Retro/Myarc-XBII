@@ -57,5 +57,5 @@ MEMINIT_FILE_TABLE_LOOP
 * --- MEMINIT_CLEAR_VALUE_STACK
 MEMINIT_CLEAR_VALUE_STACK
        LI   R0,>3650                                 ;6888 R0 = >3650
-       LI   R1,>4000                                 ;688C R1 = >4000
+       LI   R1,>3FFE                                 ;688C R1 = last word of the bank, it is cleared, too
        JMP  MEMINIT_CLEAR_FREE_MEMORY_6832           ;6890 go to MEMINIT_CLEAR_FREE_MEMORY_6832
